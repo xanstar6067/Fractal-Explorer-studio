@@ -25,6 +25,7 @@ internal static partial class Program
         state.StandingWave = wave;
 
         EnsureWindowThemeStyles();
+        VerifyStandingWaveEditorLayout();
         var window = new Fractal3DWindow(kind);
         try
         {
@@ -79,6 +80,33 @@ internal static partial class Program
             state.CameraYaw = 90;
             state.CameraPitch = 0;
             return Pixels(await renderer.RenderAsync(state, 104, 88, null, CancellationToken.None));
+        }
+    }
+
+    private static void VerifyStandingWaveEditorLayout()
+    {
+        var editor = new StandingWaveEditor();
+        editor.Load(new StandingWaveSettings { Modes = [new(12, 12, 12, 1.25, -180)], Cutaway = true });
+        // Available editor width in the sidebar when the vertical scrollbar is visible.
+        const double width = 309;
+        editor.Measure(new Size(width, double.PositiveInfinity));
+        editor.Arrange(new Rect(0, 0, width, editor.DesiredSize.Height));
+        editor.UpdateLayout();
+
+        var rows = (StackPanel)editor.FindName("ModeRows");
+        var modeFields = ((Grid)rows.Children[0]).Children.OfType<StackPanel>()
+            .Select(group => group.Children.OfType<TextBox>().Single());
+        var compactFields = new[] { "SpeedBox", "LevelBox", "PositionBox" }
+            .Select(name => (TextBox)editor.FindName(name));
+        foreach (var box in modeFields.Concat(compactFields))
+        {
+            var host = (ScrollViewer)box.Template.FindName("PART_ContentHost", box);
+            var textStart = box.GetRectFromCharacterIndex(0);
+            var textEnd = box.GetRectFromCharacterIndex(box.Text.Length - 1, trailingEdge: true);
+            var textArea = host.TransformToAncestor(box).TransformBounds(new Rect(host.RenderSize));
+            Check(!textStart.IsEmpty && !textEnd.IsEmpty &&
+                  textStart.Left >= textArea.Left - 0.5 && textEnd.Right <= textArea.Right + 0.5,
+                $"В поле «{System.Windows.Automation.AutomationProperties.GetName(box)}» полностью видно число {box.Text}.");
         }
     }
 }

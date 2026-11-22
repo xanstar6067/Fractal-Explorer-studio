@@ -11,6 +11,9 @@
                 <Setter Property="controls:NumericSpinner.IsEnabled" Value="True"/>
                 <EventSetter Event="TextChanged" Handler="OnChanged"/>
             </Style>
+            <Style x:Key="CompactWaveNumber" TargetType="TextBox" BasedOn="{StaticResource WaveNumber}">
+                <Setter Property="Width" Value="104"/>
+            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -47,7 +50,7 @@
         </Grid>
         <DockPanel Margin="0,5,0,0">
             <TextBlock Text="Скорость воспроизведения" VerticalAlignment="Center"/>
-            <TextBox x:Name="SpeedBox" Width="72" HorizontalAlignment="Right" Style="{StaticResource WaveNumber}"
+            <TextBox x:Name="SpeedBox" HorizontalAlignment="Right" Style="{StaticResource CompactWaveNumber}"
                      AutomationProperties.Name="Скорость воспроизведения"/>
         </DockPanel>
 
@@ -61,10 +64,10 @@
         <StackPanel x:Name="LevelPanel">
             <TextBlock Text="Порог амплитуды" Style="{StaticResource FieldCaption}"/>
             <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="70"/></Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <Slider x:Name="LevelSlider" Minimum=".02" Maximum="1" SmallChange=".01" LargeChange=".1"
                         ValueChanged="OnSliderChanged" Margin="0,0,6,0" AutomationProperties.Name="Порог амплитуды"/>
-                <TextBox x:Name="LevelBox" Grid.Column="1" Style="{StaticResource WaveNumber}" AutomationProperties.Name="Порог амплитуды"/>
+                <TextBox x:Name="LevelBox" Grid.Column="1" Style="{StaticResource CompactWaveNumber}" AutomationProperties.Name="Порог амплитуды"/>
             </Grid>
         </StackPanel>
         <StackPanel x:Name="NodePanel">
@@ -77,13 +80,13 @@
         <StackPanel x:Name="CutPanel">
             <TextBlock Text="Ось и положение сечения" Style="{StaticResource FieldCaption}"/>
             <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="55"/><ColumnDefinition/><ColumnDefinition Width="70"/></Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="55"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <ComboBox x:Name="AxisBox" SelectionChanged="OnChanged" AutomationProperties.Name="Ось сечения">
                     <ComboBoxItem Content="X"/><ComboBoxItem Content="Y"/><ComboBoxItem Content="Z"/>
                 </ComboBox>
                 <Slider x:Name="CutSlider" Grid.Column="1" Minimum=".01" Maximum=".99" SmallChange=".01" LargeChange=".1"
                         ValueChanged="OnSliderChanged" Margin="6,0" AutomationProperties.Name="Положение сечения"/>
-                <TextBox x:Name="PositionBox" Grid.Column="2" Style="{StaticResource WaveNumber}" AutomationProperties.Name="Положение сечения"/>
+                <TextBox x:Name="PositionBox" Grid.Column="2" Style="{StaticResource CompactWaveNumber}" AutomationProperties.Name="Положение сечения"/>
             </Grid>
         </StackPanel>
         <Expander Header="Точность поля" Margin="0,8,0,0">

@@ -48,38 +48,43 @@ public partial class StandingWaveEditor : UserControl
     private ModeRow CreateRow(int index)
     {
         var panel = new Grid { Margin = new Thickness(0, 0, 0, 7) };
-        for (int i = 0; i < 5; i++) panel.ColumnDefinitions.Add(new());
-        panel.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        panel.RowDefinitions.Add(new());
-        panel.RowDefinitions.Add(new());
+        for (int i = 0; i < 3; i++)
+        {
+            panel.ColumnDefinitions.Add(new());
+            panel.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        }
 
         int number = index + 1;
-        TextBox Field(int column, string label, string description)
+        TextBox Field(int row, int column, string label, string description)
         {
-            var box = new TextBox { Style = (Style)Resources["WaveNumber"], Margin = new Thickness(0, 0, 4, 0) };
+            var box = new TextBox { Style = (Style)Resources["WaveNumber"] };
             AutomationProperties.SetName(box, $"Мода {number}: {description}");
-            var group = new StackPanel();
+            var group = new StackPanel { Margin = new Thickness(0, row == 2 ? 4 : 0, column == 2 ? 0 : 4, 0) };
             group.Children.Add(new TextBlock { Text = label, ToolTip = description });
             group.Children.Add(box);
             Grid.SetColumn(group, column);
-            Grid.SetRow(group, 1);
+            Grid.SetRow(group, row);
             panel.Children.Add(group);
             return box;
         }
 
         var frequency = new TextBlock { Margin = new Thickness(0, 0, 0, 2) };
-        Grid.SetColumnSpan(frequency, 6);
+        Grid.SetColumnSpan(frequency, 3);
         panel.Children.Add(frequency);
 
-        var remove = new Button { Content = "×", ToolTip = "Удалить моду", VerticalAlignment = VerticalAlignment.Bottom };
+        var remove = new Button
+        {
+            Content = "×", ToolTip = "Удалить моду",
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom
+        };
         AutomationProperties.SetName(remove, $"Удалить моду {number}");
         remove.Click += (_, _) => RemoveMode(index);
-        Grid.SetColumn(remove, 5);
-        Grid.SetRow(remove, 1);
+        Grid.SetColumn(remove, 2);
+        Grid.SetRow(remove, 2);
         panel.Children.Add(remove);
         ModeRows.Children.Add(panel);
-        return new(panel, Field(0, "nₓ", "Полуволны X"), Field(1, "nᵧ", "Полуволны Y"), Field(2, "n𝓏", "Полуволны Z"),
-            Field(3, "Амп.", "Амплитуда"), Field(4, "Фаза °", "Фаза в градусах"), frequency, remove);
+        return new(panel, Field(1, 0, "nₓ", "Полуволны X"), Field(1, 1, "nᵧ", "Полуволны Y"), Field(1, 2, "n𝓏", "Полуволны Z"),
+            Field(2, 0, "Амп.", "Амплитуда"), Field(2, 1, "Фаза °", "Фаза в градусах"), frequency, remove);
     }
 
     public void Load(StandingWaveSettings settings)
