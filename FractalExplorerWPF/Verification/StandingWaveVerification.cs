@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Core.Rendering3D;
 using FractalExplorerWPF.Core.WaveMath;
@@ -36,13 +38,7 @@ internal static partial class Program
                 "Стоячие волны используют общий экран подготовки.");
             ((Button)editor.FindName("AddButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(editor.Capture().Modes.Length == 2, "Добавление моды.");
-            var length = (TextBox)editor.FindName("LengthXBox");
-            length.Text = "9";
-            NumericInput.CommitAll(editor);
-            Check(window.CaptureState("wave").StandingWave?.LengthX == 4, "Размер резонатора ограничен при вводе.");
-            length.Text = "NaN";
-            NumericInput.CommitAll(editor);
-            Check(window.CaptureState("wave").StandingWave?.LengthX == 4, "Неконечный размер восстанавливается.");
+            VerifyStandingWaveNumericInput(window, editor);
         }
         finally { window.Close(); }
 
@@ -83,6 +79,57 @@ internal static partial class Program
         }
     }
 
+    private static void VerifyStandingWaveNumericInput(Fractal3DWindow window, StandingWaveEditor editor)
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            var speed = (TextBox)editor.FindName("SpeedBox");
+            speed.Text = "1,25";
+            Check(NumericInput.TryReadReal(speed.Text, out double liveSpeed) && liveSpeed == 1.25 &&
+                  window.CaptureState("wave").StandingWave!.PlaybackSpeed == 1.25,
+                "Десятичная запятая применяется и при английской культуре.");
+
+            var mode = StandingWaveModeFields(editor);
+            (TextBox Box, string Draft, string Expected, Func<StandingWaveSettings, double> Read)[] cases =
+            [
+                (mode[0], "2,6", "3", settings => settings.Modes[0].X),
+                (mode[1], "2.4999999999999999", "2", settings => settings.Modes[0].Y),
+                (mode[2], "1e900", "12", settings => settings.Modes[0].Z),
+                (mode[3], "-1", "0", settings => settings.Modes[0].Amplitude),
+                (mode[4], "-1e900", "-180", settings => settings.Modes[0].Phase),
+                ((TextBox)editor.FindName("LengthXBox"), "9", "4", settings => settings.LengthX),
+                ((TextBox)editor.FindName("LengthYBox"), "0", "1", settings => settings.LengthY),
+                ((TextBox)editor.FindName("LengthZBox"), "1e900", "4", settings => settings.LengthZ),
+                ((TextBox)editor.FindName("TimeBox"), "99999", "10000", settings => settings.Time),
+                (speed, "0", "0.01", settings => settings.PlaybackSpeed),
+                ((TextBox)editor.FindName("LevelBox"), "2", "1", settings => settings.Level),
+                ((TextBox)editor.FindName("NodeWidthBox"), "0.2", "0.15", settings => settings.NodeWidth),
+                ((TextBox)editor.FindName("PositionBox"), "-1", "0.01", settings => settings.CutPosition)
+            ];
+            foreach (var (box, draft, _, _) in cases) box.Text = draft;
+            NumericInput.CommitAll(window);
+            var captured = window.CaptureState("wave").StandingWave!;
+            foreach (var (box, draft, expected, read) in cases)
+                Check(box.Text == expected && NumericInput.GetHasNotice(box) &&
+                      read(captured) == double.Parse(expected, CultureInfo.InvariantCulture),
+                    $"Ввод {draft} исправлен на {expected} в поле и модели, с подсказкой.");
+
+            foreach (string draft in new[] { "NaN", "Infinity", "-Infinity", "abc", "1e-" })
+            {
+                speed.Text = draft;
+                speed.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, speed, null)
+                {
+                    RoutedEvent = Keyboard.LostKeyboardFocusEvent
+                });
+                Check(speed.Text == "0.01" && NumericInput.GetMessage(speed).Contains("восстановлено"),
+                    $"Черновик {draft} восстанавливает последнее корректное значение при потере фокуса.");
+            }
+        }
+        finally { CultureInfo.CurrentCulture = previousCulture; }
+    }
+
     private static void VerifyStandingWaveEditorLayout()
     {
         var editor = new StandingWaveEditor();
@@ -93,12 +140,9 @@ internal static partial class Program
         editor.Arrange(new Rect(0, 0, width, editor.DesiredSize.Height));
         editor.UpdateLayout();
 
-        var rows = (StackPanel)editor.FindName("ModeRows");
-        var modeFields = ((Grid)rows.Children[0]).Children.OfType<StackPanel>()
-            .Select(group => group.Children.OfType<TextBox>().Single());
         var compactFields = new[] { "SpeedBox", "LevelBox", "PositionBox" }
             .Select(name => (TextBox)editor.FindName(name));
-        foreach (var box in modeFields.Concat(compactFields))
+        foreach (var box in StandingWaveModeFields(editor).Concat(compactFields))
         {
             var host = (ScrollViewer)box.Template.FindName("PART_ContentHost", box);
             var textStart = box.GetRectFromCharacterIndex(0);
@@ -108,5 +152,12 @@ internal static partial class Program
                   textStart.Left >= textArea.Left - 0.5 && textEnd.Right <= textArea.Right + 0.5,
                 $"В поле «{System.Windows.Automation.AutomationProperties.GetName(box)}» полностью видно число {box.Text}.");
         }
+    }
+
+    private static TextBox[] StandingWaveModeFields(StandingWaveEditor editor)
+    {
+        var rows = (StackPanel)editor.FindName("ModeRows");
+        return ((Grid)rows.Children[0]).Children.OfType<StackPanel>()
+            .Select(group => group.Children.OfType<TextBox>().Single()).ToArray();
     }
 }

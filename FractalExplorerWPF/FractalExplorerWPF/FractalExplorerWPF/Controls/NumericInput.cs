@@ -61,10 +61,11 @@ public static class NumericInput
         rule.Normalize(box.Text) is string normalized && Canonical(normalized) == Canonical(box.Text);
 
     public static void Integer(FrameworkElement scope, TextBox box, string name, int minimum, int maximum,
-        int step = 1, Func<bool>? active = null) => Integer(scope, box, name, () => minimum, () => maximum, step, active);
+        int step = 1, Func<bool>? active = null, bool roundFractional = false) =>
+        Integer(scope, box, name, () => minimum, () => maximum, step, active, roundFractional);
 
     public static void Integer(FrameworkElement scope, TextBox box, string name, Func<int> getMinimum, Func<int> getMaximum,
-        int step = 1, Func<bool>? active = null)
+        int step = 1, Func<bool>? active = null, bool roundFractional = false)
     {
         if (step <= 0) throw new ArgumentOutOfRangeException(nameof(step));
         NumericSpinner.SetIsInteger(box, true);
@@ -72,27 +73,53 @@ public static class NumericInput
         Register(scope, box, name, text =>
         {
             int minimum = getMinimum(), maximum = getMaximum();
-            if (!BigInteger.TryParse(text, NumberStyles.Integer, Invariant, out var value)) return null;
-            int bounded = (int)BigInteger.Clamp(value, minimum, maximum);
-            if (step > 1)
-                bounded = (int)Math.Clamp(minimum + (long)(Math.Round((bounded - (double)minimum) / step,
-                    MidpointRounding.AwayFromZero) * step), minimum, maximum);
-            return value == bounded ? text.Trim() : bounded.ToString(Invariant);
+            if (BigInteger.TryParse(text, NumberStyles.Integer, Invariant, out var value))
+            {
+                int bounded = (int)BigInteger.Clamp(value, minimum, maximum);
+                if (step > 1) bounded = RoundInteger(bounded, minimum, maximum, step);
+                return value == bounded ? text.Trim() : bounded.ToString(Invariant);
+            }
+            if (!roundFractional) return null;
+            if (!decimal.TryParse(Canonical(text), NumberStyles.Float, Invariant, out decimal number))
+            {
+                if (!TryReadReal(text, out double approximate, clampOverflow: true)) return null;
+                number = (decimal)Math.Clamp(approximate, minimum, maximum);
+            }
+            return RoundInteger(number, minimum, maximum, step).ToString(Invariant);
         }, () => $"целое число {getMinimum()}–{getMaximum()}" + (step == 1 ? "" : $", шаг {step}"), active);
     }
 
+    private static int RoundInteger(decimal value, int minimum, int maximum, int step)
+    {
+        decimal bounded = Math.Clamp(value, minimum, maximum);
+        decimal rounded = step == 1
+            ? Math.Round(bounded, MidpointRounding.AwayFromZero)
+            : minimum + Math.Round((bounded - minimum) / step, MidpointRounding.AwayFromZero) * step;
+        return (int)Math.Clamp(rounded, minimum, maximum);
+    }
+
     public static void Real(FrameworkElement scope, TextBox box, string name, double minimum, double maximum,
-        Func<bool>? active = null, bool absolute = false, Func<double>? appliedValue = null) =>
+        Func<bool>? active = null, bool absolute = false, Func<double>? appliedValue = null, bool clampOverflow = false) =>
         Real(scope, box, name, () => minimum, () => maximum, active, absolute,
-            appliedValue is null ? null : () => appliedValue().ToString("R", Invariant));
+            appliedValue is null ? null : () => appliedValue().ToString("R", Invariant), clampOverflow);
 
     private static void Real(FrameworkElement scope, TextBox box, string name, Func<double> minimum, Func<double> maximum,
-        Func<bool>? active, bool absolute, Func<string>? appliedText) => Register(scope, box, name, text =>
+        Func<bool>? active, bool absolute, Func<string>? appliedText, bool clampOverflow = false) => Register(scope, box, name, text =>
         {
-            if (!PanelFields.TryReadDouble(Canonical(text), out double value) || !double.IsFinite(value)) return null;
+            if (!TryReadReal(text, out double value, clampOverflow)) return null;
             double bounded = Math.Clamp(absolute ? Math.Abs(value) : value, minimum(), maximum());
             return bounded == value ? Canonical(text) : bounded.ToString("R", Invariant);
         }, () => $"конечное число {minimum():G8}–{maximum():G8}", active, appliedText);
+
+    internal static bool TryReadReal(string text, out double value, bool clampOverflow = false)
+    {
+        string canonical = Canonical(text);
+        if (!PanelFields.TryReadDouble(canonical, out value)) return false;
+        if (double.IsFinite(value)) return true;
+        // When requested, a numeric literal that overflows double can still be clamped.
+        return clampOverflow && double.IsInfinity(value) && canonical.Any(char.IsAsciiDigit) &&
+               double.TryParse(canonical, NumberStyles.Float, Invariant, out _);
+    }
 
     public static void Angle(FrameworkElement scope, TextBox box, string name, Func<double>? appliedValue = null) => Register(scope, box, name, text =>
     {

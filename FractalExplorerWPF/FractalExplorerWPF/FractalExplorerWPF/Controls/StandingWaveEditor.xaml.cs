@@ -29,20 +29,23 @@ public partial class StandingWaveEditor : UserControl
         Load(new());
         foreach (var row in _rows)
         {
-            NumericInput.Integer(this, row.X, "Число полуволн X", 1, StandingWaveMode.MaxOrder);
-            NumericInput.Integer(this, row.Y, "Число полуволн Y", 1, StandingWaveMode.MaxOrder);
-            NumericInput.Integer(this, row.Z, "Число полуволн Z", 1, StandingWaveMode.MaxOrder);
-            NumericInput.Real(this, row.Amplitude, "Амплитуда моды", 0, 2);
-            NumericInput.Real(this, row.Phase, "Фаза моды", -180, 180);
+            NumericInput.Integer(this, row.X, "Число полуволн X", 1, StandingWaveMode.MaxOrder, roundFractional: true);
+            NumericInput.Integer(this, row.Y, "Число полуволн Y", 1, StandingWaveMode.MaxOrder, roundFractional: true);
+            NumericInput.Integer(this, row.Z, "Число полуволн Z", 1, StandingWaveMode.MaxOrder, roundFractional: true);
+            RegisterReal(row.Amplitude, "Амплитуда моды", 0, 2);
+            RegisterReal(row.Phase, "Фаза моды", -180, 180);
         }
-        NumericInput.Real(this, LengthXBox, "Длина X", 1, 4);
-        NumericInput.Real(this, LengthYBox, "Длина Y", 1, 4);
-        NumericInput.Real(this, LengthZBox, "Длина Z", 1, 4);
-        NumericInput.Real(this, TimeBox, "Время", 0, StandingWaveSettings.MaxTime);
-        NumericInput.Real(this, SpeedBox, "Скорость воспроизведения", .01, 4);
-        NumericInput.Real(this, LevelBox, "Порог амплитуды", .02, 1);
-        NumericInput.Real(this, NodeWidthBox, "Толщина слоя около нуля", .02, .15);
-        NumericInput.Real(this, PositionBox, "Положение сечения", .01, .99);
+        RegisterReal(LengthXBox, "Длина X", 1, 4);
+        RegisterReal(LengthYBox, "Длина Y", 1, 4);
+        RegisterReal(LengthZBox, "Длина Z", 1, 4);
+        RegisterReal(TimeBox, "Время", 0, StandingWaveSettings.MaxTime);
+        RegisterReal(SpeedBox, "Скорость воспроизведения", .01, 4);
+        RegisterReal(LevelBox, "Порог амплитуды", .02, 1);
+        RegisterReal(NodeWidthBox, "Толщина слоя около нуля", .02, .15);
+        RegisterReal(PositionBox, "Положение сечения", .01, .99);
+
+        void RegisterReal(TextBox box, string name, double minimum, double maximum) =>
+            NumericInput.Real(this, box, name, minimum, maximum, clampOverflow: true);
     }
 
     private ModeRow CreateRow(int index)
@@ -237,5 +240,5 @@ public partial class StandingWaveEditor : UserControl
     private static Visibility Visible(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
     private static void Write(TextBox box, double value) => box.Text = value.ToString("R", CultureInfo.InvariantCulture);
     private static double Read(TextBox box, double fallback) =>
-        NumericInput.IsValid(box) && PanelFields.TryReadDouble(box.Text, out double value) ? value : fallback;
+        NumericInput.IsValid(box) && NumericInput.TryReadReal(box.Text, out double value) ? value : fallback;
 }
