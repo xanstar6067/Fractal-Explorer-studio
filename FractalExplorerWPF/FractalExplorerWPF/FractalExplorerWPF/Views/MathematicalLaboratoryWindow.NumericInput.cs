@@ -8,10 +8,11 @@ public partial class MathematicalLaboratoryWindow
 {
     private void InitializeNumericInput()
     {
-        NumericInput.Integer(this, PrimaryBox, _definition.PrimaryLabel, _definition.PrimaryMinimum, _definition.PrimaryMaximum);
-        NumericInput.Integer(this, SecondaryBox, _definition.SecondaryLabel, _definition.SecondaryMinimum, _definition.SecondaryMaximum);
-        NumericInput.Integer(this, TertiaryBox, _definition.TertiaryLabel, _definition.TertiaryMinimum, _definition.TertiaryMaximum);
-        NumericInput.Real(this, ParameterBox, _definition.ParameterLabel, _definition.ParameterMinimum, _definition.ParameterMaximum);
+        bool percolation = LaboratoryKind == MathematicalLaboratoryKind.Percolation;
+        NumericInput.Integer(this, PrimaryBox, _definition.PrimaryLabel, _definition.PrimaryMinimum, _definition.PrimaryMaximum, roundFractional: percolation);
+        NumericInput.Integer(this, SecondaryBox, _definition.SecondaryLabel, _definition.SecondaryMinimum, _definition.SecondaryMaximum, roundFractional: percolation);
+        NumericInput.Integer(this, TertiaryBox, _definition.TertiaryLabel, _definition.TertiaryMinimum, _definition.TertiaryMaximum, roundFractional: percolation);
+        NumericInput.Real(this, ParameterBox, _definition.ParameterLabel, _definition.ParameterMinimum, _definition.ParameterMaximum, clampOverflow: percolation);
         NumericInput.Real(this, RotationBox, "Поворот", -1000000, 1000000);
     }
 }

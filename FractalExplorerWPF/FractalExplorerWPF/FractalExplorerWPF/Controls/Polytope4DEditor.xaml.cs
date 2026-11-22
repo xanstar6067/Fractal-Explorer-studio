@@ -6,7 +6,6 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using FractalExplorerWPF.Core.Rendering3D;
 using FractalExplorerWPF.Models;
-using static FractalExplorerWPF.Controls.PanelFields;
 
 namespace FractalExplorerWPF.Controls;
 
@@ -28,32 +27,40 @@ public partial class Polytope4DEditor : UserControl
         ViewBox.ItemsSource = Enum.GetValues<Polytope4DView>().Select(Polytope4DSettings.ViewName).ToArray();
         AnimationBox.ItemsSource = new[] { "Вращение XY", "Вращение XZ", "Вращение XW", "Вращение YZ", "Вращение YW", "Вращение ZW", "Проход сечения" };
         Load(new());
-        NumericInput.Real(this,EyeBox,"Расстояние 4D-наблюдателя",1.25,6,active:()=>PerspectiveBox.IsChecked==true && ViewBox.SelectedIndex!=1);
-        NumericInput.Real(this,OffsetBox,"Положение сечения",-1.05,1.05,active:()=>ViewBox.SelectedIndex!=0);
-        NumericInput.Real(this,ThicknessBox,"Толщина каркаса",.003,.04);
-        foreach (var box in AngleBoxes) NumericInput.Real(this,box,"Угол 4D",-180,180);
-        NumericInput.Real(this,SpeedBox,"Скорость анимации",-60,60);
+        Register(EyeBox, EyeSlider, "Расстояние 4D-наблюдателя", () => PerspectiveBox.IsChecked == true && ViewBox.SelectedIndex != 1);
+        Register(OffsetBox, OffsetSlider, "Положение сечения", () => ViewBox.SelectedIndex != 0);
+        Register(ThicknessBox, ThicknessSlider, "Толщина каркаса");
+        var angleBoxes = AngleBoxes;
+        var angleSliders = Angles;
+        for (int i = 0; i < angleBoxes.Length; i++) Register(angleBoxes[i], angleSliders[i], "Угол 4D");
+        Register(SpeedBox, SpeedSlider, "Скорость анимации");
         _timer.Tick += Tick;
         AddHandler(Keyboard.PreviewGotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_,e) =>
         {
             if(IsPlaying && e.NewFocus is TextBox) Stop();
         }));
         Unloaded += (_,_) => Stop();
+
+        void Register(TextBox box, Slider slider, string name, Func<bool>? active = null)
+        {
+            NumericInput.Real(this, box, name, slider.Minimum, slider.Maximum, active, clampOverflow: true);
+            NumericInput.LinkSlider(box, slider);
+        }
     }
 
     public Polytope4DSettings Capture()
     {
         NumericInput.Prepare(this);
-        double[] a = AngleBoxes.Select(b=>ReadDouble(b,"Угол 4D",-180,180)).ToArray();
+        double[] a = Angles.Select(slider => slider.Value).ToArray();
         var s = new Polytope4DSettings
         {
             Body=(Polytope4DKind)Math.Max(0,BodyBox.SelectedIndex), View=(Polytope4DView)Math.Max(0,ViewBox.SelectedIndex),
-            Perspective=PerspectiveBox.IsChecked==true, EyeDistance=ViewBox.SelectedIndex!=1 && PerspectiveBox.IsChecked==true ? ReadDouble(EyeBox,"Расстояние наблюдателя",1.25,6) : EyeSlider.Value,
-            Offset=ViewBox.SelectedIndex!=0 ? ReadDouble(OffsetBox,"Сечение",-1.05,1.05) : OffsetSlider.Value,
+            Perspective=PerspectiveBox.IsChecked==true, EyeDistance=EyeSlider.Value,
+            Offset=OffsetSlider.Value,
             Faces=FacesBox.IsChecked==true, Edges=EdgesBox.IsChecked==true, Vertices=VerticesBox.IsChecked==true,
-            Thickness=ReadDouble(ThicknessBox,"Толщина",.003,.04),
+            Thickness=ThicknessSlider.Value,
             XY=a[0],XZ=a[1],XW=a[2],YZ=a[3],YW=a[4],ZW=a[5],
-            Animation=(Polytope4DAnimation)Math.Max(0,AnimationBox.SelectedIndex), Speed=ReadDouble(SpeedBox,"Скорость",-60,60)
+            Animation=(Polytope4DAnimation)Math.Max(0,AnimationBox.SelectedIndex), Speed=SpeedSlider.Value
         };
         s.Validate(); return s;
     }

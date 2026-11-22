@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using FractalExplorerWPF.Core.PercolationMath;
 using FractalExplorerWPF.Models;
-using static FractalExplorerWPF.Controls.PanelFields;
 
 namespace FractalExplorerWPF.Controls;
 
@@ -17,11 +16,11 @@ public partial class Percolation3DEditor : UserControl
     {
         InitializeComponent();
         Load(new());
-        NumericInput.Integer(this, SizeBox, "Сторона решётки", Percolation3DSettings.MinSize, Percolation3DSettings.MaxSize);
-        NumericInput.Integer(this, SeedBox, "Начальное число", int.MinValue, int.MaxValue);
-        NumericInput.Real(this, ProbabilityBox, "Порог заполнения", 0, 1, appliedValue: () => _applied.Probability);
+        NumericInput.Integer(this, SizeBox, "Сторона решётки", Percolation3DSettings.MinSize, Percolation3DSettings.MaxSize, roundFractional: true);
+        NumericInput.Integer(this, SeedBox, "Начальное число", int.MinValue, int.MaxValue, roundFractional: true);
+        NumericInput.Real(this, ProbabilityBox, "Порог заполнения", 0, 1, appliedValue: () => _applied.Probability, clampOverflow: true);
         NumericInput.Real(this, CutPositionBox, "Положение среза", 0, 1,
-            active: () => CutBox.SelectedIndex > 0, appliedValue: () => _applied.CutPosition);
+            active: () => CutBox.SelectedIndex > 0, appliedValue: () => _applied.CutPosition, clampOverflow: true);
     }
 
     public Percolation3DSettings Capture()
@@ -33,18 +32,16 @@ public partial class Percolation3DEditor : UserControl
             NumericInput.Prepare(this);
             _applied = new()
             {
-                Size = ReadInt(SizeBox, "Сторона решётки", Percolation3DSettings.MinSize, Percolation3DSettings.MaxSize),
-                Seed = ReadInt(SeedBox, "Начальное число", int.MinValue, int.MaxValue),
-                Probability = ReadDouble(ProbabilityBox, "Порог заполнения", 0, 1),
+                Size = NumericInput.ReadIntegerOrPrevious(SizeBox, _applied.Size),
+                Seed = NumericInput.ReadIntegerOrPrevious(SeedBox, _applied.Seed),
+                Probability = NumericInput.ReadRealOrPrevious(ProbabilityBox, _applied.Probability),
                 Medium = (Percolation3DMedium)MediumBox.SelectedIndex,
                 Axis = (Percolation3DAxis)AxisBox.SelectedIndex,
                 View = (Percolation3DView)ViewBox.SelectedIndex,
                 ShowPath = PathBox.IsChecked == true,
                 Cut = (Percolation3DCut)CutBox.SelectedIndex,
                 CutAxis = (Percolation3DAxis)CutAxisBox.SelectedIndex,
-                CutPosition = CutBox.SelectedIndex > 0
-                    ? ReadDouble(CutPositionBox, "Положение среза", 0, 1)
-                    : _applied.CutPosition
+                CutPosition = NumericInput.ReadRealOrPrevious(CutPositionBox, _applied.CutPosition)
             };
             ProbabilitySlider.Value = _applied.Probability;
             CutPositionSlider.Value = _applied.CutPosition;

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using FractalExplorerWPF.Models;
-using static FractalExplorerWPF.Controls.PanelFields;
+using static FractalExplorerWPF.Controls.NumericInput;
 
 namespace FractalExplorerWPF.Controls;
 
@@ -15,47 +15,54 @@ public partial class QuantumOrbitalEditor : UserControl
     public QuantumOrbitalEditor()
     {
         InitializeComponent(); Load(new());
-        RegisterState(NBox, LBox, MBox, () => true);
-        RegisterState(N2Box, L2Box, M2Box, () => Mixing);
-        NumericInput.Real(this, MixBox, "Доля второго состояния", 0, 1, active: () => Mixing);
-        NumericInput.Real(this, PhaseBox, "Относительная фаза", -180, 180, active: () => Mixing);
-        NumericInput.Real(this, ExtentBox, "Полуразмер области", 2, 256);
-        NumericInput.Real(this, LevelBox, "Уровень плотности", .001, .8);
-        NumericInput.Real(this, CutPositionBox, "Положение среза", -1, 1, active: () => CutBox.SelectedIndex > 0);
+        RegisterState(NBox, LBox, MBox, () => (_applied.N, _applied.L), () => true);
+        RegisterState(N2Box, L2Box, M2Box, () => (_applied.N2, _applied.L2), () => Mixing);
+        Real(this, MixBox, "Доля второго состояния", MixSlider.Minimum, MixSlider.Maximum, active: () => Mixing, clampOverflow: true);
+        Real(this, PhaseBox, "Относительная фаза", PhaseSlider.Minimum, PhaseSlider.Maximum, active: () => Mixing, clampOverflow: true);
+        Real(this, ExtentBox, "Полуразмер области", 2, 256, clampOverflow: true);
+        Real(this, LevelBox, "Уровень плотности", LevelSlider.Minimum, LevelSlider.Maximum, clampOverflow: true);
+        Real(this, CutPositionBox, "Положение среза", CutPositionSlider.Minimum, CutPositionSlider.Maximum,
+            active: () => CutBox.SelectedIndex > 0, clampOverflow: true);
+        LinkSlider(MixBox, MixSlider);
+        LinkSlider(PhaseBox, PhaseSlider);
+        LinkSlider(LevelBox, LevelSlider);
+        LinkSlider(CutPositionBox, CutPositionSlider);
     }
-    private void RegisterState(TextBox n, TextBox l, TextBox m, Func<bool> active)
+    private void RegisterState(TextBox n, TextBox l, TextBox m, Func<(int N, int L)> previous, Func<bool> active)
     {
-        NumericInput.Integer(this, n, "Главное число n", 1, 8, active: active);
-        NumericInput.Integer(this, l, "Орбитальное число l", () => 0, () => Value(n, 1, 8) - 1, active: active);
-        NumericInput.Integer(this, m, "Магнитное число m", () => -Value(l, 0, Value(n, 1, 8) - 1), () => Value(l, 0, Value(n, 1, 8) - 1), active: active);
+        int MaxL() => Value(n, previous().N, 1, 8) - 1;
+        int MaxM() => Value(l, previous().L, 0, MaxL());
+        Integer(this, n, "Главное число n", 1, 8, active: active, roundFractional: true);
+        Integer(this, l, "Орбитальное число l", () => 0, MaxL, active: active, roundFractional: true);
+        Integer(this, m, "Магнитное число m", () => -MaxM(), MaxM, active: active, roundFractional: true);
     }
-    private static int Value(TextBox box, int min, int max) => int.TryParse(box.Text, out int v) ? Math.Clamp(v, min, max) : min;
+    private static int Value(TextBox box, int previous, int min, int max) =>
+        Math.Clamp(ReadIntegerOrPrevious(box, ReadLastGoodInteger(box, previous)), min, max);
     private static void Text(TextBox box, double value) => box.SetCurrentValue(TextBox.TextProperty, value.ToString("R", CultureInfo.InvariantCulture));
     public QuantumOrbitalSettings Capture()
     {
         bool loading = _loading; _loading = true;
         try
         {
-            NumericInput.Prepare(this);
+            Prepare(this);
+            int n = Value(NBox, _applied.N, 1, 8);
+            int l = Value(LBox, _applied.L, 0, n - 1);
+            int n2 = Value(N2Box, _applied.N2, 1, 8);
+            int l2 = Value(L2Box, _applied.L2, 0, n2 - 1);
             var s = _applied with
             {
-                N = ReadInt(NBox, "n", 1, 8),
-                L = ReadInt(LBox, "l", 0, Value(NBox, 1, 8) - 1),
-                M = ReadInt(MBox, "m", -Value(LBox, 0, 7), Value(LBox, 0, 7)),
+                N = n, L = l, M = Value(MBox, _applied.M, -l, l),
+                N2 = n2, L2 = l2, M2 = Value(M2Box, _applied.M2, -l2, l2),
                 Basis = (QuantumOrbitalBasis)Math.Max(0, BasisBox.SelectedIndex),
                 Superposition = Mixing,
-                Extent = ReadDouble(ExtentBox, "Область", 2, 256),
+                Extent = ReadRealOrPrevious(ExtentBox, _applied.Extent),
                 Size = new[] { 64, 96, 128, 192 }[Math.Max(0, SizeBox.SelectedIndex)],
-                Level = ReadDouble(LevelBox, "Уровень", .001, .8),
+                Level = LevelSlider.Value,
+                Mix = MixSlider.Value,
+                Phase = PhaseSlider.Value,
                 CutAxis = Math.Max(0, CutBox.SelectedIndex),
-                CutPosition = CutBox.SelectedIndex > 0 ? ReadDouble(CutPositionBox, "Срез", -1, 1) : _applied.CutPosition
+                CutPosition = CutPositionSlider.Value
             };
-            if (Mixing)
-            {
-                s.N2 = ReadInt(N2Box, "n₂", 1, 8); s.L2 = ReadInt(L2Box, "l₂", 0, s.N2 - 1);
-                s.M2 = ReadInt(M2Box, "m₂", -s.L2, s.L2);
-                s.Mix = ReadDouble(MixBox, "Доля", 0, 1); s.Phase = ReadDouble(PhaseBox, "Фаза", -180, 180);
-            }
             s.Validate(); _applied = s; return s;
         }
         finally { _loading = loading; }
@@ -80,7 +87,7 @@ public partial class QuantumOrbitalEditor : UserControl
     {
         SecondPanel.IsEnabled = Mixing;
         CutPositionSlider.IsEnabled = CutPositionBox.IsEnabled = CutBox.SelectedIndex > 0;
-        int n = Value(NBox, 1, 8), l = Value(LBox, 0, n - 1);
+        int n = Value(NBox, _applied.N, 1, 8), l = Value(LBox, _applied.L, 0, n - 1);
         SummaryText.Text = $"Радиальных узлов: {n - l - 1}. " +
             (BasisBox.SelectedIndex == 0 ? $"Угловых узлов вещественной орбитали: {l}. " : "Азимутальная фаза комплексной орбитали: mφ. ") +
             "Единица длины a₀ — боровский радиус. Ось квантования — Z.";

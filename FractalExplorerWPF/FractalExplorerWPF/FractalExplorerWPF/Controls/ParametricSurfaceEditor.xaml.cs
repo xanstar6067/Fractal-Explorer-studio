@@ -37,6 +37,8 @@ public partial class ParametricSurfaceEditor : UserControl
             DomainField("u от", _saved.Domain.UMin), DomainField("u до", _saved.Domain.UMax),
             DomainField("v от", _saved.Domain.VMin), DomainField("v до", _saved.Domain.VMax)
         ];
+        RegisterDomainPair(_domain[0], _domain[1]);
+        RegisterDomainPair(_domain[2], _domain[3]);
         _segments =
         [
             AddField(MeshPanel, "Разбиение u", _saved.USegments, ParametricSurfaceSettings.MinSegments, ParametricSurfaceSettings.MaxSegments, integer: true),
@@ -49,6 +51,12 @@ public partial class ParametricSurfaceEditor : UserControl
 
     private TextBox DomainField(string title, double value) => AddField(DomainPanel, title, value,
         -ParametricDomain.Limit, ParametricDomain.Limit, () => UsesEquations);
+
+    private void RegisterDomainPair(TextBox lower, TextBox upper) =>
+        NumericInput.Pair(this, lower, upper, (min, max) =>
+            NumericInput.TryReadReal(min, out double low) && NumericInput.TryReadReal(max, out double high) &&
+            high - low >= ParametricDomain.MinimumSpan,
+            "Верхняя граница должна быть больше нижней хотя бы на 0.00001.");
 
     private TextBox[] CreateProfileFields(StackPanel panel, string profile, SuperformulaProfile initial, Func<bool> active)
     {
@@ -76,8 +84,8 @@ public partial class ParametricSurfaceEditor : UserControl
         NumericSpinner.SetIsEnabled(box, true);
         AutomationProperties.SetName(box, name);
         row.Children.Add(new Label { Content = title, Target = box, Padding = new Thickness(0, 3, 0, 2) });
-        if (integer) NumericInput.Integer(this, box, name, (int)min, (int)max, active: active);
-        else NumericInput.Real(this, box, name, min, max, active);
+        if (integer) NumericInput.Integer(this, box, name, (int)min, (int)max, active: active, roundFractional: true);
+        else NumericInput.Real(this, box, name, min, max, active, clampOverflow: true);
         if (slider)
         {
             double ToSlider(double value) => logarithmic ? Math.Log(value) : value;

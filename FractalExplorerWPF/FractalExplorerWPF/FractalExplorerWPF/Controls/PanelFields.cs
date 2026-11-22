@@ -7,7 +7,7 @@ namespace FractalExplorerWPF.Controls;
 internal static class PanelFields
 {
     public static bool TryReadDouble(string text, out double value) =>
-        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
+        double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
         double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value);
 
     public static double ReadDouble(TextBox box, string name, double minimum, double maximum)

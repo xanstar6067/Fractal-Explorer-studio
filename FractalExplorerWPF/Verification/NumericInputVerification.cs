@@ -18,6 +18,7 @@ internal static partial class Program
         Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary
         { Source = new Uri("/FractalExplorerWPF;component/Theming/ThemeStyles.xaml", UriKind.Relative) });
         ThemeManager.Initialize(Application.Current);
+        VerifyRecentModeNumericInput();
         void Require(bool condition, string message) { if (!condition) throw new Exception(message); }
         var scope = new StackPanel();
         var count = new TextBox { Text = "500" };
@@ -300,6 +301,95 @@ internal static partial class Program
             }
         }
         Console.WriteLine($"PASS (numeric-input): drafts, blur, cultures, clamping, fallback, exact decimals, 1e1000, pairs; {factories.Count} window configurations, {fields} registered fields.");
+    }
+
+    private static void VerifyRecentModeNumericInput()
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            var porous = new Percolation3DEditor();
+            Box(porous, "SizeBox").Text = "14,6";
+            Box(porous, "SeedBox").Text = "1e500";
+            Box(porous, "ProbabilityBox").Text = "0,45";
+            Box(porous, "CutPositionBox").Text = "-0.25";
+            NumericInput.CommitAll(porous);
+            var medium = porous.Capture();
+            Check(medium.Size == 15 && medium.Seed == int.MaxValue && medium.Probability == .45 &&
+                  medium.CutPosition == 0 && NumericInput.GetHasNotice(Box(porous, "CutPositionBox")),
+                "3D percolation completes size, seed, probability and inactive section input.");
+
+            var parametric = new ParametricSurfaceEditor();
+            parametric.Load(new() { Family = ParametricSurfaceFamily.Equations, Domain = new(-1, 1, -2, 2) });
+            var domain = ((Panel)parametric.FindName("DomainPanel")).Children.OfType<Panel>()
+                .Select(row => row.Children.OfType<TextBox>().Single()).ToArray();
+            var mesh = ((Panel)parametric.FindName("MeshPanel")).Children.OfType<Panel>()
+                .Select(row => row.Children.OfType<TextBox>().Single()).ToArray();
+            domain[0].Text = "12";
+            domain[3].Text = "1e500";
+            mesh[0].Text = "17,6";
+            NumericInput.CommitAll(parametric);
+            var surface = parametric.Capture();
+            Check(surface.Domain == new ParametricDomain(-1, 1, -2, 100) && surface.USegments == 18 &&
+                  NumericInput.GetHasNotice(domain[0]) && NumericInput.GetHasNotice(domain[1]),
+                "Parametric domains restore both endpoints of an invalid interval and clamp independent inputs.");
+
+            var orbital = new QuantumOrbitalEditor();
+            orbital.Load(new() { N = 4, L = 3, M = -3 });
+            var n = Box(orbital, "NBox");
+            var l = Box(orbital, "LBox");
+            var m = Box(orbital, "MBox");
+            n.Text = "7";
+            NumericInput.Commit(n);
+            l.Text = "6";
+            NumericInput.Commit(l);
+            n.Text = "";
+            Check(NumericInput.IsValid(l) && NumericInput.IsValid(m),
+                "A draft in n must not invalidate l or m against the last committed quantum numbers.");
+            n.Text = "2,6";
+            var level = Box(orbital, "LevelBox");
+            level.Text = "0,000005";
+            Check(SliderValue(orbital, "LevelSlider") == .000005,
+                "A decimal comma updates the orbital density slider without clamping a supported low value.");
+            level.Text = "0";
+            Check(level.Text == "0" && SliderValue(orbital, "LevelSlider") == .000005,
+                "The orbital density slider must not coerce an unfinished input.");
+            NumericInput.CommitAll(orbital);
+            var wavefunction = orbital.Capture();
+            Check(wavefunction.N == 3 && wavefunction.L == 2 && wavefunction.M == -2 &&
+                  wavefunction.Level == .000001 && NumericInput.GetHasNotice(level),
+                "Quantum numbers and the orbital density floor clamp visibly and reach the model.");
+
+            var polytope = new Polytope4DEditor();
+            var xy = Box(polytope, "XYBox");
+            xy.Text = "-12,5";
+            Check(xy.Text == "-12,5" && SliderValue(polytope, "XYSlider") == -12.5,
+                "4D rotation keeps the decimal draft intact and updates the slider.");
+            xy.Text = "-1e500";
+            Check(SliderValue(polytope, "XYSlider") == -12.5, "An out-of-range draft must not move the 4D rotation slider.");
+            Box(polytope, "SpeedBox").Text = "99";
+            NumericInput.CommitAll(polytope);
+            var body = polytope.Capture();
+            Check(body.XY == -180 && body.Speed == 60 && NumericInput.GetHasNotice(xy),
+                "4D rotation and animation speed clamp before capture.");
+
+            using var cleanup = new NumericWindowCleanup(new MathematicalLaboratoryWindow(MathematicalLaboratoryKind.Percolation));
+            var lab = (MathematicalLaboratoryWindow)cleanup.Window;
+            Box(lab, "PrimaryBox").Text = "18,6";
+            Box(lab, "TertiaryBox").Text = "-1e500";
+            var probability = Box(lab, "ParameterBox");
+            probability.Text = "1e500";
+            NumericInput.CommitAll(lab);
+            var flat = lab.CaptureState("percolation numeric input");
+            Check(flat.PrimaryValue == 19 && flat.TertiaryValue == int.MinValue &&
+                  flat.Parameter == 1 && NumericInput.GetHasNotice(probability),
+                "Critical percolation clamps and captures size, seed and probability.");
+        }
+        finally { CultureInfo.CurrentCulture = previousCulture; }
+
+        static TextBox Box(FrameworkElement editor, string name) => (TextBox)editor.FindName(name);
+        static double SliderValue(FrameworkElement editor, string name) => ((Slider)editor.FindName(name)).Value;
     }
 
     private sealed class NumericWindowCleanup(Window window) : IDisposable

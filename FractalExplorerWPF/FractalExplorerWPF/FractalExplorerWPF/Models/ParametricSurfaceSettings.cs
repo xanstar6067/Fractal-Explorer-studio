@@ -32,6 +32,7 @@ public sealed record ParametricDomain(double UMin = -Math.PI, double UMax = Math
     double VMin = -Math.PI / 2, double VMax = Math.PI / 2)
 {
     public const double Limit = 100;
+    internal const double MinimumSpan = 1e-5;
 
     internal void Validate()
     {
@@ -39,7 +40,7 @@ public sealed record ParametricDomain(double UMin = -Math.PI, double UMax = Math
         ParametricSurfaceSettings.Check(UMax, -Limit, Limit, "u до");
         ParametricSurfaceSettings.Check(VMin, -Limit, Limit, "v от");
         ParametricSurfaceSettings.Check(VMax, -Limit, Limit, "v до");
-        if (UMax - UMin < 1e-5 || VMax - VMin < 1e-5)
+        if (UMax - UMin < MinimumSpan || VMax - VMin < MinimumSpan)
             throw new ArgumentException("Для каждой оси верхняя граница должна быть больше нижней хотя бы на 0.00001.");
     }
 }

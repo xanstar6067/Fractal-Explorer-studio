@@ -794,8 +794,7 @@ public partial class MathematicalLaboratoryWindow : Window
     }
 
     private static bool ReadDouble(string text, out double value) =>
-        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
-        double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value);
+        PanelFields.TryReadDouble(text, out value);
 
     private static string Format(double value) => value.ToString("G15", CultureInfo.InvariantCulture);
 }

@@ -22,13 +22,13 @@
         </Grid>
         <TextBlock Text="Доля второго состояния · 0–1" Style="{StaticResource FieldCaption}"/>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="78"/></Grid.ColumnDefinitions>
-            <Slider x:Name="MixSlider" Minimum="0" Maximum="1" SmallChange="0.01" Margin="0,0,8,0" ValueChanged="OnChanged"/>
-            <TextBox Grid.Column="1" x:Name="MixBox" Text="{Binding ElementName=MixSlider, Path=Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" controls:NumericSpinner.IsEnabled="True" TextChanged="OnChanged"/>
+            <Slider x:Name="MixSlider" Minimum="0" Maximum="1" SmallChange="0.01" Margin="0,0,8,0"/>
+            <TextBox Grid.Column="1" x:Name="MixBox" controls:NumericSpinner.IsEnabled="True" TextChanged="OnChanged"/>
         </Grid>
         <TextBlock Text="Относительная фаза · градусы" Style="{StaticResource FieldCaption}"/>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="78"/></Grid.ColumnDefinitions>
-            <Slider x:Name="PhaseSlider" Minimum="-180" Maximum="180" SmallChange="5" Margin="0,0,8,0" ValueChanged="OnChanged"/>
-            <TextBox Grid.Column="1" x:Name="PhaseBox" Text="{Binding ElementName=PhaseSlider, Path=Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" controls:NumericSpinner.IsEnabled="True" TextChanged="OnChanged"/>
+            <Slider x:Name="PhaseSlider" Minimum="-180" Maximum="180" SmallChange="5" Margin="0,0,8,0"/>
+            <TextBox Grid.Column="1" x:Name="PhaseBox" controls:NumericSpinner.IsEnabled="True" TextChanged="OnChanged"/>
         </Grid>
         <TextBlock Text="ψ = √(1−доля) · ψ₁ + √доли · eⁱᶠ · ψ₂. Меняйте фазу, чтобы исследовать интерференцию. В вещественном базисе m &gt; 0 задаёт cos(mφ), m &lt; 0 — sin(|m|φ)." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
         </StackPanel>
@@ -39,16 +39,16 @@
         <ComboBox x:Name="SizeBox" SelectionChanged="OnChanged"><ComboBoxItem Content="64³ · быстро"/><ComboBoxItem Content="96³"/><ComboBoxItem Content="128³ · обычное"/><ComboBoxItem Content="192³ · детали"/></ComboBox>
         <TextBlock Text="Уровень изоповерхности · относительная плотность" Style="{StaticResource FieldCaption}"/>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="78"/></Grid.ColumnDefinitions>
-            <Slider x:Name="LevelSlider" Minimum="0.000001" Maximum="0.8" SmallChange="0.005" Margin="0,0,8,0" ValueChanged="OnChanged"/>
-            <TextBox Grid.Column="1" x:Name="LevelBox" Text="{Binding ElementName=LevelSlider, Path=Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" controls:NumericSpinner.IsEnabled="True" TextChanged="OnChanged"/>
+            <Slider x:Name="LevelSlider" Minimum="0.000001" Maximum="0.8" SmallChange="0.005" Margin="0,0,8,0"/>
+            <TextBox Grid.Column="1" x:Name="LevelBox" controls:NumericSpinner.IsEnabled="True" TextChanged="OnChanged"/>
         </Grid>
         <TextBlock Text="Уровень — доля оценённого пика плотности, а не процент вероятности. Для облака выберите стиль «Плотность» в разделе освещения; другие стили показывают изоповерхность." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
         <TextBlock Text="Срез · оставить нижнюю часть" Style="{StaticResource FieldCaption}"/>
         <ComboBox x:Name="CutBox" SelectionChanged="OnChanged"><ComboBoxItem Content="Без среза"/><ComboBoxItem Content="По X"/><ComboBoxItem Content="По Y"/><ComboBoxItem Content="По Z"/></ComboBox>
         <TextBlock Text="Положение среза · доля области" Style="{StaticResource FieldCaption}"/>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="78"/></Grid.ColumnDefinitions>
-            <Slider x:Name="CutPositionSlider" Minimum="-1" Maximum="1" SmallChange="0.01" Margin="0,0,8,0" ValueChanged="OnChanged"/>
-            <TextBox Grid.Column="1" x:Name="CutPositionBox" Text="{Binding ElementName=CutPositionSlider, Path=Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" controls:NumericSpinner.IsEnabled="True" TextChanged="OnChanged"/>
+            <Slider x:Name="CutPositionSlider" Minimum="-1" Maximum="1" SmallChange="0.01" Margin="0,0,8,0"/>
+            <TextBox Grid.Column="1" x:Name="CutPositionBox" controls:NumericSpinner.IsEnabled="True" TextChanged="OnChanged"/>
         </Grid>
         <TextBlock x:Name="SummaryText" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
     </StackPanel>

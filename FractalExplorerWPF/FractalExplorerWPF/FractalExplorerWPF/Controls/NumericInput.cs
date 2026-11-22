@@ -121,6 +121,33 @@ public static class NumericInput
                double.TryParse(canonical, NumberStyles.Float, Invariant, out _);
     }
 
+    internal static double ReadRealOrPrevious(TextBox box, double previous) =>
+        IsValid(box) && TryReadReal(box.Text, out double value) ? value : previous;
+
+    internal static int ReadIntegerOrPrevious(TextBox box, int previous) =>
+        IsValid(box) && int.TryParse(box.Text, NumberStyles.Integer, Invariant, out int value) ? value : previous;
+
+    internal static int ReadLastGoodInteger(TextBox box, int fallback) =>
+        box.GetValue(RuleProperty) is Rule rule && int.TryParse(rule.LastGood, NumberStyles.Integer, Invariant, out int value)
+            ? value : fallback;
+
+    /// <summary>Update a slider only from valid text, leaving drafts and their feedback in the field.</summary>
+    internal static void LinkSlider(TextBox box, Slider slider)
+    {
+        bool syncing = false;
+        box.TextChanged += (_, _) =>
+        {
+            if (!IsValid(box) || !TryReadReal(box.Text, out double value)) return;
+            syncing = true;
+            try { slider.Value = value; }
+            finally { syncing = false; }
+        };
+        slider.ValueChanged += (_, e) =>
+        {
+            if (!syncing) box.SetCurrentValue(TextBox.TextProperty, e.NewValue.ToString("R", Invariant));
+        };
+    }
+
     public static void Angle(FrameworkElement scope, TextBox box, string name, Func<double>? appliedValue = null) => Register(scope, box, name, text =>
     {
         if (!PanelFields.TryReadDouble(Canonical(text), out double value) || !double.IsFinite(value)) return null;
