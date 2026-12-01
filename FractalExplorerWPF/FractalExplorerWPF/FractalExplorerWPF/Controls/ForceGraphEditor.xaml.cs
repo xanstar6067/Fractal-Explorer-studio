@@ -29,23 +29,26 @@ public partial class ForceGraphEditor : UserControl
     public bool IsBusy => _busy;
     public int DraggedVertex { get; set; } = -1;
     internal ForceGraphSettings DisplayedOrCurrent => _displayed ?? Capture();
-    private Slider[] Sliders => [AttractionSlider,RepulsionSlider,CenteringSlider,DampingSlider,LengthSlider,VertexRadiusSlider,EdgeRadiusSlider,ThetaSlider,EdgeOpacitySlider,LineWidthSlider];
-    private TextBox[] Boxes => [AttractionBox,RepulsionBox,CenteringBox,DampingBox,LengthBox,VertexRadiusBox,EdgeRadiusBox,ThetaBox,EdgeOpacityBox,LineWidthBox];
+    public bool IsVisualPlaying => _state.RenderStyle==GraphRenderStyle.Glow && _state.AnimateGlow && _state.PulseStrength>0;
+    private Slider[] Sliders => [AttractionSlider,RepulsionSlider,CenteringSlider,DampingSlider,LengthSlider,VertexRadiusSlider,EdgeRadiusSlider,ThetaSlider,EdgeOpacitySlider,LineWidthSlider,CurveSlider,BundleSlider,ExposureSlider,BloomSlider,DepthFadeSlider,PulseSpeedSlider,PulseStrengthSlider];
+    private TextBox[] Boxes => [AttractionBox,RepulsionBox,CenteringBox,DampingBox,LengthBox,VertexRadiusBox,EdgeRadiusBox,ThetaBox,EdgeOpacityBox,LineWidthBox,CurveBox,BundleBox,ExposureBox,BloomBox,DepthFadeBox,PulseSpeedBox,PulseStrengthBox];
 
     public ForceGraphEditor()
     {
         InitializeComponent();
         GraphBox.ItemsSource=Enum.GetValues<KnownGraphKind>().Select(KnownGraphs.ChoiceName).ToArray();
         SolverBox.ItemsSource=new[]{"Автоматически (Barnes–Hut от 257 вершин)","Точный перебор пар","Barnes–Hut"};
-        RenderStyleBox.ItemsSource=new[]{"Быстрый · сферы и линии","Объёмный · сферы и трубки"};
+        RenderStyleBox.ItemsSource=new[]{"Быстрый · сферы и линии","Объёмный · сферы и трубки","Сияющая сеть · волокна и импульсы"};
+        RoutingBox.ItemsSource=new[]{"Прямые связи","Плавные дуги","Пучки у узлов","Пространственные пучки"};
         Load(new());
-        string[] names=["Притяжение","Отталкивание","Притяжение к центру","Затухание","Длина связи","Радиус вершины","Радиус ребра","Точность Barnes–Hut","Непрозрачность связей","Толщина линии"];
+        string[] names=["Притяжение","Отталкивание","Притяжение к центру","Затухание","Длина связи","Радиус вершины","Радиус ребра","Точность Barnes–Hut","Непрозрачность связей","Толщина линии","Изгиб связей","Стягивание в пучки","Яркость сети","Мягкое свечение","Приглушение по глубине","Скорость импульсов","Яркость импульсов"];
         var boxes=Boxes; var sliders=Sliders;
         for(int i=0;i<boxes.Length;i++)
         {
             int field=i;
             NumericInput.Real(this,boxes[i],names[i],sliders[i].Minimum,sliders[i].Maximum,
-                active:()=>field==6 ? RenderStyleBox.SelectedIndex==1 : field>=8 ? RenderStyleBox.SelectedIndex==0 : field!=7 || SolverBox.SelectedIndex!=1,clampOverflow:true);
+                active:()=>field>=10 ? RenderStyleBox.SelectedIndex==2 && (field!=10 || RoutingBox.SelectedIndex!=0) && (field!=11 || RoutingBox.SelectedIndex>=2) :
+                    field==6 ? RenderStyleBox.SelectedIndex==1 : field>=8 ? RenderStyleBox.SelectedIndex!=1 : field!=7 || SolverBox.SelectedIndex!=1,clampOverflow:true);
             NumericInput.LinkSlider(boxes[i],sliders[i]);
         }
         NumericInput.Integer(this,SizeBox,"Число вершин",100,10000,active:()=>KnownGraphs.IsScalable((KnownGraphKind)Math.Max(0,GraphBox.SelectedIndex)));
@@ -66,6 +69,9 @@ public partial class ForceGraphEditor : UserControl
         var a=Sliders.Select(s=>s.Value).ToArray();
         var s=_state with { Revision=_revision, Solver=(GraphForceSolver)Math.Max(0,SolverBox.SelectedIndex), RenderStyle=(GraphRenderStyle)Math.Max(0,RenderStyleBox.SelectedIndex),
             Theta=a[7],EdgeOpacity=a[8],LineWidth=a[9],Seed=int.Parse(SeedBox.Text,CultureInfo.InvariantCulture),
+            EdgeRouting=(GraphEdgeRouting)Math.Max(0,RoutingBox.SelectedIndex),CurveStrength=a[10],BundleStrength=a[11],
+            GlowExposure=a[12],GlowBloom=a[13],DepthFade=a[14],PulseSpeed=a[15],PulseStrength=a[16],
+            GlowUsePalette=GlowPaletteCheck.IsChecked==true,GlowAutoExposure=AutoExposureCheck.IsChecked==true,AnimateGlow=AnimateGlowCheck.IsChecked==true,
             Attraction=a[0],Repulsion=a[1],Centering=a[2],Damping=a[3],Length=a[4],VertexRadius=a[5],EdgeRadius=a[6],
             Selected=Math.Max(0,VertexBox.SelectedIndex)-1,PathTarget=Math.Max(0,TargetBox.SelectedIndex)-1,
             Neighborhood=int.Parse(NeighborhoodBox.Text,CultureInfo.InvariantCulture) };
@@ -88,8 +94,9 @@ public partial class ForceGraphEditor : UserControl
             GraphBox.SelectedIndex=(int)s.Graph;
             SizeBox.Text=s.NodeCount.ToString(CultureInfo.InvariantCulture);
             SolverBox.SelectedIndex=(int)s.Solver; RenderStyleBox.SelectedIndex=(int)s.RenderStyle;
+            RoutingBox.SelectedIndex=(int)s.EdgeRouting; GlowPaletteCheck.IsChecked=s.GlowUsePalette; AutoExposureCheck.IsChecked=s.GlowAutoExposure; AnimateGlowCheck.IsChecked=s.AnimateGlow;
             SeedBox.Text=s.Seed.ToString(CultureInfo.InvariantCulture); NeighborhoodBox.Text=s.Neighborhood.ToString(CultureInfo.InvariantCulture);
-            double[] values=[s.Attraction,s.Repulsion,s.Centering,s.Damping,s.Length,s.VertexRadius,s.EdgeRadius,s.Theta,s.EdgeOpacity,s.LineWidth];
+            double[] values=[s.Attraction,s.Repulsion,s.Centering,s.Damping,s.Length,s.VertexRadius,s.EdgeRadius,s.Theta,s.EdgeOpacity,s.LineWidth,s.CurveStrength,s.BundleStrength,s.GlowExposure,s.GlowBloom,s.DepthFade,s.PulseSpeed,s.PulseStrength];
             var boxes=Boxes; var sliders=Sliders;
             for(int i=0;i<values.Length;i++) { sliders[i].Value=values[i]; boxes[i].Text=values[i].ToString("R",CultureInfo.InvariantCulture); }
             var graph=KnownGraphs.Get(_state);
@@ -113,7 +120,16 @@ public partial class ForceGraphEditor : UserControl
         Description.Text=graph.Description;
         SizePanel.Visibility=KnownGraphs.IsScalable(_state.Graph) ? Visibility.Visible : Visibility.Collapsed;
         RefreshTopologyEditor();
-        bool fast=_state.RenderStyle==GraphRenderStyle.Fast;
+        bool fast=_state.RenderStyle!=GraphRenderStyle.Solid;
+        bool glow=_state.RenderStyle==GraphRenderStyle.Glow;
+        GlowPanel.Visibility=glow ? Visibility.Visible : Visibility.Collapsed;
+        CurveSlider.IsEnabled=CurveBox.IsEnabled=glow && _state.EdgeRouting!=GraphEdgeRouting.Straight;
+        BundleSlider.IsEnabled=BundleBox.IsEnabled=glow && _state.EdgeRouting>=GraphEdgeRouting.HubBundles;
+        RoutingInfo.Text=_state.EdgeRouting switch {
+            GraphEdgeRouting.Straight=>"Прямые линии между вершинами.",
+            GraphEdgeRouting.Curves=>"Отдельные плавные дуги без объединения в пучки.",
+            GraphEdgeRouting.HubBundles=>"Связи выходят из узла в общем направлении и раскрываются веером.",
+            _=>"Соседние связи похожего направления и длины стягиваются в общие пучки. Положение пучков не зависит от камеры." };
         EdgeRadiusBox.IsEnabled=EdgeRadiusSlider.IsEnabled=!fast;
         EdgeOpacityBox.IsEnabled=EdgeOpacitySlider.IsEnabled=LineWidthBox.IsEnabled=LineWidthSlider.IsEnabled=fast;
         ThetaBox.IsEnabled=ThetaSlider.IsEnabled=_state.Solver!=GraphForceSolver.Exact;
@@ -144,6 +160,27 @@ public partial class ForceGraphEditor : UserControl
         catch(Exception ex) when(ex is ArgumentException or FormatException or InvalidOperationException) { ErrorText.Text=ex.Message; }
     }
     private void SelectionChanged(object sender,SelectionChangedEventArgs e)=>Changed(sender,e);
+    private void GlowClicked(object sender,RoutedEventArgs e)
+    {
+        RenderStyleBox.SelectedIndex=(int)GraphRenderStyle.Glow;
+        DisplayExpander.IsExpanded=true;
+        Dispatcher.BeginInvoke(()=>RenderStyleBox.BringIntoView(),DispatcherPriority.Loaded);
+    }
+    internal bool AdvanceVisualTime(double elapsed)
+    {
+        if(!IsVisualPlaying || !double.IsFinite(elapsed) || elapsed<=0) return false;
+        _state=_state with { GlowTime=(_state.GlowTime+Math.Min(elapsed,.1))%1e12 };
+        return true; // Render phase only: no force steps, revision changes or GPU geometry uploads.
+    }
+    public void StopAll()
+    {
+        Stop();
+        _loading=true;
+        try { AnimateGlowCheck.IsChecked=false; }
+        finally { _loading=false; }
+        _state=_state with { AnimateGlow=false,GlowTime=_displayed?.GlowTime ?? _state.GlowTime };
+        _revision++;
+    }
     private void GraphChanged(object sender,SelectionChangedEventArgs e)
     { if(!_loading) RebuildGraph(); }
     private void RebuildGraph()
@@ -208,7 +245,7 @@ public partial class ForceGraphEditor : UserControl
                 particles[dragged]=particles[dragged] with { Pinned=s.Particles[dragged].Pinned };
             }
             if(revision!=_revision) return;
-            _state=next;
+            _state=next with { GlowTime=_state.GlowTime };
             if(!IsPlaying || Environment.TickCount64-_lastUiRefresh>=120) { Refresh(); _lastUiRefresh=Environment.TickCount64; }
             SettingsChanged?.Invoke(this,EventArgs.Empty);
             if(IsPlaying && next.Step>120 && ForceGraphSimulation.MaximumSpeed(next)<.0005) Stop();
@@ -228,7 +265,7 @@ public partial class ForceGraphEditor : UserControl
     public bool IsCurrentFrame(ForceGraphSettings s)
     => s.Revision==_revision;
     public void OnFrameDisplayed(ForceGraphSettings s) { _displayed=s; }
-    public void ShowError(string message) { Stop(); ErrorText.Text=message; }
+    public void ShowError(string message) { StopAll(); ErrorText.Text=message; }
     private void ResetClicked(object sender,RoutedEventArgs e)
     {
         Stop(); NumericInput.CommitAll(this); LoadCore(ForceGraphSimulation.Initialize(Capture()),true);

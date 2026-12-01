@@ -113,7 +113,7 @@ internal static partial class Program
                 timings.Sort();
                 lines.Add($"{tuple.Item1} {KnownGraphs.Get(s).Count} nodes {KnownGraphs.Get(s).Edges.Length} edges | {solver}: median {timings[3]:F3} ms/step");
             }
-            foreach(var style in new[]{GraphRenderStyle.Solid,GraphRenderStyle.Fast})
+            foreach(var style in Enum.GetValues<GraphRenderStyle>())
             {
                 if(style==GraphRenderStyle.Solid && KnownGraphs.Get(state.ForceGraph).Count>1000) continue;
                 state.ForceGraph=state.ForceGraph with { RenderStyle=style };

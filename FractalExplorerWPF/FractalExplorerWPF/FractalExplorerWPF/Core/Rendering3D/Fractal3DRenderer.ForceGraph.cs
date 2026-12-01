@@ -29,7 +29,7 @@ public sealed partial class Fractal3DRenderer
         _context.PSSetShaderResource(3,_graphCapsulesView!);
     }
     private static bool SameGraphGeometry(ForceGraphSettings a,ForceGraphSettings? b) => b is not null &&
-        a with { CustomGraph=b.CustomGraph, Particles=b.Particles, Checkpoint=b.Checkpoint, CheckpointStep=b.CheckpointStep } == b &&
+        a with { CustomGraph=b.CustomGraph, Particles=b.Particles, Checkpoint=b.Checkpoint, CheckpointStep=b.CheckpointStep, GlowTime=b.GlowTime, AnimateGlow=b.AnimateGlow } == b &&
         SameGraphDocument(a.CustomGraph,b.CustomGraph) && a.Particles.SequenceEqual(b.Particles);
     private static bool SameGraphDocument(CustomGraphDocument? a,CustomGraphDocument? b) => ReferenceEquals(a,b) ||
         a is not null && b is not null && a.Name==b.Name && a.NextId==b.NextId &&

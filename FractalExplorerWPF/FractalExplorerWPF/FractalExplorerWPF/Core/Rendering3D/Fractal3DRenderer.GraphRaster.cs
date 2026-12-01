@@ -66,6 +66,7 @@ public sealed partial class Fractal3DRenderer
             _graphRasterData=data;
             _graphRasterKey=state.ForceGraph with { Checkpoint=[] }; GraphRasterUploads++;
         }
+        if(state.ForceGraph.RenderStyle==GraphRenderStyle.Glow) return;
         if(_graphDepth is null || _graphDepthWidth!=_surfaceWidth || _graphDepthHeight!=_surfaceHeight)
         {
             _graphDepthView?.Dispose(); _graphDepth?.Dispose();
@@ -77,18 +78,9 @@ public sealed partial class Fractal3DRenderer
     private void DrawGraphRaster(Fractal3DState state,int width,int height,int offsetY,CancellationToken token)
     {
         EnsureGraphRaster(state,token);
-        var basis=Fractal3DCamera.Build(state); var palette=state.ResolvePalette();
-        var constants=new GraphFrame {
-            Resolution=new(width,height,offsetY,_surfaceHeight),Position=new(basis.Position,basis.FieldOfViewScale),
-            Right=new(basis.Right,0),Up=new(basis.Up,0),Forward=new(basis.Forward,0),
-            Light=new(Fractal3DCamera.LightDirection(state), (float)state.Specular),Surface=ToLinear(state.SurfaceColor,(float)state.Ambient),
-            Top=ToLinear(state.BackgroundTop),Bottom=ToLinear(state.BackgroundBottom),
-            PaletteInfo=new(Math.Clamp(palette.Colors.Count,1,16),(int)state.ColorRepeat,palette.IsGradient ? 0 : 1,(float)palette.Gamma),
-            ColorInfo=new((float)state.ColorScale,(float)state.ColorOffset,(int)state.ColoringMode,(float)state.ForceGraph.EdgeOpacity),Display=new((float)state.ForceGraph.LineWidth,0,0,0) };
-        FillPalette(palette,_palette); var context=_context!;
-        var mapped=context.Map(_graphRasterConstants!,MapMode.WriteDiscard);
-        try { Marshal.StructureToPtr(constants,mapped.DataPointer,false); Marshal.Copy(_palette,0,mapped.DataPointer+192,_palette.Length); }
-        finally { context.Unmap(_graphRasterConstants!,0); }
+        if(state.ForceGraph.RenderStyle==GraphRenderStyle.Glow) { DrawGraphGlow(state,width,height,offsetY,token); return; }
+        WriteGraphFrame(state,width,height,offsetY,_surfaceHeight);
+        var context=_context!;
         try
         {
             context.OMSetRenderTargets(_renderTargetView!,_graphDepthView!);
@@ -114,8 +106,24 @@ public sealed partial class Fractal3DRenderer
             context.VSSetShaderResource(0,null); context.VSSetShaderResource(1,null); context.VSSetConstantBuffer(0,null);
         }
     }
+    private void WriteGraphFrame(Fractal3DState state,int width,int height,int offsetY,int stripHeight)
+    {
+        var basis=Fractal3DCamera.Build(state); var palette=state.ResolvePalette();
+        var constants=new GraphFrame {
+            Resolution=new(width,height,offsetY,stripHeight),Position=new(basis.Position,basis.FieldOfViewScale),
+            Right=new(basis.Right,0),Up=new(basis.Up,0),Forward=new(basis.Forward,0),
+            Light=new(Fractal3DCamera.LightDirection(state), (float)state.Specular),Surface=ToLinear(state.SurfaceColor,(float)state.Ambient),
+            Top=ToLinear(state.BackgroundTop),Bottom=ToLinear(state.BackgroundBottom),
+            PaletteInfo=new(Math.Clamp(palette.Colors.Count,1,16),(int)state.ColorRepeat,palette.IsGradient ? 0 : 1,(float)palette.Gamma),
+            ColorInfo=new((float)state.ColorScale,(float)state.ColorOffset,(int)state.ColoringMode,(float)state.ForceGraph.EdgeOpacity),Display=new((float)state.ForceGraph.LineWidth,0,0,0) };
+        FillPalette(palette,_palette); var context=_context!;
+        var mapped=context.Map(_graphRasterConstants!,MapMode.WriteDiscard);
+        try { Marshal.StructureToPtr(constants,mapped.DataPointer,false); Marshal.Copy(_palette,0,mapped.DataPointer+192,_palette.Length); }
+        finally { context.Unmap(_graphRasterConstants!,0); }
+    }
     private void DisposeGraphRaster()
     {
+        DisposeGraphGlow();
         _graphVertexShader?.Dispose(); _graphEdgeShader?.Dispose(); _graphNodePixel?.Dispose(); _graphEdgePixel?.Dispose(); _graphBackgroundPixel?.Dispose();
         _graphRasterConstants?.Dispose(); _graphVerticesView?.Dispose(); _graphEdgesView?.Dispose(); _graphVertices?.Dispose(); _graphEdges?.Dispose();
         _graphDepthView?.Dispose(); _graphDepth?.Dispose(); _graphDepthWrite?.Dispose(); _graphDepthRead?.Dispose(); _graphBlend?.Dispose(); _graphRasterState?.Dispose();

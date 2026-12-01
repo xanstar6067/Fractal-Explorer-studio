@@ -149,7 +149,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
     private double ProbeDistance(
         Fractal3DState state, double pixelX, double pixelY, int width, int height, CancellationToken token)
     {
-        if (state.Kind == Fractal3DKind.ForceGraph && state.ForceGraph.RenderStyle == GraphRenderStyle.Fast)
+        if (state.Kind == Fractal3DKind.ForceGraph && state.ForceGraph.RenderStyle != GraphRenderStyle.Solid)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var settings=ForceGraphSimulation.Ready(state.ForceGraph,token);
@@ -232,6 +232,8 @@ public sealed partial class Fractal3DRenderer : IDisposable
     {
         stages?.Report(Fractal3DRenderStage.WaitingForDevice);
         int stripRows = ComputeStripRows(state, width, height);
+        if(state.Kind==Fractal3DKind.ForceGraph && state.ForceGraph.RenderStyle==GraphRenderStyle.Glow && GraphGlowStripRowsOverride is int limit)
+            stripRows=Math.Clamp(limit,1,stripRows);
         int strips = (height + stripRows - 1) / stripRows;
 
         for (int index = 0; index < strips; index++)
@@ -287,7 +289,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
     {
         stages?.Report(Fractal3DRenderStage.PreparingData);
         ID3D11DeviceContext context = _context!;
-        if (state.Kind == Fractal3DKind.ForceGraph && state.ForceGraph.RenderStyle == GraphRenderStyle.Fast)
+        if (state.Kind == Fractal3DKind.ForceGraph && state.ForceGraph.RenderStyle != GraphRenderStyle.Solid)
         {
             stages?.Report(Fractal3DRenderStage.PreparingShaders);
             DrawGraphRaster(state,width,height,offsetY,token);
@@ -600,6 +602,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
             else if (!IsDensityVolume(kind)) entries.Add(PixelShaderEntry(kind));
         entries.AddRange(ImplicitShaderEntries.Values.Where(e => entries.All(existing => existing.Key != e.Key)).ToArray());
         entries.AddRange(GraphRasterEntries);
+        entries.AddRange(GraphGlowEntries);
         entries.Add(IfsPixelShaderEntry());
         entries.Add(LyapunovPixelShaderEntry());
         entries.Add(Lyapunov3DComputeShader.CacheEntry);

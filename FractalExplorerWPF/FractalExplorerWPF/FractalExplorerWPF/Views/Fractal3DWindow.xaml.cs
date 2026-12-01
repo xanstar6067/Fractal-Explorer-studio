@@ -133,6 +133,8 @@ public partial class Fractal3DWindow : Window
             ScheduleRender(immediate: true);
             ScheduleJuliabulbMapRender();
         };
+        StateChanged+=(_,_)=> { if(Kind==Fractal3DKind.ForceGraph && WindowState!=WindowState.Minimized) ScheduleRender(immediate:true); };
+        IsVisibleChanged+=(_,_)=> { if(Kind==Fractal3DKind.ForceGraph && IsVisible) ScheduleRender(immediate:true); };
         InitializeNumericInput();
     }
 
@@ -882,7 +884,7 @@ public partial class Fractal3DWindow : Window
 
     private void CancelButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (Kind == Fractal3DKind.ForceGraph) GraphEditor.Stop();
+        if (Kind == Fractal3DKind.ForceGraph) GraphEditor.StopAll();
         if (Kind == Fractal3DKind.Polytope4D) Polytope4DEditor.Stop();
         if (Kind == Fractal3DKind.QuaternionJulia) StopQuaternionAnimation();
         if (Kind == Fractal3DKind.Dla3D) StopDlaGrowth();
@@ -916,7 +918,7 @@ public partial class Fractal3DWindow : Window
             _lichtenbergRunning = false; _lichtenbergRequested = _lichtenbergCount;
             UpdateLichtenbergLabels();
         }
-        if (Kind == Fractal3DKind.ForceGraph) GraphEditor.Stop();
+        if (Kind == Fractal3DKind.ForceGraph) GraphEditor.StopAll();
         if (Kind == Fractal3DKind.Polytope4D) Polytope4DEditor.Stop();
         if (Kind == Fractal3DKind.Hopf) StopHopfAnimation();
         if (Kind == Fractal3DKind.QuaternionJulia) StopQuaternionAnimation();
@@ -939,7 +941,7 @@ public partial class Fractal3DWindow : Window
     private void ExportButton_OnClick(object sender, RoutedEventArgs e)
     {
         NumericInput.CommitAll(this);
-        if (Kind == Fractal3DKind.ForceGraph) GraphEditor.Stop();
+        if (Kind == Fractal3DKind.ForceGraph) GraphEditor.StopAll();
         Fractal3DState state;
         try
         {
@@ -1043,6 +1045,8 @@ public partial class Fractal3DWindow : Window
         _lastLoopMs = now;
 
         AdvanceAnimation(seconds);
+        if(Kind==Fractal3DKind.ForceGraph && IsVisible && WindowState!=WindowState.Minimized && !_suspended && GraphEditor.AdvanceVisualTime(seconds))
+            RequestFrame(FrameQuality.Draft);
 
         // Движение кончилось — доводим кадр. Мышь отпускают не только кнопкой: так же кончаются
         // инерция, перелёт и автовращение, и в каждом случае показанным остаётся живой кадр.
@@ -1406,7 +1410,7 @@ public partial class Fractal3DWindow : Window
         _isClosing = true;
         _simulation?.Close();
         LSystemEditor.CancelWork();
-        GraphEditor.Stop();
+        GraphEditor.StopAll();
         Polytope4DEditor.Stop();
         HopfEditor.Stop();
         QuaternionEditor.Stop();

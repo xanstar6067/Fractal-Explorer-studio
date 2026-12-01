@@ -14,7 +14,7 @@ public partial class Fractal3DWindow
     private Point _graphDragStart;
     private bool _graphVertexMoved;
     private bool GraphOrbitActive => Kind==Fractal3DKind.ForceGraph && SelectedNavigationMode==Fractal3DNavigationMode.Cad;
-    private bool GraphIsMoving => Kind==Fractal3DKind.ForceGraph && (GraphEditor.IsPlaying || GraphEditor.DraggedVertex>=0);
+    private bool GraphIsMoving => Kind==Fractal3DKind.ForceGraph && (GraphEditor.IsPlaying || GraphEditor.IsVisualPlaying || GraphEditor.DraggedVertex>=0);
     private void OnGraphFrameDisplayed(Fractal3DState state)
     {
         if(Kind!=Fractal3DKind.ForceGraph) return;

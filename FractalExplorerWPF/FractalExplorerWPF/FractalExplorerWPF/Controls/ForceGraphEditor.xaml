@@ -12,6 +12,7 @@
   </StackPanel>
   <TextBlock x:Name="GraphInfo" TextWrapping="Wrap" Margin="0,4"/>
   <TextBlock x:Name="Description" TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <Button x:Name="GlowStyleButton" Content="✦ Сияющая сеть" Click="GlowClicked" ToolTip="Включить светящиеся связи, пучки и импульсы. Настройки — в разделе «Отображение»."/>
   <Expander x:Name="TopologyExpander" Header="Редактор графа" IsExpanded="True"><StackPanel>
    <UniformGrid Columns="2">
     <Button x:Name="NewGraphButton" Content="Новый граф" Click="NewGraphClicked" ToolTip="Начать с одной вершины. Текущий граф можно вернуть отменой."/>
@@ -102,9 +103,33 @@
   <Button Content="Снять выделение" Click="ClearSelectionClicked"/>
   <TextBlock Text="ЛКМ по сфере: выбрать и переместить. Shift + ЛКМ: конец пути. По фону или с Alt — вращение вокруг центра без крена. ПКМ / средняя: перенос. Колесо: зум к центру. Двойной щелчок по вершине / F: фокус, по фону / Home: вписать граф." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
  </StackPanel></Expander>
- <Expander Header="Отображение" IsExpanded="True"><StackPanel>
+ <Expander x:Name="DisplayExpander" Header="Отображение" IsExpanded="True"><StackPanel>
   <ComboBox x:Name="RenderStyleBox" SelectionChanged="Changed"/>
-  <TextBlock Text="Быстрый вид: сферы и полупрозрачные линии со студийным светом. Объёмный: прежние трубки, тени и стили освещения." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <TextBlock Text="Быстрый: сферы и линии. Объёмный: трубки и освещение. Сияющая сеть: тонкие светящиеся волокна, пучки и импульсы." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <StackPanel x:Name="GlowPanel" Visibility="Collapsed">
+   <TextBlock Text="Сияющая сеть · связи и пучки" FontWeight="SemiBold" Margin="0,8,0,0"/>
+   <ComboBox x:Name="RoutingBox" SelectionChanged="Changed"/>
+   <TextBlock x:Name="RoutingInfo" TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+   <TextBlock Text="Изгиб связей"/>
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions><Slider x:Name="CurveSlider" Minimum="0" Maximum="1" Margin="0,0,8,0"/><TextBox x:Name="CurveBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+   <TextBlock Text="Стягивание в пучки"/>
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions><Slider x:Name="BundleSlider" Minimum="0" Maximum="1" Margin="0,0,8,0"/><TextBox x:Name="BundleBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+   <TextBlock Text="Яркость сети"/>
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions><Slider x:Name="ExposureSlider" Minimum="0.1" Maximum="5" Margin="0,0,8,0"/><TextBox x:Name="ExposureBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+   <CheckBox x:Name="AutoExposureCheck" Content="Снижать яркость крупных плотных сетей" Checked="Changed" Unchecked="Changed"/>
+   <TextBlock Text="Мягкое свечение"/>
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions><Slider x:Name="BloomSlider" Minimum="0" Maximum="3" Margin="0,0,8,0"/><TextBox x:Name="BloomBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+   <TextBlock Text="Приглушение по глубине"/>
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions><Slider x:Name="DepthFadeSlider" Minimum="0" Maximum="1" Margin="0,0,8,0"/><TextBox x:Name="DepthFadeBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+   <CheckBox x:Name="GlowPaletteCheck" Content="Использовать общую палитру и источник цвета" Checked="Changed" Unchecked="Changed"/>
+   <TextBlock Text="Без флажка: голубые узлы и пурпурные середины связей. Глубина меняет яркость." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+   <CheckBox x:Name="AnimateGlowCheck" Content="Движение импульсов · независимо от укладки" Checked="Changed" Unchecked="Changed"/>
+   <TextBlock Text="Скорость импульсов · циклы / с"/>
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions><Slider x:Name="PulseSpeedSlider" Minimum="0.02" Maximum="2" Margin="0,0,8,0"/><TextBox x:Name="PulseSpeedBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+   <TextBlock Text="Яркость импульсов · 0 — убрать"/>
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions><Slider x:Name="PulseStrengthSlider" Minimum="0" Maximum="3" Margin="0,0,8,0"/><TextBox x:Name="PulseStrengthBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+   <TextBlock Text="Пауза укладки останавливает вершины. Для неподвижного изображения снимите флажок движения импульсов. Пучки меняют только траектории рёбер; состав связей и группы вершин сохраняются." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  </StackPanel>
 <TextBlock Text="Непрозрачность связей" Margin="0,6,0,0"/><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions><Slider x:Name="EdgeOpacitySlider" Minimum="0" Maximum="1" Margin="0,0,8,0"/><TextBox x:Name="EdgeOpacityBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
 <TextBlock Text="Толщина линий · пиксели" Margin="0,6,0,0"/><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions><Slider x:Name="LineWidthSlider" Minimum="0.5" Maximum="4" Margin="0,0,8,0"/><TextBox x:Name="LineWidthBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
 <TextBlock Text="Радиус вершины" Margin="0,6,0,0"/>

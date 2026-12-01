@@ -5,7 +5,7 @@ namespace FractalExplorerWPF.Models.Fractal3DModes;
 
 internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph, new(
     "Силовая укладка графов", "Исследование графов · 2D / 3D",
-    "Классические графы, сетевые модели до 10 000 вершин и SNAP Facebook. Редактор своих графов: вершины, связи, названия и группы. Укладка, закрепление, окружение и пути в 2D и 3D.",
+    "Классические графы, сетевые модели до 10 000 вершин и SNAP Facebook. Редактор своих графов: вершины, связи, названия и группы. Укладка, закрепление, окружение и пути в 2D и 3D. Сияющая сеть: свечение, пучки связей и импульсы.",
     "Fractal3DForceGraph", "force-graph"))
 {
     public override bool UsesIterations => false;
@@ -13,7 +13,7 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
     public override bool HasDedicatedShapeEditor => true;
     public override bool NeedsWidePanel => true;
     public override int? StripPixelBudget => 80_000;
-    public override int? GetStripPixelBudget(Fractal3DState s) => s.ForceGraph.RenderStyle==GraphRenderStyle.Fast ? 4_000_000 : 80_000;
+    public override int? GetStripPixelBudget(Fractal3DState s) => s.ForceGraph.RenderStyle!=GraphRenderStyle.Solid ? 4_000_000 : 80_000;
     protected override IReadOnlyDictionary<Fractal3DColoringMode,string> ReassignedColoring { get; } =
         new Dictionary<Fractal3DColoringMode,string> {
             [Fractal3DColoringMode.OrbitTrap] = "Степень вершины",
@@ -28,9 +28,20 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
         s.RotationInertia=false;
         ConfigureGraph(s,KnownGraphKind.Petersen);
     }
-    public override IReadOnlyList<Fractal3DState> CreatePresets() => Enum.GetValues<KnownGraphKind>()
-        .Where(kind=>kind!=KnownGraphKind.Custom)
-        .Select(kind => Preset(KnownGraphs.Get(kind).Name, s => ConfigureGraph(s,kind))).ToArray();
+    public override IReadOnlyList<Fractal3DState> CreatePresets()
+    {
+        var presets=Enum.GetValues<KnownGraphKind>().Where(kind=>kind!=KnownGraphKind.Custom)
+            .Select(kind => Preset(KnownGraphs.Get(kind).Name, s => ConfigureGraph(s,kind))).ToList();
+        presets.Add(Preset("Сияющая сеть · сообщества",s=> {
+            ConfigureGraph(s,KnownGraphKind.Communities);
+            s.ForceGraph=s.ForceGraph with { RenderStyle=GraphRenderStyle.Glow,EdgeRouting=GraphEdgeRouting.SpatialBundles,EdgeOpacity=.22 };
+        }));
+        presets.Add(Preset("Сияющая сеть · хабы",s=> {
+            ConfigureGraph(s,KnownGraphKind.PreferentialAttachment);
+            s.ForceGraph=s.ForceGraph with { RenderStyle=GraphRenderStyle.Glow,EdgeRouting=GraphEdgeRouting.HubBundles };
+        }));
+        return presets;
+    }
     private static void ConfigureGraph(Fractal3DState state,KnownGraphKind kind)
     {
         state.ForceGraph=ForceGraphSimulation.Ready(new() { Graph=kind });

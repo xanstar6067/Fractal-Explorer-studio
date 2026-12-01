@@ -4,7 +4,8 @@ using System.Text.Json.Serialization;
 namespace FractalExplorerWPF.Models;
 
 public enum KnownGraphKind { Petersen, Dodecahedron, Cube, Tesseract, Cycle, Wheel, Complete, Bipartite, BinaryTree, Grid, LargeGrid, SmallWorld, PreferentialAttachment, Communities, Facebook, Custom }
-public enum GraphRenderStyle { Fast, Solid }
+public enum GraphRenderStyle { Fast, Solid, Glow }
+public enum GraphEdgeRouting { Straight, Curves, HubBundles, SpatialBundles }
 public enum GraphForceSolver { Auto, Exact, BarnesHut }
 
 public readonly record struct GraphParticle(float X, float Y, float Z, float VX = 0, float VY = 0, float VZ = 0, bool Pinned = false)
@@ -29,6 +30,18 @@ public sealed record ForceGraphSettings
     public double Theta { get; init; } = .65;
     public double EdgeOpacity { get; init; } = .3;
     public double LineWidth { get; init; } = 1;
+    public GraphEdgeRouting EdgeRouting { get; init; } = GraphEdgeRouting.HubBundles;
+    public double CurveStrength { get; init; } = .6;
+    public double BundleStrength { get; init; } = .7;
+    public double GlowExposure { get; init; } = 1.4;
+    public double GlowBloom { get; init; } = .8;
+    public double DepthFade { get; init; } = .5;
+    public bool GlowUsePalette { get; init; }
+    public bool GlowAutoExposure { get; init; } = true;
+    public bool AnimateGlow { get; init; } = true;
+    public double PulseSpeed { get; init; } = .25;
+    public double PulseStrength { get; init; } = 1;
+    public double GlowTime { get; init; }
     public double Attraction { get; init; } = 2;
     public double Repulsion { get; init; } = .035;
     public double Centering { get; init; } = .12;
@@ -51,6 +64,10 @@ public sealed record ForceGraphSettings
         if (!Enum.IsDefined(RenderStyle) || !Enum.IsDefined(Solver) || NodeCount is < 100 or > 10000)
             throw new ArgumentException("Недопустимый размер сети или способ расчёта/отображения.");
         Check(Theta,.1,1.2,"Приближение Barnes–Hut"); Check(EdgeOpacity,0,1,"Непрозрачность связей"); Check(LineWidth,.5,4,"Толщина линии");
+        if (!Enum.IsDefined(EdgeRouting)) throw new ArgumentException("Неизвестный способ группировки связей.");
+        Check(CurveStrength,0,1,"Изгиб связей"); Check(BundleStrength,0,1,"Стягивание в пучки");
+        Check(GlowExposure,.1,5,"Яркость сети"); Check(GlowBloom,0,3,"Свечение"); Check(DepthFade,0,1,"Приглушение по глубине");
+        Check(PulseSpeed,.02,2,"Скорость импульсов"); Check(PulseStrength,0,3,"Яркость импульсов"); Check(GlowTime,0,1e12,"Время анимации");
         Check(Attraction, 0, 20, "Притяжение"); Check(Repulsion, 0, 1, "Отталкивание");
         Check(Centering, 0, 5, "Притяжение к центру"); Check(Damping, .1, 15, "Затухание");
         Check(Length, .05, 2, "Длина связи"); Check(VertexRadius, .01, .12, "Размер вершины");
