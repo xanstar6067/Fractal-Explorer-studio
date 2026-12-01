@@ -1,4 +1,7 @@
 using FractalExplorerWPF.Models;
+using System.Collections.Concurrent;
+using System.IO;
+using System.IO.Compression;
 
 namespace FractalExplorerWPF.Core.Graphs;
 
@@ -11,6 +14,7 @@ public sealed class KnownGraph
     public required string Description { get; init; }
     public required int[][] Neighbors { get; init; }
     public required GraphEdge[] Edges { get; init; }
+    public int[] Groups { get; init; } = [];
     public int Count => Neighbors.Length;
     public int[] Distances(int source)
     {
@@ -34,9 +38,88 @@ public sealed class KnownGraph
 
 public static class KnownGraphs
 {
-    private static readonly IReadOnlyDictionary<KnownGraphKind, KnownGraph> Graphs =
-        Enum.GetValues<KnownGraphKind>().ToDictionary(k => k, Build);
-    public static KnownGraph Get(KnownGraphKind kind) => Graphs[kind];
+    private static readonly ConcurrentDictionary<(KnownGraphKind,int),KnownGraph> Graphs = new();
+    public static bool IsScalable(KnownGraphKind kind) => kind is >= KnownGraphKind.LargeGrid and <= KnownGraphKind.Communities;
+    public static string ChoiceName(KnownGraphKind kind) => kind switch {
+        KnownGraphKind.Facebook=>"SNAP Facebook · 4 039 вершин",KnownGraphKind.LargeGrid=>"Большая решётка",
+        KnownGraphKind.SmallWorld=>"Малый мир",KnownGraphKind.PreferentialAttachment=>"Барабаши–Альберт · m = 3",
+        KnownGraphKind.Communities=>"Модульная сеть · четыре сообщества",_=>Get(kind).Name };
+    public static KnownGraph Get(ForceGraphSettings s) => Get(s.Graph,s.NodeCount);
+    public static KnownGraph Get(KnownGraphKind kind,int nodeCount=1000) =>
+        Graphs.GetOrAdd((kind,IsScalable(kind) ? Math.Clamp(nodeCount,100,10000) : 0),key=>key.Item1==KnownGraphKind.Facebook ? LoadFacebook() : IsScalable(key.Item1) ? BuildNetwork(key.Item1,key.Item2) : Build(key.Item1));
+    private static KnownGraph LoadFacebook()
+    {
+        using var resource=typeof(KnownGraphs).Assembly.GetManifestResourceStream("FractalExplorerWPF.Assets.Graphs.facebook_combined.txt.gz")
+            ?? throw new InvalidOperationException("В сборке отсутствует набор SNAP Facebook.");
+        using var zip=new GZipStream(resource,CompressionMode.Decompress);
+        using var reader=new StreamReader(zip);
+        var edges=new List<GraphEdge>(); var neighbors=Enumerable.Range(0,4039).Select(_=>new List<int>()).ToArray();
+        while(reader.ReadLine() is { } line)
+        {
+            var parts=line.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+            int a=int.Parse(parts[0],System.Globalization.CultureInfo.InvariantCulture),b=int.Parse(parts[1],System.Globalization.CultureInfo.InvariantCulture);
+            edges.Add(new(a,b)); neighbors[a].Add(b); neighbors[b].Add(a);
+        }
+        if(edges.Count!=88234) throw new InvalidOperationException("Повреждён набор SNAP Facebook.");
+        return new() { Name="SNAP Facebook · 4 039 вершин",Description="Реальная анонимизированная сеть SNAP: 4 039 вершин, 88 234 связи. McAuley и Leskovec, NIPS 2012. Только номера и связи, без профилей.",
+            Edges=edges.ToArray(),Neighbors=neighbors.Select(v=>v.Order().ToArray()).ToArray() };
+    }
+    private static KnownGraph BuildNetwork(KnownGraphKind kind,int n)
+    {
+        var edges=new HashSet<GraphEdge>(); var random=new Random(1729);
+        var groups=Enumerable.Range(0,n).Select(i=>kind==KnownGraphKind.Communities ? i%4 : 0).ToArray();
+        void Add(int a,int b) { if(a!=b) edges.Add(new(Math.Min(a,b),Math.Max(a,b))); }
+        if(kind==KnownGraphKind.LargeGrid)
+        {
+            int width=(int)Math.Ceiling(Math.Sqrt(n));
+            for(int i=0;i<n;i++) { if(i%width<width-1 && i+1<n) Add(i,i+1); if(i+width<n) Add(i,i+width); }
+        }
+        else if(kind==KnownGraphKind.SmallWorld)
+        {
+            for(int i=0;i<n;i++) for(int offset=1;offset<=3;offset++)
+            {
+                int target=(i+offset)%n;
+                // Keep the nearest-neighbor ring as a connected backbone; rewire longer links.
+                if(offset>1 && random.NextDouble()<.1)
+                    do { target=random.Next(n); } while(target==i || edges.Contains(new(Math.Min(i,target),Math.Max(i,target))));
+                Add(i,target);
+            }
+        }
+        else if(kind==KnownGraphKind.PreferentialAttachment)
+        {
+            var stubs=new List<int>();
+            for(int i=0;i<4;i++) for(int j=i+1;j<4;j++) { Add(i,j); stubs.Add(i); stubs.Add(j); }
+            for(int i=4;i<n;i++)
+            {
+                var targets=new HashSet<int>();
+                while(targets.Count<3) targets.Add(stubs[random.Next(stubs.Count)]);
+                foreach(int j in targets.Order()) { Add(i,j); stubs.Add(i); stubs.Add(j); }
+            }
+        }
+        else
+        {
+            for(int group=0;group<4;group++)
+            {
+                int[] members=Enumerable.Range(0,n).Where(i=>groups[i]==group).ToArray();
+                for(int i=0;i<members.Length;i++) Add(members[i],members[(i+1)%members.Length]);
+                double log=Math.Log(1-Math.Min(.5,10.0/members.Length));
+                for(int i=0;i<members.Length;i++)
+                    for(int j=i+1;j<members.Length;j++)
+                    {
+                        j+=(int)(Math.Log(1-random.NextDouble())/log);
+                        if(j<members.Length) Add(members[i],members[j]);
+                    }
+            }
+            for(int i=0;i<4;i++) Add(i,(i+1)%4);
+            for(int i=0;i<n/12;i++) Add(random.Next(n),random.Next(n));
+        }
+        string title=kind switch { KnownGraphKind.LargeGrid=>"Большая решётка",KnownGraphKind.SmallWorld=>"Малый мир · кольцо и дальние связи",KnownGraphKind.PreferentialAttachment=>"Барабаши–Альберт · m = 3",_=>"Модульная сеть · четыре сообщества" };
+        string description=kind switch { KnownGraphKind.LargeGrid=>"Открытая квадратная решётка; последняя строка может быть неполной.",KnownGraphKind.SmallWorld=>"Кольцо со степенью около 6: 10% дальних связей перенаправлены. Ближайшие соседи сохраняют связность.",KnownGraphKind.PreferentialAttachment=>"Начальный K₄; каждая новая вершина выбирает три разные вершины пропорционально их степени.",_=>"Четыре кольца со случайными внутренними связями и редкими мостами. Цвет по группе показывает заданную структуру, а не результат поиска сообществ." };
+        var sorted=edges.OrderBy(e=>e.A).ThenBy(e=>e.B).ToArray();
+        var neighbors=Enumerable.Range(0,n).Select(_=>new List<int>()).ToArray();
+        foreach(var e in sorted) { neighbors[e.A].Add(e.B); neighbors[e.B].Add(e.A); }
+        return new() { Name=$"{title} · {n:N0}",Description=description,Edges=sorted,Neighbors=neighbors.Select(v=>v.Order().ToArray()).ToArray(),Groups=groups };
+    }
     private static KnownGraph Build(KnownGraphKind kind)
     {
         int n = kind switch { KnownGraphKind.Petersen => 10, KnownGraphKind.Dodecahedron => 20,

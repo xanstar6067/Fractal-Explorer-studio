@@ -50,6 +50,7 @@ public partial class Fractal3DWindow
     {
         if(Kind!=Fractal3DKind.ForceGraph || SelectedNavigationMode==Fractal3DNavigationMode.Game || IsInteracting) return false;
         if(!TryCaptureState(out var state)) return false;
+        state.ForceGraph=GraphEditor.DisplayedOrCurrent;
         Point point=e.GetPosition(SavePreviewLayer);
         var (x,y,w,h)=ToFramePixel(point);
         Vector3 origin=Fractal3DCamera.Position(state),ray=Fractal3DCamera.PixelRay(state,x,y,w,h);

@@ -18,7 +18,7 @@ internal static partial class Program
         Directory.CreateDirectory(output); AppPaths.OverrideDataRoot(Path.Combine(output,"Data",Guid.NewGuid().ToString("N")));
         VerifyCatalogData(); VerifyCatalogSearch();
         (int N,int E,int? Degree)[] expected=[(10,15,3),(20,30,3),(8,12,3),(16,32,4),(12,12,2),(13,24,null),(6,15,5),(6,9,3),(63,62,null),(64,112,null)];
-        foreach(var kind in Enum.GetValues<KnownGraphKind>())
+        foreach(var kind in Enum.GetValues<KnownGraphKind>().Where(k=>k<=KnownGraphKind.Grid))
         {
             var graph=KnownGraphs.Get(kind); var e=expected[(int)kind];
             Check(graph.Count==e.N && graph.Edges.Length==e.E,$"{kind}: order and size.");
@@ -120,7 +120,8 @@ internal static partial class Program
             var selectionImage=await renderer.RenderAsync(s,480,360,null,CancellationToken.None);
             Check(!pixels.SequenceEqual(Pixels(selectionImage)),"Selection changes graph visualization.");
         }
-        Check(File.Exists(AppPaths.GetShaderCacheFile("fractal3d-ForceGraph-pixel")),"Shared shader cache includes graph variant.");
+        foreach(var entry in Fractal3DRenderer.GraphRasterEntries) Check(File.Exists(AppPaths.GetShaderCacheFile(entry.Key)),"Shared shader cache includes raster variant.");
+        await VerifyLargeForceGraphsAsync(renderer,output);
         Console.WriteLine("PASS (force-graph): topology, deterministic dynamics, pins, paths, exact continuation, UI, numeric input, GPU and cache.");
     }
 }

@@ -1,0 +1,34 @@
+using System.Numerics;
+using FractalExplorerWPF.Core.Graphs;
+using FractalExplorerWPF.Models;
+
+namespace FractalExplorerWPF.Core.Rendering3D;
+
+internal sealed record ForceGraphVisualData(Vector4[] Vertices,Vector4[] Edges)
+{
+    public static ForceGraphVisualData Build(ForceGraphSettings s,CancellationToken token)
+    {
+        var graph=KnownGraphs.Get(s); int[] distance=graph.Distances(s.Selected),path=graph.ShortestPath(s.Selected,s.PathTarget);
+        var pathVertices=path.ToHashSet(); var pathEdges=new HashSet<GraphEdge>();
+        for(int i=1;i<path.Length;i++) pathEdges.Add(new(Math.Min(path[i-1],path[i]),Math.Max(path[i-1],path[i])));
+        int maxDegree=graph.Neighbors.Max(n=>n.Length),maxGroup=graph.Groups.Length==0 ? 1 : Math.Max(1,graph.Groups.Max());
+        var vertices=new Vector4[graph.Count*2];
+        for(int i=0;i<graph.Count;i++)
+        {
+            if((i&255)==0) token.ThrowIfCancellationRequested();
+            float emphasis=s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distance[i]>=0 && distance[i]<=s.Neighborhood ? 1 : .16f;
+            vertices[i*2]=new(s.Particles[i].Position,(float)s.VertexRadius*(i==s.Selected ? 1.3f : 1));
+            vertices[i*2+1]=new(graph.Neighbors[i].Length/(float)Math.Max(1,maxDegree),i/(float)Math.Max(1,graph.Count-1),
+                graph.Groups.Length==0 ? 0 : graph.Groups[i]/(float)maxGroup,s.Particles[i].Pinned ? -emphasis : emphasis);
+        }
+        var edges=new Vector4[graph.Edges.Length];
+        for(int i=0;i<edges.Length;i++)
+        {
+            if((i&511)==0) token.ThrowIfCancellationRequested();
+            var e=graph.Edges[i];
+            float emphasis=s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f : distance[e.A]>=0 && distance[e.B]>=0 && Math.Max(distance[e.A],distance[e.B])<=s.Neighborhood ? 1 : .16f;
+            edges[i]=new(e.A,e.B,emphasis,0);
+        }
+        return new(vertices,edges);
+    }
+}

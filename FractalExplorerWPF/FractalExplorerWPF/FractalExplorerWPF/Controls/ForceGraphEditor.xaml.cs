@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Diagnostics;
 using System.Numerics;
 using System.Windows;
 using System.Windows.Controls;
@@ -12,40 +13,58 @@ public partial class ForceGraphEditor : UserControl
 {
     private ForceGraphSettings _state = new();
     private ForceGraphSettings? _displayed;
-    private bool _loading=true, _busy, _waiting;
+    private bool _loading=true, _busy;
+    private readonly Stopwatch _clock=new();
+    private double _pendingSeconds;
+    private double _stepMilliseconds=1;
+    private bool _clockDriverActive;
+    private long _lastUiRefresh;
+    private CancellationTokenSource? _workCancellation;
     private int _revision;
-    private readonly DispatcherTimer _timer=new() { Interval=TimeSpan.FromMilliseconds(35) };
+    private readonly DispatcherTimer _timer=new() { Interval=TimeSpan.FromMilliseconds(8) };
     public event EventHandler? SettingsChanged;
     public event EventHandler? FitRequested;
     public event EventHandler? FocusRequested;
     public bool IsPlaying => _timer.IsEnabled;
     public bool IsBusy => _busy;
     public int DraggedVertex { get; set; } = -1;
-    private Slider[] Sliders => [AttractionSlider,RepulsionSlider,CenteringSlider,DampingSlider,LengthSlider,VertexRadiusSlider,EdgeRadiusSlider];
-    private TextBox[] Boxes => [AttractionBox,RepulsionBox,CenteringBox,DampingBox,LengthBox,VertexRadiusBox,EdgeRadiusBox];
+    internal ForceGraphSettings DisplayedOrCurrent => _displayed ?? Capture();
+    private Slider[] Sliders => [AttractionSlider,RepulsionSlider,CenteringSlider,DampingSlider,LengthSlider,VertexRadiusSlider,EdgeRadiusSlider,ThetaSlider,EdgeOpacitySlider,LineWidthSlider];
+    private TextBox[] Boxes => [AttractionBox,RepulsionBox,CenteringBox,DampingBox,LengthBox,VertexRadiusBox,EdgeRadiusBox,ThetaBox,EdgeOpacityBox,LineWidthBox];
 
     public ForceGraphEditor()
     {
         InitializeComponent();
-        GraphBox.ItemsSource=Enum.GetValues<KnownGraphKind>().Select(k=>KnownGraphs.Get(k).Name).ToArray();
+        GraphBox.ItemsSource=Enum.GetValues<KnownGraphKind>().Select(KnownGraphs.ChoiceName).ToArray();
+        SolverBox.ItemsSource=new[]{"Автоматически (Barnes–Hut от 257 вершин)","Точный перебор пар","Barnes–Hut"};
+        RenderStyleBox.ItemsSource=new[]{"Быстрый · сферы и линии","Объёмный · сферы и трубки"};
         Load(new());
-        string[] names=["Притяжение","Отталкивание","Притяжение к центру","Затухание","Длина связи","Радиус вершины","Радиус ребра"];
+        string[] names=["Притяжение","Отталкивание","Притяжение к центру","Затухание","Длина связи","Радиус вершины","Радиус ребра","Точность Barnes–Hut","Непрозрачность связей","Толщина линии"];
         var boxes=Boxes; var sliders=Sliders;
         for(int i=0;i<boxes.Length;i++)
         {
-            NumericInput.Real(this,boxes[i],names[i],sliders[i].Minimum,sliders[i].Maximum,clampOverflow:true);
+            int field=i;
+            NumericInput.Real(this,boxes[i],names[i],sliders[i].Minimum,sliders[i].Maximum,
+                active:()=>field==6 ? RenderStyleBox.SelectedIndex==1 : field>=8 ? RenderStyleBox.SelectedIndex==0 : field!=7 || SolverBox.SelectedIndex!=1,clampOverflow:true);
             NumericInput.LinkSlider(boxes[i],sliders[i]);
         }
+        NumericInput.Integer(this,SizeBox,"Число вершин",100,10000,active:()=>KnownGraphs.IsScalable((KnownGraphKind)Math.Max(0,GraphBox.SelectedIndex)));
         NumericInput.Integer(this,SeedBox,"Seed",int.MinValue,int.MaxValue);
         NumericInput.Integer(this,NeighborhoodBox,"Окружение",0,10);
-        _timer.Tick+=async (_,_)=> { if(Window.GetWindow(this)?.IsVisible==true && !_busy && !_waiting) await AdvanceAsync(6); };
+        _timer.Tick+=async (_,_)=>
+        {
+            double elapsed=_clock.Elapsed.TotalSeconds; _clock.Restart();
+            if(Window.GetWindow(this)?.IsVisible!=true) { _pendingSeconds=0; return; }
+            await AdvanceElapsedAsync(elapsed);
+        };
         Unloaded+=(_,_)=>Stop();
     }
     public ForceGraphSettings Capture()
     {
         NumericInput.Prepare(this);
         var a=Sliders.Select(s=>s.Value).ToArray();
-        var s=_state with { Seed=int.Parse(SeedBox.Text,CultureInfo.InvariantCulture),
+        var s=_state with { Revision=_revision, Solver=(GraphForceSolver)Math.Max(0,SolverBox.SelectedIndex), RenderStyle=(GraphRenderStyle)Math.Max(0,RenderStyleBox.SelectedIndex),
+            Theta=a[7],EdgeOpacity=a[8],LineWidth=a[9],Seed=int.Parse(SeedBox.Text,CultureInfo.InvariantCulture),
             Attraction=a[0],Repulsion=a[1],Centering=a[2],Damping=a[3],Length=a[4],VertexRadius=a[5],EdgeRadius=a[6],
             Selected=Math.Max(0,VertexBox.SelectedIndex)-1,PathTarget=Math.Max(0,TargetBox.SelectedIndex)-1,
             Neighborhood=int.Parse(NeighborhoodBox.Text,CultureInfo.InvariantCulture) };
@@ -53,17 +72,19 @@ public partial class ForceGraphEditor : UserControl
     }
     public void Load(ForceGraphSettings s)
     {
-        s.Validate(); _timer.Stop(); _revision++; _waiting=false; _displayed=null;
+        s.Validate(); _timer.Stop(); _clock.Reset(); _pendingSeconds=0; _stepMilliseconds=1; _revision++; _workCancellation?.Cancel(); _displayed=null;
         _state=s.Particles.Length==0 ? ForceGraphSimulation.Initialize(s) : s.DeepClone();
         _loading=true;
         try
         {
             GraphBox.SelectedIndex=(int)s.Graph;
+            SizeBox.Text=s.NodeCount.ToString(CultureInfo.InvariantCulture);
+            SolverBox.SelectedIndex=(int)s.Solver; RenderStyleBox.SelectedIndex=(int)s.RenderStyle;
             SeedBox.Text=s.Seed.ToString(CultureInfo.InvariantCulture); NeighborhoodBox.Text=s.Neighborhood.ToString(CultureInfo.InvariantCulture);
-            double[] values=[s.Attraction,s.Repulsion,s.Centering,s.Damping,s.Length,s.VertexRadius,s.EdgeRadius];
+            double[] values=[s.Attraction,s.Repulsion,s.Centering,s.Damping,s.Length,s.VertexRadius,s.EdgeRadius,s.Theta,s.EdgeOpacity,s.LineWidth];
             var boxes=Boxes; var sliders=Sliders;
             for(int i=0;i<values.Length;i++) { sliders[i].Value=values[i]; boxes[i].Text=values[i].ToString("R",CultureInfo.InvariantCulture); }
-            string[] vertices=Enumerable.Range(0,KnownGraphs.Get(s.Graph).Count).Select(i=>i.ToString(CultureInfo.InvariantCulture)).ToArray();
+            string[] vertices=Enumerable.Range(0,KnownGraphs.Get(s).Count).Select(i=>i.ToString(CultureInfo.InvariantCulture)).ToArray();
             VertexBox.ItemsSource=new[]{"—"}.Concat(vertices).ToArray(); TargetBox.ItemsSource=new[]{"—"}.Concat(vertices).ToArray();
             VertexBox.SelectedIndex=s.Selected+1; TargetBox.SelectedIndex=s.PathTarget+1;
             ErrorText.Text="";
@@ -73,9 +94,14 @@ public partial class ForceGraphEditor : UserControl
     }
     private void Refresh()
     {
-        var graph=KnownGraphs.Get(_state.Graph);
+        var graph=KnownGraphs.Get(_state);
         GraphInfo.Text=$"{graph.Count} вершин · {graph.Edges.Length} рёбер · неориентированный";
         Description.Text=graph.Description;
+        SizePanel.Visibility=KnownGraphs.IsScalable(_state.Graph) ? Visibility.Visible : Visibility.Collapsed;
+        bool fast=_state.RenderStyle==GraphRenderStyle.Fast;
+        EdgeRadiusBox.IsEnabled=EdgeRadiusSlider.IsEnabled=!fast;
+        EdgeOpacityBox.IsEnabled=EdgeOpacitySlider.IsEnabled=LineWidthBox.IsEnabled=LineWidthSlider.IsEnabled=fast;
+        ThetaBox.IsEnabled=ThetaSlider.IsEnabled=_state.Solver!=GraphForceSolver.Exact;
         PlayButton.Content=IsPlaying ? "⏸ Пауза" : "▶ Продолжить";
         StepButton.IsEnabled=!IsPlaying && !_busy;
         SimulationInfo.Text=$"{(IsPlaying ? "Укладка" : "Пауза")} · шаг {_state.Step} · макс. скорость {ForceGraphSimulation.MaximumSpeed(_state):G3}\nЗакреплено: {_state.Particles.Count(p=>p.Pinned)}";
@@ -86,34 +112,58 @@ public partial class ForceGraphEditor : UserControl
         if(selected>=0)
         {
             var p=_state.Particles[selected];
-            VertexInfo.Text=$"Вершина {selected} · степень {graph.Neighbors[selected].Length}\nСоседи: {string.Join(", ",graph.Neighbors[selected])}\n({p.X:G5}; {p.Y:G5}; {p.Z:G5}) · {(p.Pinned ? "закреплена" : "свободна")}";
+            VertexInfo.Text=$"Вершина {selected} · степень {graph.Neighbors[selected].Length}\nСоседи: {string.Join(", ",graph.Neighbors[selected].Take(32))+(graph.Neighbors[selected].Length>32 ? "…" : "")}\n({p.X:G5}; {p.Y:G5}; {p.Z:G5}) · {(p.Pinned ? "закреплена" : "свободна")}";
             PinButton.Content=p.Pinned ? "Освободить" : "Закрепить";
         }
         else VertexInfo.Text="Выберите вершину мышью или по номеру.";
         int target=TargetBox.SelectedIndex-1;
         int[] path=graph.ShortestPath(selected,target);
-        PathInfo.Text=selected<0 || target<0 ? "Выберите две вершины для поиска пути." : path.Length==0 ? "Путь отсутствует." : $"Длина: {path.Length-1}\n{string.Join(" → ",path)}";
+        PathInfo.Text=selected<0 || target<0 ? "Выберите две вершины для поиска пути." : path.Length==0 ? "Путь отсутствует." : $"Длина: {path.Length-1}\n{string.Join(" → ",path.Take(64))+(path.Length>64 ? "…" : "")}";
         RestoreButton.IsEnabled=_state.Checkpoint.Length>0;
     }
     private void Changed(object sender,RoutedEventArgs e)
     {
         if(_loading) return;
-        _revision++; _waiting=false;
+        _revision++; _workCancellation?.Cancel();
         try { _state=Capture(); ErrorText.Text=""; Refresh(); SettingsChanged?.Invoke(this,EventArgs.Empty); }
         catch(Exception ex) when(ex is ArgumentException or FormatException or InvalidOperationException) { ErrorText.Text=ex.Message; }
     }
     private void SelectionChanged(object sender,SelectionChangedEventArgs e)=>Changed(sender,e);
     private void GraphChanged(object sender,SelectionChangedEventArgs e)
+    { if(!_loading) RebuildGraph(); }
+    private void RebuildGraph()
     {
         if(_loading || GraphBox.SelectedIndex<0) return;
         Stop(); NumericInput.CommitAll(this);
-        var s=Capture() with { Graph=(KnownGraphKind)GraphBox.SelectedIndex,Particles=[],Checkpoint=[],Selected=-1,PathTarget=-1,Step=0 };
+        var s=Capture() with { Graph=(KnownGraphKind)GraphBox.SelectedIndex,NodeCount=KnownGraphs.IsScalable((KnownGraphKind)GraphBox.SelectedIndex) ? int.Parse(SizeBox.Text,CultureInfo.InvariantCulture) : _state.NodeCount,Particles=[],Checkpoint=[],Selected=-1,PathTarget=-1,Step=0 };
         Load(s); SettingsChanged?.Invoke(this,EventArgs.Empty); FitRequested?.Invoke(this,EventArgs.Empty);
+    }
+    private void SizeClicked(object sender,RoutedEventArgs e)=>RebuildGraph();
+    internal async Task AdvanceElapsedAsync(double elapsed)
+    {
+        if(!IsPlaying) return;
+        _pendingSeconds=Math.Min(.25,_pendingSeconds+Math.Max(0,elapsed));
+        if(_busy || _clockDriverActive) return;
+        _clockDriverActive=true;
+        try
+        {
+            // Timer ticks accumulate time while this driver awaits the worker. Continue
+            // directly when there is pending work, without another timer-sized gap.
+            while(IsPlaying)
+            {
+                int budget=Math.Clamp((int)(12/Math.Max(.1,_stepMilliseconds)),1,12);
+                int steps=Math.Min(budget,(int)Math.Floor(_pendingSeconds*120+1e-9));
+                if(steps<=0) break;
+                _pendingSeconds=Math.Max(0,_pendingSeconds-steps/120.0);
+                await AdvanceAsync(steps);
+            }
+        }
+        finally { _clockDriverActive=false; }
     }
     private void PlayClicked(object sender,RoutedEventArgs e)
     {
         NumericInput.CommitAll(this);
-        if(IsPlaying) Stop(); else { _state=Capture(); _timer.Start(); Refresh(); }
+        if(IsPlaying) Stop(); else { _state=Capture(); _pendingSeconds=0; _clock.Restart(); _timer.Start(); Refresh(); }
         SettingsChanged?.Invoke(this,EventArgs.Empty);
     }
     private async void StepClicked(object sender,RoutedEventArgs e)
@@ -122,6 +172,7 @@ public partial class ForceGraphEditor : UserControl
     {
         if(_busy) return;
         _busy=true; int revision=_revision;
+        using var cancellation=new CancellationTokenSource(); _workCancellation=cancellation;
         try
         {
             var s=Capture(); int dragged=DraggedVertex;
@@ -132,29 +183,34 @@ public partial class ForceGraphEditor : UserControl
                 particles[dragged]=particles[dragged] with { Pinned=true,VX=0,VY=0,VZ=0 };
                 input=s with { Particles=particles };
             }
-            var next=await Task.Run(()=>ForceGraphSimulation.Advance(input,steps));
+            var watch=Stopwatch.StartNew();
+            var next=await Task.Run(()=>ForceGraphSimulation.Advance(input,steps,cancellation.Token));
+            _stepMilliseconds=watch.Elapsed.TotalMilliseconds/Math.Max(1,steps);
             if(dragged>=0)
             {
                 var particles=next.Particles;
                 particles[dragged]=particles[dragged] with { Pinned=s.Particles[dragged].Pinned };
             }
             if(revision!=_revision) return;
-            _state=next; _waiting=IsPlaying; Refresh(); SettingsChanged?.Invoke(this,EventArgs.Empty);
+            _state=next;
+            if(!IsPlaying || Environment.TickCount64-_lastUiRefresh>=120) { Refresh(); _lastUiRefresh=Environment.TickCount64; }
+            SettingsChanged?.Invoke(this,EventArgs.Empty);
             if(IsPlaying && next.Step>120 && ForceGraphSimulation.MaximumSpeed(next)<.0005) Stop();
         }
+        catch(OperationCanceledException) { }
         catch(Exception ex) { ShowError(ex.Message); }
-        finally { _busy=false; Refresh(); }
+        finally { _workCancellation=null; _busy=false; if(!IsPlaying) Refresh(); }
     }
     public void Stop()
     {
-        bool playing=IsPlaying; _timer.Stop(); _revision++; _waiting=false;
+        bool playing=IsPlaying; _timer.Stop(); _clock.Reset(); _pendingSeconds=0; _revision++; _workCancellation?.Cancel();
         if(playing && _displayed is { } d && d.Graph==_state.Graph && d.Flat==_state.Flat)
             _state=_state with { Particles=[..d.Particles],Step=d.Step };
         Refresh();
     }
     public bool IsCurrentFrame(ForceGraphSettings s)
-    { try { return Capture()==s; } catch(Exception) { return false; } }
-    public void OnFrameDisplayed(ForceGraphSettings s) { _displayed=s.DeepClone(); _waiting=false; }
+    => s.Revision==_revision;
+    public void OnFrameDisplayed(ForceGraphSettings s) { _displayed=s; }
     public void ShowError(string message) { Stop(); ErrorText.Text=message; }
     private void ResetClicked(object sender,RoutedEventArgs e)
     {
@@ -181,7 +237,7 @@ public partial class ForceGraphEditor : UserControl
         var points=(GraphParticle[])_state.Particles.Clone();
         if(_state.Flat) position.Z=0;
         points[id]=GraphParticle.At(position,default,points[id].Pinned);
-        _state=_state with { Particles=points }; _revision++; _waiting=false; Refresh(); SettingsChanged?.Invoke(this,EventArgs.Empty);
+        _state=_state with { Particles=points }; _revision++; _workCancellation?.Cancel(); Refresh(); SettingsChanged?.Invoke(this,EventArgs.Empty);
     }
     private void PinClicked(object sender,RoutedEventArgs e)
     {

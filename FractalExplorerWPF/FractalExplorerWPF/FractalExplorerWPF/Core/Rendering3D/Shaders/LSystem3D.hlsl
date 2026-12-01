@@ -12,7 +12,7 @@ bool LCapsule(int id, out float3 a, out float3 b, out float r, out float4 color)
 {
     float4 first=LCapsules[id*3], last=LCapsules[id*3+1], data=LCapsules[id*3+2];
     a=first.xyz; b=last.xyz; r=first.w;
-    color=float4(data.x,0,data.y*max(March.w-1,1),data.w);
+    color=float4(data.x,data.z,data.y*max(March.w-1,1),data.w);
     return true;
 }
 #else

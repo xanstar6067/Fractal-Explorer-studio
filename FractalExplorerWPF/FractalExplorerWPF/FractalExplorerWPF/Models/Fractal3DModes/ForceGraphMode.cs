@@ -5,7 +5,7 @@ namespace FractalExplorerWPF.Models.Fractal3DModes;
 
 internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph, new(
     "Силовая укладка графов", "Исследование графов · 2D / 3D",
-    "Классические графы: живая силовая укладка, закрепление вершин, окружение и кратчайшие пути. Плоскость и пространство, контрольная точка и точное продолжение.",
+    "Классические графы, сетевые модели до 10 000 вершин и реальная сеть SNAP Facebook. Быстрая укладка, закрепление, окружение и пути, плоскость и пространство.",
     "Fractal3DForceGraph", "force-graph"))
 {
     public override bool UsesIterations => false;
@@ -13,9 +13,11 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
     public override bool HasDedicatedShapeEditor => true;
     public override bool NeedsWidePanel => true;
     public override int? StripPixelBudget => 80_000;
+    public override int? GetStripPixelBudget(Fractal3DState s) => s.ForceGraph.RenderStyle==GraphRenderStyle.Fast ? 4_000_000 : 80_000;
     protected override IReadOnlyDictionary<Fractal3DColoringMode,string> ReassignedColoring { get; } =
         new Dictionary<Fractal3DColoringMode,string> {
             [Fractal3DColoringMode.OrbitTrap] = "Степень вершины",
+            [Fractal3DColoringMode.CrossTrap] = "Заданная группа",
             [Fractal3DColoringMode.IterationIndex] = "Номер вершины" };
     protected override void ConfigureDefault(Fractal3DState s)
     {
@@ -30,6 +32,8 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
     private static void ConfigureGraph(Fractal3DState state,KnownGraphKind kind)
     {
         state.ForceGraph=ForceGraphSimulation.Ready(new() { Graph=kind });
+        if(kind==KnownGraphKind.Facebook) state.ColoringMode=Fractal3DColoringMode.OrbitTrap;
+        if(kind==KnownGraphKind.Communities) state.ColoringMode=Fractal3DColoringMode.CrossTrap;
         Vector3 center=state.ForceGraph.Particles.Aggregate(Vector3.Zero,(sum,p)=>sum+p.Position)/state.ForceGraph.Particles.Length;
         double radius=state.ForceGraph.Particles.Max(p=>Vector3.Distance(p.Position,center))+state.ForceGraph.VertexRadius;
         state.TargetX=center.X; state.TargetY=center.Y; state.TargetZ=center.Z;
@@ -42,6 +46,6 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
         return new(new Vector3(radius,0,0), Vector4.Zero,0,Vector4.Zero);
     }
     public override string Describe(Fractal3DState s, string prefix) =>
-        $"{prefix} · {KnownGraphs.Get(s.ForceGraph.Graph).Name}\n" +
+        $"{prefix} · {KnownGraphs.Get(s.ForceGraph).Name}\n" +
         $"{(s.ForceGraph.Flat ? "Плоскость" : "Пространство")} · шаг {s.ForceGraph.Step} · закреплено {s.ForceGraph.Particles.Count(p=>p.Pinned)}";
 }

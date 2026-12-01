@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using FractalExplorerWPF.Infrastructure;
+using FractalExplorerWPF.Core.Graphs;
 using FractalExplorerWPF.Models;
 using Vortice.D3DCompiler;
 using Vortice.Direct3D;
@@ -148,6 +149,12 @@ public sealed partial class Fractal3DRenderer : IDisposable
     private double ProbeDistance(
         Fractal3DState state, double pixelX, double pixelY, int width, int height, CancellationToken token)
     {
+        if (state.Kind == Fractal3DKind.ForceGraph && state.ForceGraph.RenderStyle == GraphRenderStyle.Fast)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var settings=ForceGraphSimulation.Ready(state.ForceGraph,token);
+            return GraphPicking.Distance(settings,Fractal3DCamera.Position(state),Fractal3DCamera.PixelRay(state,pixelX,pixelY,width,height),state.FieldOfView,height,token);
+        }
         Gate.Wait(token);
         try
         {
@@ -280,6 +287,14 @@ public sealed partial class Fractal3DRenderer : IDisposable
     {
         stages?.Report(Fractal3DRenderStage.PreparingData);
         ID3D11DeviceContext context = _context!;
+        if (state.Kind == Fractal3DKind.ForceGraph && state.ForceGraph.RenderStyle == GraphRenderStyle.Fast)
+        {
+            stages?.Report(Fractal3DRenderStage.PreparingShaders);
+            DrawGraphRaster(state,width,height,offsetY,token);
+            stages?.Report(Fractal3DRenderStage.Rendering);
+        }
+        else
+        {
         var frameConstants = BuildConstants(state, width, height, offsetY);
         PrepareParametricSurface(state, token, ref frameConstants);
         WriteConstants(frameConstants, state);
@@ -315,6 +330,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
         context.PSSetConstantBuffer(0, _constantBuffer!);
         stages?.Report(Fractal3DRenderStage.Rendering);
         context.Draw(3, 0);
+        }
 
         context.CopyResource(_stagingTexture!, _renderTarget!);
 
@@ -583,6 +599,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
                     .DistinctBy(e => e.Key));
             else if (!IsDensityVolume(kind)) entries.Add(PixelShaderEntry(kind));
         entries.AddRange(ImplicitShaderEntries.Values.Where(e => entries.All(existing => existing.Key != e.Key)).ToArray());
+        entries.AddRange(GraphRasterEntries);
         entries.Add(IfsPixelShaderEntry());
         entries.Add(LyapunovPixelShaderEntry());
         entries.Add(Lyapunov3DComputeShader.CacheEntry);
@@ -738,6 +755,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
         DisposeLSystemResources();
         DisposePolytope4DResources();
         DisposeForceGraphResources();
+        DisposeGraphRaster();
         DisposeParametricSurface();
         DisposeHopfResources();
         DisposeKleinianResources();

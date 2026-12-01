@@ -3,7 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace FractalExplorerWPF.Models;
 
-public enum KnownGraphKind { Petersen, Dodecahedron, Cube, Tesseract, Cycle, Wheel, Complete, Bipartite, BinaryTree, Grid }
+public enum KnownGraphKind { Petersen, Dodecahedron, Cube, Tesseract, Cycle, Wheel, Complete, Bipartite, BinaryTree, Grid, LargeGrid, SmallWorld, PreferentialAttachment, Communities, Facebook }
+public enum GraphRenderStyle { Fast, Solid }
+public enum GraphForceSolver { Auto, Exact, BarnesHut }
 
 public readonly record struct GraphParticle(float X, float Y, float Z, float VX = 0, float VY = 0, float VZ = 0, bool Pinned = false)
 {
@@ -15,9 +17,16 @@ public readonly record struct GraphParticle(float X, float Y, float Z, float VX 
 /// <summary>Exact simulation snapshot; arrays are treated as immutable and replaced on every step.</summary>
 public sealed record ForceGraphSettings
 {
+    [JsonIgnore] public int Revision { get; init; }
     public KnownGraphKind Graph { get; init; }
     public bool Flat { get; init; }
     public int Seed { get; init; } = 42;
+    public int NodeCount { get; init; } = 1000;
+    public GraphRenderStyle RenderStyle { get; init; }
+    public GraphForceSolver Solver { get; init; }
+    public double Theta { get; init; } = .65;
+    public double EdgeOpacity { get; init; } = .3;
+    public double LineWidth { get; init; } = 1;
     public double Attraction { get; init; } = 2;
     public double Repulsion { get; init; } = .035;
     public double Centering { get; init; } = .12;
@@ -37,13 +46,16 @@ public sealed record ForceGraphSettings
     public void Validate()
     {
         if (!Enum.IsDefined(Graph)) throw new ArgumentException("Неизвестный граф.");
+        if (!Enum.IsDefined(RenderStyle) || !Enum.IsDefined(Solver) || NodeCount is < 100 or > 10000)
+            throw new ArgumentException("Недопустимый размер сети или способ расчёта/отображения.");
+        Check(Theta,.1,1.2,"Приближение Barnes–Hut"); Check(EdgeOpacity,0,1,"Непрозрачность связей"); Check(LineWidth,.5,4,"Толщина линии");
         Check(Attraction, 0, 20, "Притяжение"); Check(Repulsion, 0, 1, "Отталкивание");
         Check(Centering, 0, 5, "Притяжение к центру"); Check(Damping, .1, 15, "Затухание");
         Check(Length, .05, 2, "Длина связи"); Check(VertexRadius, .01, .12, "Размер вершины");
         Check(EdgeRadius, .002, .04, "Толщина ребра");
         if (Step < 0 || CheckpointStep < 0 || Neighborhood is < 0 or > 10)
             throw new ArgumentException("Недопустимый шаг или радиус окружения.");
-        int count = Core.Graphs.KnownGraphs.Get(Graph).Count;
+        int count = Core.Graphs.KnownGraphs.Get(this).Count;
         if (Selected < -1 || Selected >= count || PathTarget < -1 || PathTarget >= count)
             throw new ArgumentException("Выбрана отсутствующая вершина.");
         ValidateParticles(Particles); ValidateParticles(Checkpoint);

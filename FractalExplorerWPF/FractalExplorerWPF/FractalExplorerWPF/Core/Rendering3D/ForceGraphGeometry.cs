@@ -9,7 +9,7 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
 {
     public static ForceGraphGeometry Build(ForceGraphSettings s, CancellationToken token)
     {
-        KnownGraph graph = KnownGraphs.Get(s.Graph);
+        KnownGraph graph = KnownGraphs.Get(s);
         int[] distances=graph.Distances(s.Selected), path=graph.ShortestPath(s.Selected,s.PathTarget);
         var pathVertices=path.ToHashSet();
         var pathEdges=new HashSet<GraphEdge>();
@@ -18,19 +18,20 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
         var capsules=new Vector4[(graph.Count+graph.Edges.Length+s.Particles.Count(p=>p.Pinned)*pinSegments)*3];
         int maxDegree=graph.Neighbors.Max(n=>n.Length);
         float Degree(int i)=>graph.Neighbors[i].Length/(float)Math.Max(maxDegree,1);
+        float Group(int i)=>graph.Groups.Length==0 ? 0 : graph.Groups[i]/3f;
         float Id(int i)=>i/(float)Math.Max(graph.Count-1,1);
         float Emphasis(int i)=>s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distances[i]>=0 && distances[i]<=s.Neighborhood ? 1 : .16f;
-        void Set(int i, Vector3 a, Vector3 b, float radius, float degree, float id, float emphasis)
-        { capsules[i*3]=new(a,radius); capsules[i*3+1]=new(b,0); capsules[i*3+2]=new(degree,id,0,emphasis); }
+        void Set(int i, Vector3 a, Vector3 b, float radius, float degree, float id, float emphasis,float group=0)
+        { capsules[i*3]=new(a,radius); capsules[i*3+1]=new(b,0); capsules[i*3+2]=new(degree,id,group,emphasis); }
         for(int i=0;i<graph.Count;i++)
-            Set(i,s.Particles[i].Position,s.Particles[i].Position,(float)s.VertexRadius*(i==s.Selected ? 1.3f : 1),Degree(i),Id(i),Emphasis(i));
+            Set(i,s.Particles[i].Position,s.Particles[i].Position,(float)s.VertexRadius*(i==s.Selected ? 1.3f : 1),Degree(i),Id(i),Emphasis(i),Group(i));
         for(int i=0;i<graph.Edges.Length;i++)
         {
             var e=graph.Edges[i];
             float highlight=s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f :
                 distances[e.A]>=0 && distances[e.B]>=0 && Math.Max(distances[e.A],distances[e.B])<=s.Neighborhood ? 1 : .16f;
             Set(graph.Count+i,s.Particles[e.A].Position,s.Particles[e.B].Position,(float)s.EdgeRadius,
-                (Degree(e.A)+Degree(e.B))*.5f,(Id(e.A)+Id(e.B))*.5f,highlight);
+                (Degree(e.A)+Degree(e.B))*.5f,(Id(e.A)+Id(e.B))*.5f,highlight,(Group(e.A)+Group(e.B))*.5f);
         }
         int marker=graph.Count+graph.Edges.Length;
         for(int i=0;i<graph.Count;i++) if(s.Particles[i].Pinned)
@@ -41,7 +42,7 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
                 float a=j*MathF.Tau/pinSegments,b=(j+1)*MathF.Tau/pinSegments;
                 Vector3 start=center+new Vector3(MathF.Cos(a),MathF.Sin(a),0)*(float)s.VertexRadius*1.6f;
                 Vector3 end=center+new Vector3(MathF.Cos(b),MathF.Sin(b),0)*(float)s.VertexRadius*1.6f;
-                Set(marker++,start,end,(float)s.EdgeRadius*.65f,Degree(i),Id(i),Math.Max(.6f,Emphasis(i)));
+                Set(marker++,start,end,(float)s.EdgeRadius*.65f,Degree(i),Id(i),Math.Max(.6f,Emphasis(i)),Group(i));
             }
         }
         int[] indices=Enumerable.Range(0,capsules.Length/3).ToArray();
