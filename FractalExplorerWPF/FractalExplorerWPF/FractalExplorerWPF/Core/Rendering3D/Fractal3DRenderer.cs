@@ -164,6 +164,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
             EnsureApollonianTree(state);
             EnsureLSystem(state, token);
             EnsurePolytope4D(state, token);
+            EnsureForceGraph(state, token);
             EnsureHopf(state, token);
             EnsureKleinian(state, token);
             EnsureAntoine(state, token);
@@ -285,6 +286,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
         EnsureApollonianTree(state);
         EnsureLSystem(state, token);
         EnsurePolytope4D(state, token);
+        EnsureForceGraph(state, token);
         EnsureHopf(state, token);
         EnsureKleinian(state, token);
         EnsureAntoine(state, token);
@@ -735,6 +737,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
         DisposeTerrainResources();
         DisposeLSystemResources();
         DisposePolytope4DResources();
+        DisposeForceGraphResources();
         DisposeParametricSurface();
         DisposeHopfResources();
         DisposeKleinianResources();

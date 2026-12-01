@@ -1,0 +1,47 @@
+using System.Numerics;
+using FractalExplorerWPF.Core.Graphs;
+
+namespace FractalExplorerWPF.Models.Fractal3DModes;
+
+internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph, new(
+    "Силовая укладка графов", "Исследование графов · 2D / 3D",
+    "Классические графы: живая силовая укладка, закрепление вершин, окружение и кратчайшие пути. Плоскость и пространство, контрольная точка и точное продолжение.",
+    "Fractal3DForceGraph", "force-graph"))
+{
+    public override bool UsesIterations => false;
+    public override bool UsesRayMarchQuality => false;
+    public override bool HasDedicatedShapeEditor => true;
+    public override bool NeedsWidePanel => true;
+    public override int? StripPixelBudget => 80_000;
+    protected override IReadOnlyDictionary<Fractal3DColoringMode,string> ReassignedColoring { get; } =
+        new Dictionary<Fractal3DColoringMode,string> {
+            [Fractal3DColoringMode.OrbitTrap] = "Степень вершины",
+            [Fractal3DColoringMode.IterationIndex] = "Номер вершины" };
+    protected override void ConfigureDefault(Fractal3DState s)
+    {
+        s.CameraPitch=15; s.CameraYaw=20;
+        s.ColoringMode=Fractal3DColoringMode.IterationIndex;
+        s.ColorRepeat=Fractal3DColorRepeat.Clamp; s.Palette=Fractal3DPalettes.Get("Спектр");
+        s.SoftShadows=false; s.AmbientOcclusion=false; s.ShadingStyle=Fractal3DShadingStyle.Studio;
+        ConfigureGraph(s,KnownGraphKind.Petersen);
+    }
+    public override IReadOnlyList<Fractal3DState> CreatePresets() => Enum.GetValues<KnownGraphKind>()
+        .Select(kind => Preset(KnownGraphs.Get(kind).Name, s => ConfigureGraph(s,kind))).ToArray();
+    private static void ConfigureGraph(Fractal3DState state,KnownGraphKind kind)
+    {
+        state.ForceGraph=ForceGraphSimulation.Ready(new() { Graph=kind });
+        Vector3 center=state.ForceGraph.Particles.Aggregate(Vector3.Zero,(sum,p)=>sum+p.Position)/state.ForceGraph.Particles.Length;
+        double radius=state.ForceGraph.Particles.Max(p=>Vector3.Distance(p.Position,center))+state.ForceGraph.VertexRadius;
+        state.TargetX=center.X; state.TargetY=center.Y; state.TargetZ=center.Z;
+        state.CameraDistance=radius/Math.Sin(state.FieldOfView*Math.PI/360)*1.15;
+    }
+    public override void Validate(Fractal3DState s) => s.ForceGraph.Validate();
+    public override Fractal3DShapeConstants ShapeConstants(Fractal3DState s)
+    {
+        float radius = s.ForceGraph.Particles.Length==0 ? 8 : s.ForceGraph.Particles.Max(p=>p.Position.Length())+(float)s.ForceGraph.VertexRadius*1.8f+(float)s.ForceGraph.EdgeRadius;
+        return new(new Vector3(radius,0,0), Vector4.Zero,0,Vector4.Zero);
+    }
+    public override string Describe(Fractal3DState s, string prefix) =>
+        $"{prefix} · {KnownGraphs.Get(s.ForceGraph.Graph).Name}\n" +
+        $"{(s.ForceGraph.Flat ? "Плоскость" : "Пространство")} · шаг {s.ForceGraph.Step} · закреплено {s.ForceGraph.Particles.Count(p=>p.Pinned)}";
+}

@@ -296,6 +296,7 @@ public partial class Fractal3DWindow
     {
         if (_simulation?.IsInputLocked == true) { e.Handled = true; return; }
         if (_simulation?.TryBrush(e) == true) return;
+        if (TryGraphMouseDown(e)) return;
         if (SelectedNavigationMode == Fractal3DNavigationMode.Game)
         {
             CanvasHost.Focus();
@@ -438,6 +439,7 @@ public partial class Fractal3DWindow
 
     private void CanvasHost_OnMouseMove(object sender, MouseEventArgs e)
     {
+        if (TryGraphMouseMove(e)) return;
         Point current = e.GetPosition(SavePreviewLayer);
         _cursorPoint = current;
         if (SelectedNavigationMode == Fractal3DNavigationMode.Game)
@@ -511,6 +513,7 @@ public partial class Fractal3DWindow
 
     private void CanvasHost_OnMouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (TryGraphMouseUp(e)) return;
         if (!IsInteracting || e.ChangedButton != _dragButton) return;
 
         bool gameLook = _gameLookCaptured;
@@ -550,6 +553,12 @@ public partial class Fractal3DWindow
 
     private void CanvasHost_OnLostMouseCapture(object sender, MouseEventArgs e)
     {
+        if (Kind == Fractal3DKind.ForceGraph && GraphEditor.DraggedVertex >= 0)
+        {
+            GraphEditor.DraggedVertex = -1;
+            Mouse.OverrideCursor = null;
+            ScheduleRender(immediate: true);
+        }
         if (_drag == DragMode.None) return;
         bool gameLook = _gameLookCaptured;
         _gameLookCaptured = false;

@@ -269,6 +269,7 @@ internal static class FractalCatalogHistory
         Add("2026-11-19T10:02:12+03:00", Fractal3DCatalog.LaunchKey(Fractal3DKind.ParametricSurface));
         Add("2026-11-19T14:44:10+03:00", Fractal3DCatalog.LaunchKey(Fractal3DKind.Percolation3D));
         Add("2026-11-20T10:46:00+03:00", Fractal3DCatalog.LaunchKey(Fractal3DKind.StandingWaves));
+        Add("2026-12-01T18:16:41+03:00", Fractal3DCatalog.LaunchKey(Fractal3DKind.ForceGraph));
         return dates;
 
         void Add(string timestamp, params string[] launchKeys)

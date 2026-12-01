@@ -17,6 +17,7 @@ internal static class CatalogPreviewCache
             Fractal3DCatalog.TryParseLaunchKey(item.LaunchKey, out var kind)
                 ? kind switch
                 {
+                    Fractal3DKind.ForceGraph => "v1-force-graph",
                     Fractal3DKind.QuantumOrbitals => "v1-quantum-orbitals",
                     Fractal3DKind.ParametricSurface => "v1-parametric-surface",
                     Fractal3DKind.Newton3D => "v3-newton",

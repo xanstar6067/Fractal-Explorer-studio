@@ -62,6 +62,8 @@ internal static partial class Program
         {
             try
             {
+                if (group is "all" or "force-graph") await VerifyForceGraphAsync(args);
+                if (group == "force-graph") return;
                 if (group is "all" or "standing-waves") await VerifyStandingWavesAsync();
                 if (group == "standing-waves") return;
                 if (group is "all" or "quantum-orbitals") await VerifyQuantumOrbitalsAsync(args);

@@ -1,0 +1,80 @@
+<UserControl x:Class="FractalExplorerWPF.Controls.ForceGraphEditor"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:numeric="clr-namespace:FractalExplorerWPF.Controls">
+ <StackPanel>
+  <TextBlock Text="Известный граф" FontWeight="SemiBold"/>
+  <ComboBox x:Name="GraphBox" SelectionChanged="GraphChanged"/>
+  <TextBlock x:Name="GraphInfo" TextWrapping="Wrap" Margin="0,4"/>
+  <TextBlock x:Name="Description" TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <UniformGrid Columns="2" Margin="0,6">
+   <Button x:Name="PlayButton" Content="▶ Запустить" Click="PlayClicked"/>
+   <Button x:Name="StepButton" Content="Один шаг" Click="StepClicked"/>
+  </UniformGrid>
+  <TextBlock x:Name="SimulationInfo" TextWrapping="Wrap"/>
+  <UniformGrid Columns="2">
+   <Button Content="Новые позиции" Click="ResetClicked" ToolTip="Тот же граф, начальное расположение по указанному seed"/>
+   <Button Content="Вписать граф" Click="FitClicked"/>
+  </UniformGrid>
+  <TextBlock Text="Seed начального расположения"/>
+  <TextBox x:Name="SeedBox" numeric:NumericSpinner.IsEnabled="True" Text="42" TextChanged="Changed"/>
+  <TextBlock Text="Seed применяется кнопкой «Новые позиции». Связи графа не меняются." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <Button x:Name="DimensionButton" Content="Спроецировать на плоскость" Click="DimensionClicked"/>
+  <TextBlock x:Name="DimensionInfo" TextWrapping="Wrap"/>
+  <Expander Header="Силы и движение" IsExpanded="True"><StackPanel>
+<TextBlock Text="Притяжение связей" Margin="0,6,0,0"/>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
+ <Slider x:Name="AttractionSlider" Minimum="0" Maximum="20" Margin="0,0,8,0"/>
+ <TextBox x:Name="AttractionBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+<TextBlock Text="Отталкивание" Margin="0,6,0,0"/>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
+ <Slider x:Name="RepulsionSlider" Minimum="0" Maximum="1" Margin="0,0,8,0"/>
+ <TextBox x:Name="RepulsionBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+<TextBlock Text="Притяжение к центру" Margin="0,6,0,0"/>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
+ <Slider x:Name="CenteringSlider" Minimum="0" Maximum="5" Margin="0,0,8,0"/>
+ <TextBox x:Name="CenteringBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+<TextBlock Text="Затухание" Margin="0,6,0,0"/>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
+ <Slider x:Name="DampingSlider" Minimum="0.1" Maximum="15" Margin="0,0,8,0"/>
+ <TextBox x:Name="DampingBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+<TextBlock Text="Желаемая длина связи" Margin="0,6,0,0"/>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
+ <Slider x:Name="LengthSlider" Minimum="0.05" Maximum="2" Margin="0,0,8,0"/>
+ <TextBox x:Name="LengthBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+</StackPanel></Expander>
+ <Expander Header="Исследование" IsExpanded="True"><StackPanel>
+  <TextBlock Text="Вершина · ввод номера для поиска" Margin="0,6,0,0"/>
+  <ComboBox x:Name="VertexBox" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="SelectionChanged"/>
+  <TextBlock x:Name="VertexInfo" TextWrapping="Wrap"/>
+  <UniformGrid Columns="2">
+   <Button x:Name="PinButton" Content="Закрепить" Click="PinClicked"/>
+   <Button x:Name="FocusButton" Content="Фокус" Click="FocusClicked"/>
+  </UniformGrid>
+  <TextBlock Text="Окружение · число переходов (0–10)"/>
+  <TextBox x:Name="NeighborhoodBox" numeric:NumericSpinner.IsEnabled="True" Text="1" TextChanged="Changed"/>
+  <TextBlock Text="Путь от выбранной вершины к…"/>
+  <ComboBox x:Name="TargetBox" SelectionChanged="SelectionChanged"/>
+  <TextBlock x:Name="PathInfo" TextWrapping="Wrap"/>
+  <Button Content="Снять выделение" Click="ClearSelectionClicked"/>
+  <TextBlock Text="ЛКМ по сфере: выбрать и переместить. Shift + ЛКМ: выбрать конец пути. По фону — обычная камера. В пространстве перетаскивание идёт в плоскости экрана." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+ </StackPanel></Expander>
+ <Expander Header="Отображение"><StackPanel>
+<TextBlock Text="Радиус вершины" Margin="0,6,0,0"/>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
+ <Slider x:Name="VertexRadiusSlider" Minimum="0.01" Maximum="0.12" Margin="0,0,8,0"/>
+ <TextBox x:Name="VertexRadiusBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+<TextBlock Text="Радиус ребра" Margin="0,6,0,0"/>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
+ <Slider x:Name="EdgeRadiusSlider" Minimum="0.002" Maximum="0.04" Margin="0,0,8,0"/>
+ <TextBox x:Name="EdgeRadiusBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
+<TextBlock Text="Цвет задаётся общим полем «Источник цвета»: степень или номер вершины. Ярко — выбор и путь, приглушённо — остальная сеть. Размеры заданы в координатах графа." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+ </StackPanel></Expander>
+ <Expander Header="Контрольная точка" IsExpanded="True"><StackPanel>
+ <Button Content="Запомнить эксперимент" Click="CheckpointClicked"/>
+ <Button x:Name="RestoreButton" Content="Вернуться к контрольной точке" Click="RestoreClicked"/>
+ <TextBlock Text="Позиции, скорости, закрепления и шаг. Параметры сил и камера остаются текущими. Полное состояние сохраняется общим менеджером сохранений." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+ </StackPanel></Expander>
+ <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="{DynamicResource Theme.ErrorBrush}" Margin="0,6"/>
+ </StackPanel>
+</UserControl>

@@ -1,0 +1,110 @@
+using System.Numerics;
+using System.Windows;
+using System.Windows.Input;
+using FractalExplorerWPF.Core.Rendering3D;
+using FractalExplorerWPF.Models;
+using Point = System.Windows.Point;
+
+namespace FractalExplorerWPF.Views;
+
+public partial class Fractal3DWindow
+{
+    private Vector3 _graphGrab, _graphDragNormal, _graphDragOffset;
+    private bool GraphIsMoving => Kind==Fractal3DKind.ForceGraph && (GraphEditor.IsPlaying || GraphEditor.DraggedVertex>=0);
+    private void OnGraphFrameDisplayed(Fractal3DState state)
+    {
+        if(Kind!=Fractal3DKind.ForceGraph) return;
+        var s=state.ForceGraph; GraphEditor.OnFrameDisplayed(s);
+        GraphSelectionLabel.Visibility=Visibility.Collapsed;
+        if(s.Selected<0) return;
+        var p=s.Particles[s.Selected]; var pose=Fractal3DCamera.Pose(state);
+        if(Vector3.Dot(p.Position-pose.Position,pose.Forward)<=0) return;
+        var (x,y)=Fractal3DCamera.Project(pose,state.FieldOfView,p.Position,SavePreviewLayer.ActualWidth,SavePreviewLayer.ActualHeight);
+        if(!double.IsFinite(x+y) || x<0 || y<0 || x>SavePreviewLayer.ActualWidth || y>SavePreviewLayer.ActualHeight) return;
+        GraphSelectionText.Text=$"{s.Selected}{(p.Pinned ? " · закреплена" : "")}";
+        GraphSelectionLabel.Margin=new Thickness(Math.Max(0,x+10),Math.Max(0,y-18),0,0);
+        GraphSelectionLabel.Visibility=Visibility.Visible;
+    }
+    private void Graph_OnChanged(object? sender,EventArgs e)
+    {
+        if(!_updatingUi && Kind==Fractal3DKind.ForceGraph) ScheduleRender(immediate:GraphIsMoving);
+    }
+    private void GraphFit_OnRequested(object? sender,EventArgs e)
+    {
+        var s=GraphEditor.Capture();
+        Vector3 lo=new(float.MaxValue),hi=new(float.MinValue);
+        foreach(var p in s.Particles) { lo=Vector3.Min(lo,p.Position); hi=Vector3.Max(hi,p.Position); }
+        Vector3 center=(lo+hi)*.5f;
+        double radius=s.Particles.Max(p=>Vector3.Distance(p.Position,center))+s.VertexRadius;
+        double aspect=SavePreviewLayer.ActualWidth/Math.Max(1,SavePreviewLayer.ActualHeight);
+        double halfAngle=Math.Atan(Math.Tan(_fieldOfView*Math.PI/360)*Math.Min(aspect,1));
+        StopCameraMotion(); MoveCamera(Pose with { Target=center,Distance=Math.Max(.3,radius/Math.Sin(halfAngle)*1.1) });
+        AfterCameraChanged();
+    }
+    private void GraphFocus_OnRequested(object? sender,EventArgs e)
+    {
+        var s=GraphEditor.Capture(); if(s.Selected<0) return;
+        StopCameraMotion(); MoveCamera(Pose with { Target=s.Particles[s.Selected].Position }); AfterCameraChanged();
+    }
+    private bool TryGraphMouseDown(MouseButtonEventArgs e)
+    {
+        if(Kind!=Fractal3DKind.ForceGraph || SelectedNavigationMode==Fractal3DNavigationMode.Game || IsInteracting) return false;
+        if(!TryCaptureState(out var state)) return false;
+        Point point=e.GetPosition(SavePreviewLayer);
+        var (x,y,w,h)=ToFramePixel(point);
+        Vector3 origin=Fractal3DCamera.Position(state),ray=Fractal3DCamera.PixelRay(state,x,y,w,h);
+        int hit=-1; float best=float.MaxValue;
+        for(int i=0;i<state.ForceGraph.Particles.Length;i++)
+        {
+            Vector3 offset=origin-state.ForceGraph.Particles[i].Position;
+            float radius=(float)state.ForceGraph.VertexRadius*(i==state.ForceGraph.Selected ? 1.3f : 1);
+            float b=Vector3.Dot(offset,ray),c=offset.LengthSquared()-radius*radius,disc=b*b-c;
+            if(disc<0) continue;
+            float t=-b-MathF.Sqrt(disc); if(t<0) t=-b+MathF.Sqrt(disc);
+            if(t>=0 && t<best) { best=t; hit=i; }
+        }
+        if(hit<0) return false;
+        StopCameraMotion(); CanvasHost.Focus();
+        bool target=(Keyboard.Modifiers & ModifierKeys.Shift)!=0;
+        GraphEditor.SelectVertex(hit,target);
+        if(!target)
+        {
+            _graphGrab=state.ForceGraph.Particles[hit].Position;
+            _graphDragNormal=state.ForceGraph.Flat ? Vector3.UnitZ : Pose.Forward;
+            _graphDragOffset=Vector3.Zero;
+            if(GraphDragPoint(origin,ray,out var grabbed)) _graphDragOffset=_graphGrab-grabbed;
+            GraphEditor.DraggedVertex=hit;
+            CanvasHost.CaptureMouse(); Mouse.OverrideCursor=Cursors.Hand;
+        }
+        e.Handled=true; return true;
+    }
+    private bool GraphDragPoint(Vector3 origin,Vector3 ray,out Vector3 point)
+    {
+        float denominator=Vector3.Dot(ray,_graphDragNormal);
+        float distance=Vector3.Dot(_graphGrab-origin,_graphDragNormal)/denominator;
+        point=origin+ray*distance;
+        return Math.Abs(denominator)>1e-5 && distance>=0 && float.IsFinite(point.LengthSquared());
+    }
+    private bool TryGraphMouseMove(MouseEventArgs e)
+    {
+        if(Kind!=Fractal3DKind.ForceGraph || GraphEditor.DraggedVertex<0) return false;
+        if(e.LeftButton!=MouseButtonState.Pressed) { EndGraphDrag(); return false; }
+        if(TryCaptureState(out var state))
+        {
+            var (x,y,w,h)=ToFramePixel(e.GetPosition(SavePreviewLayer));
+            if(GraphDragPoint(Fractal3DCamera.Position(state),Fractal3DCamera.PixelRay(state,x,y,w,h),out var point))
+                GraphEditor.MoveVertex(GraphEditor.DraggedVertex,point+_graphDragOffset);
+        }
+        e.Handled=true; return true;
+    }
+    private bool TryGraphMouseUp(MouseButtonEventArgs e)
+    {
+        if(Kind!=Fractal3DKind.ForceGraph || GraphEditor.DraggedVertex<0 || e.ChangedButton!=MouseButton.Left) return false;
+        EndGraphDrag(); e.Handled=true; return true;
+    }
+    private void EndGraphDrag()
+    {
+        GraphEditor.DraggedVertex=-1; CanvasHost.ReleaseMouseCapture(); Mouse.OverrideCursor=null;
+        ScheduleRender(immediate:true);
+    }
+}

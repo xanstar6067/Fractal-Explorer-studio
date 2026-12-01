@@ -48,7 +48,8 @@ public enum Fractal3DKind
     QuantumOrbitals,
     ParametricSurface,
     Percolation3D,
-    StandingWaves
+    StandingWaves,
+    ForceGraph
 }
 
 public sealed record Fractal3DDefinition(

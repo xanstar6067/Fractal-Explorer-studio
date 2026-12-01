@@ -86,6 +86,7 @@ public sealed class Fractal3DState
     public TerrainSettings Terrain { get; set; } = new();
     public LSystem3DSettings LSystem { get; set; } = new();
     public AbcFlowSettings AbcFlow { get; set; } = new();
+    public ForceGraphSettings ForceGraph { get; set; } = new();
     public Polytope4DSettings Polytope4D { get; set; } = new();
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ParametricSurfaceSettings? ParametricSurface { get; set; }
@@ -190,6 +191,7 @@ public sealed class Fractal3DState
         clone.Lichtenberg = Lichtenberg is null ? new() : Lichtenberg with { };
         clone.LSystem = LSystem is null ? new() : LSystem with { };
         clone.AbcFlow = AbcFlow is null ? new() : AbcFlow with { };
+        clone.ForceGraph = ForceGraph?.DeepClone() ?? new();
         clone.Polytope4D = Polytope4D is null ? new() : Polytope4D with { };
         clone.Hopf = Hopf?.Copy() ?? new();
         clone.PeriodicSurface = PeriodicSurface is null ? new() : PeriodicSurface with { };

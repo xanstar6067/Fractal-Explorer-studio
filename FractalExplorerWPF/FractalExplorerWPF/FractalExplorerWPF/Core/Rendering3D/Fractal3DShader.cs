@@ -26,7 +26,7 @@ internal static class Fractal3DShader
             Fractal3DKind.ParametricSurface => ShaderSource.Load("ParametricSurface.hlsl"),
             Fractal3DKind.Hopf => HopfShader.Source,
             Fractal3DKind.Terrain => TerrainShader.Source,
-            Fractal3DKind.LSystem3D or Fractal3DKind.AbcFlow => LSystem3DShader.Source,
+            Fractal3DKind.LSystem3D or Fractal3DKind.AbcFlow or Fractal3DKind.ForceGraph => LSystem3DShader.Source,
             _ => ""
         };
         string rendering = kind == Fractal3DKind.HyperbolicHoneycomb ? HyperbolicHoneycombShader.Rendering : "";

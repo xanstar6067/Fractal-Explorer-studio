@@ -269,7 +269,7 @@ float Map(float3 p, out float4 trap)
     if (BoxInversion.w > .5) return CubeMap(p, trap);
 #endif
 
-#if (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow)
+#if (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow || FRACTAL_KIND == KIND_ForceGraph)
     return LMap(p, trap);
 #elif FRACTAL_KIND == KIND_Polytope4D
     return PolytopeMap(p, trap);
@@ -827,7 +827,7 @@ float SoftShadow(float3 origin, float3 direction, float minDistance, float maxDi
         visibility += TraceKleinian(origin + ray * minDistance, ray, maxDistance, distance, steps, trap) ? 0 : .25;
     }
     return visibility;
-#elif (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow)
+#elif (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow || FRACTAL_KIND == KIND_ForceGraph)
     float distance; int steps; float4 trap;
     float3 axis = normalize(cross(direction, abs(direction.y) < .9 ? float3(0,1,0) : float3(1,0,0)));
     float3 other = cross(direction, axis);
@@ -1058,7 +1058,7 @@ float3 MirrorReflection(float3 surfacePoint, float3 normal, float3 incoming,
 #elif FRACTAL_KIND == KIND_ParametricSurface
     float3 reflectedNormal;
     hit = TraceParametric(origin, reflected, March.z, distance, steps, reflectedTrap, reflectedNormal);
-#elif (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow)
+#elif (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow || FRACTAL_KIND == KIND_ForceGraph)
     hit = TraceLSystem(origin, reflected, March.z, distance, steps, reflectedTrap);
 #elif FRACTAL_KIND == KIND_ImplicitSurface
     hit = TraceImplicit(origin, reflected, March.z, distance, steps, reflectedTrap);
@@ -1210,8 +1210,11 @@ float4 PSMain(PSInput input) : SV_TARGET
     float radius = length(float2(ShapeA.x * 0.707107, ShapeA.y));
 #elif FRACTAL_KIND == KIND_ApollonianPacking
     float radius = 1.112373;
-#elif (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow)
+#elif (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow || FRACTAL_KIND == KIND_ForceGraph)
     float radius = 1.732051;
+#if FRACTAL_KIND == KIND_ForceGraph
+    radius = ShapeA.x;
+#endif
 #if FRACTAL_KIND == KIND_AbcFlow
     radius += .12; // largest particle radius beyond a periodic corner
 #endif
@@ -1326,7 +1329,7 @@ float4 PSMain(PSInput input) : SV_TARGET
     else
     {
 #endif
-#if (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow)
+#if (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow || FRACTAL_KIND == KIND_ForceGraph)
     if (!volumetric || Probe.x > .5)
     {
         hit = TraceLSystem(rayOrigin, rayDirection, maxDistance, travelled, usedSteps, trap);
@@ -1376,7 +1379,7 @@ float4 PSMain(PSInput input) : SV_TARGET
             break;
         }
     }
-#if (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow)
+#if (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow || FRACTAL_KIND == KIND_ForceGraph)
     }
 #endif
 #ifdef HAS_CUBE_RULE
@@ -1539,6 +1542,10 @@ float4 PSMain(PSInput input) : SV_TARGET
     if (style == 3) color += glowTint * glow * 1.2;
 #if FRACTAL_KIND == KIND_ParametricSurface
     color *= 1 - .72 * ParametricGrid(trap.xy);
+#endif
+
+#if FRACTAL_KIND == KIND_ForceGraph
+    color *= trap.w;
 #endif
     color = lerp(color, sky, saturate(shadeDepth / depthSpan));
     return float4(LinearToSrgb(color), 1.0);

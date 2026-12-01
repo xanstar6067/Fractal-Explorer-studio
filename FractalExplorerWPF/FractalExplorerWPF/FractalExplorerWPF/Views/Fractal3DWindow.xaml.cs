@@ -181,6 +181,7 @@ public partial class Fractal3DWindow : Window
         Terrain = CaptureTerrain(),
         LSystem = Kind == Fractal3DKind.LSystem3D ? LSystemEditor.Capture() : new(),
         AbcFlow = Kind == Fractal3DKind.AbcFlow ? AbcFlowEditor.Capture() : new(),
+        ForceGraph = Kind == Fractal3DKind.ForceGraph ? GraphEditor.Capture() : new(),
         Polytope4D = Kind == Fractal3DKind.Polytope4D ? Polytope4DEditor.Capture() : new(),
         ParametricSurface = Kind == Fractal3DKind.ParametricSurface ? ParametricEditor.Capture() : null,
         Hopf = Kind == Fractal3DKind.Hopf ? HopfEditor.Capture() : new(),
@@ -400,6 +401,7 @@ public partial class Fractal3DWindow : Window
         if (Kind == Fractal3DKind.Kleinian) KleinianEditor.Load(state.Kleinian ?? new());
         if (Kind == Fractal3DKind.AntoineNecklace) AntoineEditor.Load(state.Antoine ?? new());
         LoadPeriodicSurface(state.PeriodicSurface);
+        if (Kind == Fractal3DKind.ForceGraph) GraphEditor.Load(state.ForceGraph ?? new());
         if (Kind == Fractal3DKind.Polytope4D) Polytope4DEditor.Load(state.Polytope4D ?? new());
         if (Kind == Fractal3DKind.ParametricSurface) ParametricEditor.Load(state.ParametricSurface ?? new());
         LoadImplicitSurface(state.ImplicitSurface);
@@ -537,6 +539,7 @@ public partial class Fractal3DWindow : Window
         TerrainPanel.Visibility = Collapse(Kind == Fractal3DKind.Terrain);
         LSystemEditor.Visibility = Collapse(Kind == Fractal3DKind.LSystem3D);
         AbcFlowEditor.Visibility = Collapse(Kind == Fractal3DKind.AbcFlow);
+        GraphEditor.Visibility = Collapse(Kind == Fractal3DKind.ForceGraph);
         Polytope4DEditor.Visibility = Collapse(Kind == Fractal3DKind.Polytope4D);
         ParametricEditor.Visibility = Collapse(Kind == Fractal3DKind.ParametricSurface);
         HopfEditor.Visibility = Collapse(Kind == Fractal3DKind.Hopf);
@@ -878,6 +881,7 @@ public partial class Fractal3DWindow : Window
 
     private void CancelButton_OnClick(object sender, RoutedEventArgs e)
     {
+        if (Kind == Fractal3DKind.ForceGraph) GraphEditor.Stop();
         if (Kind == Fractal3DKind.Polytope4D) Polytope4DEditor.Stop();
         if (Kind == Fractal3DKind.QuaternionJulia) StopQuaternionAnimation();
         if (Kind == Fractal3DKind.Dla3D) StopDlaGrowth();
@@ -911,6 +915,7 @@ public partial class Fractal3DWindow : Window
             _lichtenbergRunning = false; _lichtenbergRequested = _lichtenbergCount;
             UpdateLichtenbergLabels();
         }
+        if (Kind == Fractal3DKind.ForceGraph) GraphEditor.Stop();
         if (Kind == Fractal3DKind.Polytope4D) Polytope4DEditor.Stop();
         if (Kind == Fractal3DKind.Hopf) StopHopfAnimation();
         if (Kind == Fractal3DKind.QuaternionJulia) StopQuaternionAnimation();
@@ -933,6 +938,7 @@ public partial class Fractal3DWindow : Window
     private void ExportButton_OnClick(object sender, RoutedEventArgs e)
     {
         NumericInput.CommitAll(this);
+        if (Kind == Fractal3DKind.ForceGraph) GraphEditor.Stop();
         Fractal3DState state;
         try
         {
@@ -1039,7 +1045,7 @@ public partial class Fractal3DWindow : Window
 
         // Движение кончилось — доводим кадр. Мышь отпускают не только кнопкой: так же кончаются
         // инерция, перелёт и автовращение, и в каждом случае показанным остаётся живой кадр.
-        bool moving = IsMoving || _lichtenbergRunning || _simulation?.IsRunning == true || (Kind == Fractal3DKind.Hopf && HopfEditor.IsPlaying) || (Kind == Fractal3DKind.AbcFlow && AbcFlowEditor.IsPlaying) || (Kind == Fractal3DKind.Polytope4D && Polytope4DEditor.IsPlaying) || QuaternionSlicePlaying || _standingWavesPlaying;
+        bool moving = IsMoving || _lichtenbergRunning || _simulation?.IsRunning == true || (Kind == Fractal3DKind.Hopf && HopfEditor.IsPlaying) || (Kind == Fractal3DKind.AbcFlow && AbcFlowEditor.IsPlaying) || (Kind == Fractal3DKind.Polytope4D && Polytope4DEditor.IsPlaying) || GraphIsMoving || QuaternionSlicePlaying || _standingWavesPlaying;
         if (_wasMoving && !moving) RequestFrame(FrameQuality.Full, RefineDelayMs);
         _wasMoving = moving;
 
@@ -1084,7 +1090,7 @@ public partial class Fractal3DWindow : Window
         _renderCts?.Cancel();
         var cts = new CancellationTokenSource();
         _renderCts = cts;
-        bool moving = IsMoving || _lichtenbergRunning || _simulation?.IsRunning == true || (Kind == Fractal3DKind.Hopf && HopfEditor.IsPlaying) || (Kind == Fractal3DKind.AbcFlow && AbcFlowEditor.IsPlaying) || (Kind == Fractal3DKind.Polytope4D && Polytope4DEditor.IsPlaying) || QuaternionSlicePlaying || _standingWavesPlaying;
+        bool moving = IsMoving || _lichtenbergRunning || _simulation?.IsRunning == true || (Kind == Fractal3DKind.Hopf && HopfEditor.IsPlaying) || (Kind == Fractal3DKind.AbcFlow && AbcFlowEditor.IsPlaying) || (Kind == Fractal3DKind.Polytope4D && Polytope4DEditor.IsPlaying) || GraphIsMoving || QuaternionSlicePlaying || _standingWavesPlaying;
 
         // Черновик во весь холст, да ещё и без движения, ничем не отличается от полного кадра:
         // считаем его сразу полным, чтобы не гонять ту же работу дважды и честно назвать результат.
@@ -1126,7 +1132,7 @@ public partial class Fractal3DWindow : Window
                 BitmapSource bitmap = await RenderBitmapAsync(state, width, height, ssaa, cts.Token, progress);
                 cts.Token.ThrowIfCancellationRequested();
                 if (!IsCurrentParametricFrame(state.ParametricSurface)) return;
-                if ((Kind == Fractal3DKind.Polytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
+                if ((Kind == Fractal3DKind.ForceGraph && !GraphEditor.IsCurrentFrame(state.ForceGraph)) || (Kind == Fractal3DKind.Polytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
                 RenderOptions.SetBitmapScalingMode(CanvasImage, BitmapScalingMode.HighQuality);
                 CanvasImage.Source = bitmap;
                 StatusText.Text = $"Готово за {watch.Elapsed.TotalSeconds:F3} сек.; кадр {width}×{height}, " +
@@ -1173,7 +1179,7 @@ public partial class Fractal3DWindow : Window
                     return;
                 }
                 if (!IsCurrentParametricFrame(state.ParametricSurface)) return;
-                if ((Kind == Fractal3DKind.Polytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
+                if ((Kind == Fractal3DKind.ForceGraph && !GraphEditor.IsCurrentFrame(state.ForceGraph)) || (Kind == Fractal3DKind.Polytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
 
                 target.WritePixels(new Int32Rect(0, 0, width, height), buffer, width * 4, 0);
                 RenderOptions.SetBitmapScalingMode(CanvasImage,
@@ -1212,6 +1218,7 @@ public partial class Fractal3DWindow : Window
                 LSystemEditor.OnFrameDisplayed(_renderer.LSystemSegmentCount, _renderer.LSystemSymbolCount, state.LSystem);
             if (Kind == Fractal3DKind.Polytope4D)
                 Polytope4DEditor.OnFrameDisplayed(state.Polytope4D, _renderer.Polytope4DGeometry);
+            OnGraphFrameDisplayed(state);
             OnParametricFrameDisplayed(state.ParametricSurface);
             if (_standingWavesPlaying && state.StandingWave is { } displayedWave)
                 WaveEditor.ShowTime(displayedWave.Time);
@@ -1254,6 +1261,7 @@ public partial class Fractal3DWindow : Window
             if (Kind == Fractal3DKind.LSystem3D) LSystemEditor.ShowError(exception.Message);
             else if (Kind == Fractal3DKind.AbcFlow) AbcFlowEditor.ShowError(exception.Message);
             else if (Kind == Fractal3DKind.Polytope4D) Polytope4DEditor.ShowError(exception.Message);
+            else if (Kind == Fractal3DKind.ForceGraph) GraphEditor.ShowError(exception.Message);
             else if (Kind == Fractal3DKind.ParametricSurface) ParametricEditor.ShowMeshStatus(exception.Message);
             else if (Kind == Fractal3DKind.Percolation3D) PercolationEditor.ShowError(exception.Message);
             else if (Kind == Fractal3DKind.StandingWaves)
@@ -1281,7 +1289,7 @@ public partial class Fractal3DWindow : Window
     /// </summary>
     private void RequestRefinement(FrameQuality quality, double scale, int ssaa, bool simplified)
     {
-        if (IsMoving || _dlaRunning || _lichtenbergRunning || _simulation?.IsRunning == true || _simulation?.IsBusy == true || (Kind == Fractal3DKind.LSystem3D && LSystemEditor.IsPlaying) || (Kind == Fractal3DKind.Hopf && HopfEditor.IsPlaying) || (Kind == Fractal3DKind.AbcFlow && AbcFlowEditor.IsPlaying) || (Kind == Fractal3DKind.Polytope4D && Polytope4DEditor.IsPlaying) || QuaternionSlicePlaying || _standingWavesPlaying) return;
+        if (IsMoving || _dlaRunning || _lichtenbergRunning || _simulation?.IsRunning == true || _simulation?.IsBusy == true || (Kind == Fractal3DKind.LSystem3D && LSystemEditor.IsPlaying) || (Kind == Fractal3DKind.Hopf && HopfEditor.IsPlaying) || (Kind == Fractal3DKind.AbcFlow && AbcFlowEditor.IsPlaying) || (Kind == Fractal3DKind.Polytope4D && Polytope4DEditor.IsPlaying) || GraphIsMoving || QuaternionSlicePlaying || _standingWavesPlaying) return;
         if (quality == FrameQuality.Draft && (scale < 1 || simplified))
             RequestFrame(FrameQuality.Full, RefineDelayMs);
         else if (quality != FrameQuality.Antialiased && ssaa > 1)
@@ -1396,6 +1404,7 @@ public partial class Fractal3DWindow : Window
         _isClosing = true;
         _simulation?.Close();
         LSystemEditor.CancelWork();
+        GraphEditor.Stop();
         Polytope4DEditor.Stop();
         HopfEditor.Stop();
         QuaternionEditor.Stop();
