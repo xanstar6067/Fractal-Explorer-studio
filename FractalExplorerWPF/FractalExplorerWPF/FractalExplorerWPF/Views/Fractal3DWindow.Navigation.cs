@@ -297,6 +297,11 @@ public partial class Fractal3DWindow
         if (_simulation?.IsInputLocked == true) { e.Handled = true; return; }
         if (_simulation?.TryBrush(e) == true) return;
         if (TryGraphMouseDown(e)) return;
+        if (GraphOrbitActive)
+        {
+            if (!IsInteracting && GraphEditor.DraggedVertex<0) BeginGraphCameraDrag(MouseButton.Left,e.GetPosition(SavePreviewLayer),pan:false);
+            e.Handled=true; return;
+        }
         if (SelectedNavigationMode == Fractal3DNavigationMode.Game)
         {
             CanvasHost.Focus();
@@ -332,6 +337,11 @@ public partial class Fractal3DWindow
     private void CanvasHost_OnMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (_simulation?.IsInputLocked == true) { e.Handled = true; return; }
+        if (GraphOrbitActive)
+        {
+            if (!IsInteracting && GraphEditor.DraggedVertex<0) BeginGraphCameraDrag(MouseButton.Right,e.GetPosition(SavePreviewLayer),pan:true);
+            e.Handled=true; return;
+        }
         if (IsInteracting) return;
         CanvasHost.Focus();
         if (SelectedNavigationMode == Fractal3DNavigationMode.Game)
@@ -364,6 +374,11 @@ public partial class Fractal3DWindow
     {
         if (_simulation?.IsInputLocked == true) { e.Handled = true; return; }
         if (e.ChangedButton != MouseButton.Middle) return;
+        if (GraphOrbitActive)
+        {
+            if (!IsInteracting && GraphEditor.DraggedVertex<0) BeginGraphCameraDrag(MouseButton.Middle,e.GetPosition(SavePreviewLayer),pan:true);
+            e.Handled=true; return;
+        }
         if (SelectedNavigationMode == Fractal3DNavigationMode.Game)
         {
             CanvasHost.Focus();
@@ -485,8 +500,9 @@ public partial class Fractal3DWindow
             case DragMode.Orbit:
             case DragMode.Look:
             {
-                double dragX = deltaX * RotationDegreesPerPixel;
-                double dragY = deltaY * RotationDegreesPerPixel;
+                double sensitivity = GraphOrbitActive ? ForceGraphCamera.DegreesPerPixel : RotationDegreesPerPixel;
+                double dragX = deltaX * sensitivity;
+                double dragY = deltaY * sensitivity;
                 ApplyRotation(_drag == DragMode.Orbit ? _pivot : null, dragX, dragY);
                 TrackInertia(dragX, dragY, now);
                 break;
@@ -494,7 +510,7 @@ public partial class Fractal3DWindow
             case DragMode.Pan:
             {
                 Fractal3DPose pose = Pose;
-                MoveCamera(pose with
+                MoveCamera(GraphOrbitActive ? ForceGraphCamera.Pan(pose,deltaX,deltaY,_fieldOfView,SavePreviewLayer.ActualHeight) : pose with
                 {
                     Target = pose.Target + (pose.Up * (float)deltaY - pose.Right * (float)deltaX) * (float)_panUnit
                 });
@@ -570,7 +586,7 @@ public partial class Fractal3DWindow
     }
 
     private void ApplyRotation(Vector3? pivot, double dragX, double dragY) =>
-        MoveCamera(pivot is { } point
+        MoveCamera(GraphOrbitActive ? ForceGraphCamera.Orbit(Pose,dragX,dragY) : pivot is { } point
             ? Fractal3DCamera.Orbit(Pose, point, dragX, dragY)
             : Fractal3DCamera.Look(Pose, dragX, dragY));
 
@@ -590,6 +606,7 @@ public partial class Fractal3DWindow
     private void CanvasHost_OnMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (_simulation?.IsInputLocked == true) { e.Handled = true; return; }
+        if (GraphOrbitActive && GraphEditor.DraggedVertex>=0) { e.Handled=true; return; }
         if (SelectedNavigationMode == Fractal3DNavigationMode.Game)
         {
             e.Handled = true;
@@ -615,6 +632,11 @@ public partial class Fractal3DWindow
     /// </summary>
     private void ZoomCamera(int notches, Point point)
     {
+        if (GraphOrbitActive)
+        {
+            _zoom.Aim(ForceGraphCamera.ZoomDistance(_zoom.PlannedDistance(_distance),notches,WheelStep(),GraphEditor.DisplayedOrCurrent.VertexRadius),Vector3.Zero);
+            return;
+        }
         Fractal3DPose planned = new(_orientation, _zoom.PlannedDistance(_distance), _zoom.PlannedTarget(_target));
         Vector3 forward = planned.Forward;
         Vector3 plannedPosition = planned.Position;
@@ -666,7 +688,7 @@ public partial class Fractal3DWindow
     /// </summary>
     private void RequestProbe(Point point, bool force = false)
     {
-        if (_isClosing || !_probeSupported) return;
+        if (_isClosing || !_probeSupported || GraphOrbitActive) return;
         _probeWanted = point;
         if (_probeBusy) return;
 
@@ -831,9 +853,12 @@ public partial class Fractal3DWindow
     private void UpdateNavigationHelp()
     {
         bool game = SelectedNavigationMode == Fractal3DNavigationMode.Game;
+        ((ComboBoxItem)NavigationModeBox.Items[0]).Content=Kind==Fractal3DKind.ForceGraph ? "Граф · орбитальная камера" : "CAD";
+        GraphNavigationBar.Visibility=GraphOrbitActive ? Visibility.Visible : Visibility.Collapsed;
         GameNavigationPanel.Visibility = game ? Visibility.Visible : Visibility.Collapsed;
         NavigationHelpText.Text = game
             ? "Щёлкните по холсту для управления. W/S: вперёд/назад по направлению взгляда, A/D: влево/вправо, Q/E: крен. Удерживайте правую кнопку мыши для обзора; курсор вернётся на место после отпускания. Левая, средняя кнопки и колесо не меняют вид. F11: полноэкранный режим."
+            : GraphOrbitActive ? "ЛКМ по фону: вращать граф вокруг центра; Alt+ЛКМ: вращать также поверх вершин. ЛКМ по вершине: выбрать и переместить; Shift+ЛКМ: конец пути. ПКМ или средняя кнопка: перенос. Колесо: приблизить/отдалить от центра (Ctrl — быстро, Shift — точно). Двойной щелчок по вершине / F: фокус; по фону / Home: вписать граф. Ctrl+ЛКМ по фону: добавить вершину своего графа."
             : "Левая кнопка: вращение вокруг точки, за которую схватили; по фону — поворот взгляда на месте. Правая: сдвиг. Средняя: влево-вправо — крен, вверх-вниз — наклон взгляда на месте. Колесо: приближение к точке под курсором (Ctrl — быстро, Shift — точно). Двойной щелчок левой: перелёт к точке, средней: выровнять горизонт. F11: полноэкранный режим.";
         RotationInertiaBox.IsEnabled = !game;
         AutoRotateBox.IsEnabled = !game;

@@ -11,6 +11,9 @@ namespace FractalExplorerWPF.Views;
 public partial class Fractal3DWindow
 {
     private Vector3 _graphGrab, _graphDragNormal, _graphDragOffset;
+    private Point _graphDragStart;
+    private bool _graphVertexMoved;
+    private bool GraphOrbitActive => Kind==Fractal3DKind.ForceGraph && SelectedNavigationMode==Fractal3DNavigationMode.Cad;
     private bool GraphIsMoving => Kind==Fractal3DKind.ForceGraph && (GraphEditor.IsPlaying || GraphEditor.DraggedVertex>=0);
     private void OnGraphFrameDisplayed(Fractal3DState state)
     {
@@ -32,27 +35,65 @@ public partial class Fractal3DWindow
     }
     private void GraphFit_OnRequested(object? sender,EventArgs e)
     {
-        var s=GraphEditor.Capture();
-        Vector3 lo=new(float.MaxValue),hi=new(float.MinValue);
-        foreach(var p in s.Particles) { lo=Vector3.Min(lo,p.Position); hi=Vector3.Max(hi,p.Position); }
-        Vector3 center=(lo+hi)*.5f;
+        var s=GraphEditor.DisplayedOrCurrent;
+        Vector3 center=GraphCenter(s);
         double radius=s.Particles.Max(p=>Vector3.Distance(p.Position,center))+s.VertexRadius;
-        double aspect=SavePreviewLayer.ActualWidth/Math.Max(1,SavePreviewLayer.ActualHeight);
+        double aspect=Math.Max(1,SavePreviewLayer.ActualWidth)/Math.Max(1,SavePreviewLayer.ActualHeight);
         double halfAngle=Math.Atan(Math.Tan(_fieldOfView*Math.PI/360)*Math.Min(aspect,1));
         StopCameraMotion(); MoveCamera(Pose with { Target=center,Distance=Math.Max(.3,radius/Math.Sin(halfAngle)*1.1) });
         AfterCameraChanged();
     }
     private void GraphFocus_OnRequested(object? sender,EventArgs e)
     {
-        var s=GraphEditor.Capture(); if(s.Selected<0) return;
-        StopCameraMotion(); MoveCamera(Pose with { Target=s.Particles[s.Selected].Position }); AfterCameraChanged();
+        int selected=GraphEditor.Capture().Selected; if(selected<0) return;
+        var s=GraphEditor.DisplayedOrCurrent;
+        StopCameraMotion(); MoveCamera(Pose with { Target=s.Particles[selected].Position }); AfterCameraChanged();
+    }
+    private static Vector3 GraphCenter(ForceGraphSettings s)
+    {
+        Vector3 lo=new(float.MaxValue),hi=new(float.MinValue);
+        foreach(var p in s.Particles) { lo=Vector3.Min(lo,p.Position); hi=Vector3.Max(hi,p.Position); }
+        return (lo+hi)*.5f;
+    }
+    private void GraphCenter_OnRequested(object? sender,RoutedEventArgs e)
+    {
+        StopCameraMotion(); MoveCamera(Pose with { Target=GraphCenter(GraphEditor.DisplayedOrCurrent) }); AfterCameraChanged();
+    }
+    private void GraphFront_OnRequested(object? sender,RoutedEventArgs e)
+    {
+        StopCameraMotion(); MoveCamera(Pose with { Orientation=Quaternion.Identity }); GraphFit_OnRequested(sender,e);
+    }
+    private void BeginGraphCameraDrag(MouseButton button,Point point,bool pan)
+    {
+        StopCameraMotion(); CanvasHost.Focus(); _pivot=Pose.Target;
+        BeginDrag(pan ? DragMode.Pan : DragMode.Orbit,button,point,pan ? Cursors.SizeAll : Cursors.Hand);
+    }
+    private bool HandleGraphKeyDown(KeyEventArgs e)
+    {
+        if(!GraphOrbitActive || !CanvasHost.IsKeyboardFocusWithin || Keyboard.Modifiers!=ModifierKeys.None || GraphEditor.DraggedVertex>=0) return false;
+        if(e.Key==Key.Home) GraphFit_OnRequested(this,e);
+        else if(e.Key==Key.F)
+        {
+            if(GraphEditor.Capture().Selected>=0) GraphFocus_OnRequested(this,e); else GraphCenter_OnRequested(this,e);
+        }
+        else return false;
+        e.Handled=true; return true;
     }
     private bool TryGraphMouseDown(MouseButtonEventArgs e)
     {
-        if(Kind!=Fractal3DKind.ForceGraph || SelectedNavigationMode==Fractal3DNavigationMode.Game || IsInteracting) return false;
+        bool handled=HandleGraphPointerDown(e.GetPosition(SavePreviewLayer),Keyboard.Modifiers,e.ClickCount);
+        if(handled) e.Handled=true;
+        return handled;
+    }
+    internal bool HandleGraphPointerDown(Point point,ModifierKeys modifiers,int clickCount)
+    {
+        if(!GraphOrbitActive || IsInteracting || GraphEditor.DraggedVertex>=0) return false;
+        if((modifiers & ModifierKeys.Alt)!=0)
+        {
+            BeginGraphCameraDrag(MouseButton.Left,point,pan:false); return true;
+        }
         if(!TryCaptureState(out var state)) return false;
         state.ForceGraph=GraphEditor.DisplayedOrCurrent;
-        Point point=e.GetPosition(SavePreviewLayer);
         var (x,y,w,h)=ToFramePixel(point);
         Vector3 origin=Fractal3DCamera.Position(state),ray=Fractal3DCamera.PixelRay(state,x,y,w,h);
         int hit=-1; float best=float.MaxValue;
@@ -67,7 +108,12 @@ public partial class Fractal3DWindow
         }
         if(hit<0)
         {
-            if(!GraphEditor.CanEditTopology || (Keyboard.Modifiers & ModifierKeys.Control)==0) return false;
+            if(!GraphEditor.CanEditTopology || (modifiers & ModifierKeys.Control)==0)
+            {
+                if(clickCount>=2) GraphFit_OnRequested(this,EventArgs.Empty);
+                else BeginGraphCameraDrag(MouseButton.Left,point,pan:false);
+                return true;
+            }
             Vector3 normal=state.ForceGraph.Flat ? Vector3.UnitZ : Pose.Forward;
             Vector3 plane=state.ForceGraph.Flat ? Vector3.Zero : Pose.Target;
             float denominator=Vector3.Dot(ray,normal);
@@ -76,13 +122,15 @@ public partial class Fractal3DWindow
             if(distance<0) return false;
             StopCameraMotion(); CanvasHost.Focus();
             GraphEditor.AddVertexAt(origin+ray*distance);
-            e.Handled=true; return true;
+            return true;
         }
         StopCameraMotion(); CanvasHost.Focus();
-        bool target=(Keyboard.Modifiers & ModifierKeys.Shift)!=0;
+        bool target=(modifiers & ModifierKeys.Shift)!=0;
         GraphEditor.SelectVertex(hit,target);
-        if(!target)
+        if(!target && clickCount>=2) GraphFocus_OnRequested(this,EventArgs.Empty);
+        else if(!target)
         {
+            _graphDragStart=point; _graphVertexMoved=false;
             _graphGrab=state.ForceGraph.Particles[hit].Position;
             _graphDragNormal=state.ForceGraph.Flat ? Vector3.UnitZ : Pose.Forward;
             _graphDragOffset=Vector3.Zero;
@@ -90,7 +138,7 @@ public partial class Fractal3DWindow
             GraphEditor.DraggedVertex=hit;
             CanvasHost.CaptureMouse(); Mouse.OverrideCursor=Cursors.Hand;
         }
-        e.Handled=true; return true;
+        return true;
     }
     private bool GraphDragPoint(Vector3 origin,Vector3 ray,out Vector3 point)
     {
@@ -101,15 +149,28 @@ public partial class Fractal3DWindow
     }
     private bool TryGraphMouseMove(MouseEventArgs e)
     {
+        bool handled=HandleGraphPointerMove(e.GetPosition(SavePreviewLayer),e.LeftButton==MouseButtonState.Pressed);
+        if(handled) e.Handled=true;
+        return handled;
+    }
+    internal bool HandleGraphPointerMove(Point cursor,bool leftPressed)
+    {
         if(Kind!=Fractal3DKind.ForceGraph || GraphEditor.DraggedVertex<0) return false;
-        if(e.LeftButton!=MouseButtonState.Pressed) { EndGraphDrag(); return false; }
+        if(!leftPressed) { EndGraphDrag(); return false; }
+        if(!_graphVertexMoved)
+        {
+            if(Math.Abs(cursor.X-_graphDragStart.X)<SystemParameters.MinimumHorizontalDragDistance &&
+               Math.Abs(cursor.Y-_graphDragStart.Y)<SystemParameters.MinimumVerticalDragDistance)
+                return true;
+            _graphVertexMoved=true;
+        }
         if(TryCaptureState(out var state))
         {
-            var (x,y,w,h)=ToFramePixel(e.GetPosition(SavePreviewLayer));
+            var (x,y,w,h)=ToFramePixel(cursor);
             if(GraphDragPoint(Fractal3DCamera.Position(state),Fractal3DCamera.PixelRay(state,x,y,w,h),out var point))
                 GraphEditor.MoveVertex(GraphEditor.DraggedVertex,point+_graphDragOffset);
         }
-        e.Handled=true; return true;
+        return true;
     }
     private bool TryGraphMouseUp(MouseButtonEventArgs e)
     {

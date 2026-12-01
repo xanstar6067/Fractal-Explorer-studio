@@ -103,7 +103,7 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 | `TranscendentalJuliaWindow` | Экспоненциальное и синусоидальное Жюлиа: динамические лучи, точки-прообразы, карта λ и орбит, палитры и сохранения (`TRANSCENDENTAL_JULIA.md`). |
 | `TuringWindow` | Узоры Тьюринга 2D на ЦП/ГП (`TURING_PATTERNS.md`); объёмный вариант — режим `Fractal3DWindow`. |
 
-Силовая укладка графов — `Fractal3DKind.ForceGraph`, панель `ForceGraphEditor`: примеры, сети до 10 000 вершин, SNAP Facebook и редактор своих графов (связи, названия, группы, отмена); Barnes–Hut на ЦП, пакетный GPU-рендер, исследование и сохранения (`FORCE_GRAPH.md`, проверки `force-graph`, `force-graph-perf` в Release).
+Силовая укладка графов — `Fractal3DKind.ForceGraph`, панель `ForceGraphEditor`: примеры, сети до 10 000 вершин, SNAP Facebook и редактор своих графов; орбитальная камера, Barnes–Hut на ЦП, пакетный GPU-рендер, исследование и сохранения (`FORCE_GRAPH.md`, проверки `force-graph`, `force-graph-navigation`, `force-graph-perf` в Release).
 
 ### Редакторы параметров и палитр
 

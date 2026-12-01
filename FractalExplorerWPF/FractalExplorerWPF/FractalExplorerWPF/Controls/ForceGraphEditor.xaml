@@ -100,7 +100,7 @@
   <ComboBox VirtualizingStackPanel.IsVirtualizing="True" ScrollViewer.CanContentScroll="True" x:Name="TargetBox" SelectionChanged="SelectionChanged"/>
   <TextBlock x:Name="PathInfo" TextWrapping="Wrap"/>
   <Button Content="Снять выделение" Click="ClearSelectionClicked"/>
-  <TextBlock Text="ЛКМ по сфере: выбрать и переместить. Shift + ЛКМ: выбрать конец пути. По фону — обычная камера. В пространстве перетаскивание идёт в плоскости экрана." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <TextBlock Text="ЛКМ по сфере: выбрать и переместить. Shift + ЛКМ: конец пути. По фону или с Alt — вращение вокруг центра без крена. ПКМ / средняя: перенос. Колесо: зум к центру. Двойной щелчок по вершине / F: фокус, по фону / Home: вписать граф." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
  </StackPanel></Expander>
  <Expander Header="Отображение" IsExpanded="True"><StackPanel>
   <ComboBox x:Name="RenderStyleBox" SelectionChanged="Changed"/>

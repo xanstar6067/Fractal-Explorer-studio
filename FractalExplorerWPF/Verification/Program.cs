@@ -63,6 +63,11 @@ internal static partial class Program
             try
             {
                 if (group == "force-graph-perf") { await MeasureForceGraphAsync(args); return; }
+                if (group == "force-graph-navigation")
+                {
+                    AppPaths.OverrideDataRoot(Path.Combine(AppContext.BaseDirectory,"GraphNavigationVerification",Guid.NewGuid().ToString("N")));
+                    VerifyForceGraphNavigation(); VerifyFractal3DWindowZoom(); return;
+                }
                 if (group is "all" or "force-graph") await VerifyForceGraphAsync(args);
                 if (group == "force-graph") return;
                 if (group is "all" or "standing-waves") await VerifyStandingWavesAsync();

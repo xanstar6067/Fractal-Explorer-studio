@@ -25,6 +25,7 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
         s.ColoringMode=Fractal3DColoringMode.IterationIndex;
         s.ColorRepeat=Fractal3DColorRepeat.Clamp; s.Palette=Fractal3DPalettes.Get("Спектр");
         s.SoftShadows=false; s.AmbientOcclusion=false; s.ShadingStyle=Fractal3DShadingStyle.Studio;
+        s.RotationInertia=false;
         ConfigureGraph(s,KnownGraphKind.Petersen);
     }
     public override IReadOnlyList<Fractal3DState> CreatePresets() => Enum.GetValues<KnownGraphKind>()

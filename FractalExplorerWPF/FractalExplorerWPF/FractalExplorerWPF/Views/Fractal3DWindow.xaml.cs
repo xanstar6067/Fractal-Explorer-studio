@@ -540,6 +540,7 @@ public partial class Fractal3DWindow : Window
         LSystemEditor.Visibility = Collapse(Kind == Fractal3DKind.LSystem3D);
         AbcFlowEditor.Visibility = Collapse(Kind == Fractal3DKind.AbcFlow);
         GraphEditor.Visibility = Collapse(Kind == Fractal3DKind.ForceGraph);
+        GraphNavigationBar.Visibility = Collapse(GraphOrbitActive);
         Polytope4DEditor.Visibility = Collapse(Kind == Fractal3DKind.Polytope4D);
         ParametricEditor.Visibility = Collapse(Kind == Fractal3DKind.ParametricSurface);
         HopfEditor.Visibility = Collapse(Kind == Fractal3DKind.Hopf);
@@ -1392,6 +1393,7 @@ public partial class Fractal3DWindow : Window
             LichtenbergPlay_OnClick(sender, e); e.Handled = true; return;
         }
         if (HandleGameKeyDown(e)) return;
+        if (HandleGraphKeyDown(e)) return;
         if (e.Key == Key.F11 || (e.Key == Key.Escape && _fullscreen.IsActive))
         {
             _fullscreen.Toggle(this);

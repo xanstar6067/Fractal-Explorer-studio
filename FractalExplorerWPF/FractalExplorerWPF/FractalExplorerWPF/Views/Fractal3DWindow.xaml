@@ -922,6 +922,20 @@
                         <TextBlock x:Name="GraphSelectionText" FontSize="12" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
                     </Border>
                 </Grid>
+                <Border x:Name="GraphNavigationBar" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="12" Padding="6" CornerRadius="6" Background="{DynamicResource Theme.PanelBackgroundBrush}"
+                        BorderBrush="{DynamicResource Theme.BorderBrush}" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="Камера графа" FontWeight="SemiBold" Margin="4,0,4,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="GraphFitViewButton" Content="Вписать" Click="GraphFit_OnRequested" ToolTip="Показать весь граф · Home"/>
+                            <Button x:Name="GraphCenterViewButton" Content="Центр" Click="GraphCenter_OnRequested" ToolTip="Вернуть центр вращения в центр графа, сохранив масштаб"/>
+                            <Button x:Name="GraphFrontViewButton" Content="Спереди" Click="GraphFront_OnRequested" ToolTip="Вид на плоскость графа; расположение вершин сохраняется"/>
+                        </StackPanel>
+                        <TextBlock Text="ЛКМ: орбита · ПКМ: перенос · колесо: зум" FontSize="10" Margin="4,4,4,0"/>
+                        <TextBlock Text="Alt + ЛКМ: орбита поверх вершин" FontSize="10" Margin="4,2,4,0"/>
+                    </StackPanel>
+                </Border>
                 <Border x:Name="LichtenbergOverlay" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"
                         Margin="12" Padding="10,6" CornerRadius="6" Background="{DynamicResource Theme.PanelBackgroundBrush}"
                         BorderBrush="{DynamicResource Theme.BorderBrush}" BorderThickness="1">

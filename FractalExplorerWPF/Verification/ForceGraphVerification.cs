@@ -17,6 +17,7 @@ internal static partial class Program
         string output=ReadOption(args,"--out") ?? Path.Combine(AppContext.BaseDirectory,"ForceGraphVerification");
         Directory.CreateDirectory(output); AppPaths.OverrideDataRoot(Path.Combine(output,"Data",Guid.NewGuid().ToString("N")));
         VerifyCatalogData(); VerifyCatalogSearch();
+        VerifyForceGraphNavigation();
         (int N,int E,int? Degree)[] expected=[(10,15,3),(20,30,3),(8,12,3),(16,32,4),(12,12,2),(13,24,null),(6,15,5),(6,9,3),(63,62,null),(64,112,null)];
         foreach(var kind in Enum.GetValues<KnownGraphKind>().Where(k=>k<=KnownGraphKind.Grid))
         {
