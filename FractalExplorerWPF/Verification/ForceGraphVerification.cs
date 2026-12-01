@@ -122,6 +122,7 @@ internal static partial class Program
         }
         foreach(var entry in Fractal3DRenderer.GraphRasterEntries) Check(File.Exists(AppPaths.GetShaderCacheFile(entry.Key)),"Shared shader cache includes raster variant.");
         await VerifyLargeForceGraphsAsync(renderer,output);
+        await VerifyGraphEditingAsync(renderer,output);
         Console.WriteLine("PASS (force-graph): topology, deterministic dynamics, pins, paths, exact continuation, UI, numeric input, GPU and cache.");
     }
 }

@@ -3,7 +3,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:numeric="clr-namespace:FractalExplorerWPF.Controls">
  <StackPanel>
-  <TextBlock Text="Известный граф" FontWeight="SemiBold"/>
+  <TextBlock Text="Граф · примеры и свой граф" FontWeight="SemiBold"/>
   <ComboBox x:Name="GraphBox" SelectionChanged="GraphChanged"/>
   <StackPanel x:Name="SizePanel" Visibility="Collapsed">
    <TextBlock Text="Число вершин · 100–10 000"/>
@@ -12,6 +12,38 @@
   </StackPanel>
   <TextBlock x:Name="GraphInfo" TextWrapping="Wrap" Margin="0,4"/>
   <TextBlock x:Name="Description" TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <Expander x:Name="TopologyExpander" Header="Редактор графа" IsExpanded="True"><StackPanel>
+   <UniformGrid Columns="2">
+    <Button x:Name="NewGraphButton" Content="Новый граф" Click="NewGraphClicked" ToolTip="Начать с одной вершины. Текущий граф можно вернуть отменой."/>
+    <Button x:Name="CopyGraphButton" Content="Копия примера" Click="CopyGraphClicked" ToolTip="Сохранить расположение и сделать пример редактируемым."/>
+   </UniformGrid>
+   <StackPanel x:Name="CustomGraphPanel" Visibility="Collapsed">
+    <TextBlock Text="Название графа"/>
+    <TextBox x:Name="GraphNameBox" MaxLength="120"/>
+    <TextBlock x:Name="EditVertexLabel" Text="Выбранная вершина"/>
+    <TextBox x:Name="VertexNameBox" MaxLength="80"/>
+    <TextBlock Text="Группа для окраски · 0–255"/>
+    <TextBox x:Name="VertexGroupBox" Text="0" numeric:NumericSpinner.IsEnabled="True"/>
+    <Button x:Name="ApplyLabelsButton" Content="Применить названия и группу" Click="ApplyLabelsClicked"/>
+    <UniformGrid Columns="2">
+     <Button x:Name="AddVertexButton" Content="+ Вершина" Click="AddVertexClicked"/>
+     <Button x:Name="DeleteVertexButton" Content="Удалить вершину" Click="DeleteVertexClicked" ToolTip="Удалить выбранную вершину и все её связи. Остальные номера сохраняются."/>
+    </UniformGrid>
+    <TextBlock Text="Связь от выбранной вершины к…"/>
+    <ComboBox x:Name="EdgeTargetBox" VirtualizingStackPanel.IsVirtualizing="True" ScrollViewer.CanContentScroll="True" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="EdgeTargetChanged"/>
+    <UniformGrid Columns="2">
+     <Button x:Name="AddEdgeButton" Content="+ Связь" Click="AddEdgeClicked"/>
+     <Button x:Name="DeleteEdgeButton" Content="Удалить связь" Click="DeleteEdgeClicked"/>
+    </UniformGrid>
+    <TextBlock x:Name="EdgeEditInfo" TextWrapping="Wrap"/>
+    <TextBlock Text="Вершину выбирайте мышью или в разделе «Исследование». Ctrl + ЛКМ по фону добавляет вершину. Правка структуры ставит укладку на паузу; продолжите её кнопкой «Продолжить»." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+   </StackPanel>
+   <UniformGrid Columns="2">
+    <Button x:Name="UndoGraphButton" Content="↶ Отменить" Click="UndoGraphClicked"/>
+    <Button x:Name="RedoGraphButton" Content="↷ Повторить" Click="RedoGraphClicked"/>
+   </UniformGrid>
+   <TextBlock Text="Свой граф сохраняется вместе с укладкой через общий менеджер сохранений." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  </StackPanel></Expander>
   <UniformGrid Columns="2" Margin="0,6">
    <Button x:Name="PlayButton" Content="▶ Запустить" Click="PlayClicked"/>
    <Button x:Name="StepButton" Content="Один шаг" Click="StepClicked"/>

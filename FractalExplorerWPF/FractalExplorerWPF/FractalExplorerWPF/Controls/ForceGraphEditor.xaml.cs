@@ -51,6 +51,7 @@ public partial class ForceGraphEditor : UserControl
         NumericInput.Integer(this,SizeBox,"Число вершин",100,10000,active:()=>KnownGraphs.IsScalable((KnownGraphKind)Math.Max(0,GraphBox.SelectedIndex)));
         NumericInput.Integer(this,SeedBox,"Seed",int.MinValue,int.MaxValue);
         NumericInput.Integer(this,NeighborhoodBox,"Окружение",0,10);
+        NumericInput.Integer(this,VertexGroupBox,"Группа вершины",0,255,active:()=>_state.Graph==KnownGraphKind.Custom && VertexBox.SelectedIndex>0);
         _timer.Tick+=async (_,_)=>
         {
             double elapsed=_clock.Elapsed.TotalSeconds; _clock.Restart();
@@ -70,9 +71,16 @@ public partial class ForceGraphEditor : UserControl
             Neighborhood=int.Parse(NeighborhoodBox.Text,CultureInfo.InvariantCulture) };
         s.Validate(); return s;
     }
-    public void Load(ForceGraphSettings s)
+    public void Load(ForceGraphSettings s) => LoadCore(s, false);
+    private void LoadCore(ForceGraphSettings s, bool preserveHistory)
     {
         s.Validate(); _timer.Stop(); _clock.Reset(); _pendingSeconds=0; _stepMilliseconds=1; _revision++; _workCancellation?.Cancel(); _displayed=null;
+        int oldTarget=EdgeTargetBox.SelectedIndex-1;
+        int targetId=preserveHistory && oldTarget>=0 && oldTarget<_state.Particles.Length ?
+            _state.CustomGraph?.Vertices[oldTarget].Id ?? oldTarget : -1;
+        bool wasCustom=CanEditTopology;
+        DraggedVertex=-1;
+        if(!preserveHistory) { _undo.Clear(); _redo.Clear(); }
         _state=s.Particles.Length==0 ? ForceGraphSimulation.Initialize(s) : s.DeepClone();
         _loading=true;
         try
@@ -84,9 +92,15 @@ public partial class ForceGraphEditor : UserControl
             double[] values=[s.Attraction,s.Repulsion,s.Centering,s.Damping,s.Length,s.VertexRadius,s.EdgeRadius,s.Theta,s.EdgeOpacity,s.LineWidth];
             var boxes=Boxes; var sliders=Sliders;
             for(int i=0;i<values.Length;i++) { sliders[i].Value=values[i]; boxes[i].Text=values[i].ToString("R",CultureInfo.InvariantCulture); }
-            string[] vertices=Enumerable.Range(0,KnownGraphs.Get(s).Count).Select(i=>i.ToString(CultureInfo.InvariantCulture)).ToArray();
-            VertexBox.ItemsSource=new[]{"—"}.Concat(vertices).ToArray(); TargetBox.ItemsSource=new[]{"—"}.Concat(vertices).ToArray();
+            var graph=KnownGraphs.Get(_state);
+            string[] vertices=new[]{"—"}.Concat(Enumerable.Range(0,graph.Count).Select(graph.VertexLabel)).ToArray();
+            VertexBox.ItemsSource=vertices; TargetBox.ItemsSource=vertices; EdgeTargetBox.ItemsSource=vertices;
+            int targetIndex=graph.Ids.Length==0 ? targetId<graph.Count ? targetId : -1 : Array.IndexOf(graph.Ids,targetId);
+            EdgeTargetBox.SelectedIndex=targetIndex+1;
             VertexBox.SelectedIndex=s.Selected+1; TargetBox.SelectedIndex=s.PathTarget+1;
+            GraphNameBox.Text=_state.CustomGraph?.Name ?? "";
+            if(!preserveHistory || wasCustom!=CanEditTopology) TopologyExpander.IsExpanded=CanEditTopology;
+            _editingVertex=int.MinValue;
             ErrorText.Text="";
         }
         finally { _loading=false; }
@@ -98,6 +112,7 @@ public partial class ForceGraphEditor : UserControl
         GraphInfo.Text=$"{graph.Count} вершин · {graph.Edges.Length} рёбер · неориентированный";
         Description.Text=graph.Description;
         SizePanel.Visibility=KnownGraphs.IsScalable(_state.Graph) ? Visibility.Visible : Visibility.Collapsed;
+        RefreshTopologyEditor();
         bool fast=_state.RenderStyle==GraphRenderStyle.Fast;
         EdgeRadiusBox.IsEnabled=EdgeRadiusSlider.IsEnabled=!fast;
         EdgeOpacityBox.IsEnabled=EdgeOpacitySlider.IsEnabled=LineWidthBox.IsEnabled=LineWidthSlider.IsEnabled=fast;
@@ -112,13 +127,13 @@ public partial class ForceGraphEditor : UserControl
         if(selected>=0)
         {
             var p=_state.Particles[selected];
-            VertexInfo.Text=$"Вершина {selected} · степень {graph.Neighbors[selected].Length}\nСоседи: {string.Join(", ",graph.Neighbors[selected].Take(32))+(graph.Neighbors[selected].Length>32 ? "…" : "")}\n({p.X:G5}; {p.Y:G5}; {p.Z:G5}) · {(p.Pinned ? "закреплена" : "свободна")}";
+            VertexInfo.Text=$"Вершина {graph.VertexLabel(selected)} · степень {graph.Neighbors[selected].Length}\nСоседи: {string.Join(", ",graph.Neighbors[selected].Take(32).Select(i=>graph.Ids.Length==0 ? i : graph.Ids[i]))+(graph.Neighbors[selected].Length>32 ? "…" : "")}\n({p.X:G5}; {p.Y:G5}; {p.Z:G5}) · {(p.Pinned ? "закреплена" : "свободна")}";
             PinButton.Content=p.Pinned ? "Освободить" : "Закрепить";
         }
         else VertexInfo.Text="Выберите вершину мышью или по номеру.";
         int target=TargetBox.SelectedIndex-1;
         int[] path=graph.ShortestPath(selected,target);
-        PathInfo.Text=selected<0 || target<0 ? "Выберите две вершины для поиска пути." : path.Length==0 ? "Путь отсутствует." : $"Длина: {path.Length-1}\n{string.Join(" → ",path.Take(64))+(path.Length>64 ? "…" : "")}";
+        PathInfo.Text=selected<0 || target<0 ? "Выберите две вершины для поиска пути." : path.Length==0 ? "Путь отсутствует." : $"Длина: {path.Length-1}\n{string.Join(" → ",path.Take(64).Select(i=>graph.Ids.Length==0 ? i : graph.Ids[i]))+(path.Length>64 ? "…" : "")}";
         RestoreButton.IsEnabled=_state.Checkpoint.Length>0;
     }
     private void Changed(object sender,RoutedEventArgs e)
@@ -134,9 +149,10 @@ public partial class ForceGraphEditor : UserControl
     private void RebuildGraph()
     {
         if(_loading || GraphBox.SelectedIndex<0) return;
-        Stop(); NumericInput.CommitAll(this);
-        var s=Capture() with { Graph=(KnownGraphKind)GraphBox.SelectedIndex,NodeCount=KnownGraphs.IsScalable((KnownGraphKind)GraphBox.SelectedIndex) ? int.Parse(SizeBox.Text,CultureInfo.InvariantCulture) : _state.NodeCount,Particles=[],Checkpoint=[],Selected=-1,PathTarget=-1,Step=0 };
-        Load(s); SettingsChanged?.Invoke(this,EventArgs.Empty); FitRequested?.Invoke(this,EventArgs.Empty);
+        int kind=GraphBox.SelectedIndex;
+        EditGraph(s=>(KnownGraphKind)kind==KnownGraphKind.Custom ? GraphEditing.New(s) : ForceGraphSimulation.Initialize(s with {
+            Graph=(KnownGraphKind)kind,CustomGraph=null,NodeCount=KnownGraphs.IsScalable((KnownGraphKind)kind) ? int.Parse(SizeBox.Text,CultureInfo.InvariantCulture) : s.NodeCount,
+            Particles=[],Checkpoint=[],Selected=-1,PathTarget=-1,Step=0,CheckpointStep=0 }),fit:true);
     }
     private void SizeClicked(object sender,RoutedEventArgs e)=>RebuildGraph();
     internal async Task AdvanceElapsedAsync(double elapsed)
@@ -204,7 +220,8 @@ public partial class ForceGraphEditor : UserControl
     public void Stop()
     {
         bool playing=IsPlaying; _timer.Stop(); _clock.Reset(); _pendingSeconds=0; _revision++; _workCancellation?.Cancel();
-        if(playing && _displayed is { } d && d.Graph==_state.Graph && d.Flat==_state.Flat)
+        if(playing && _displayed is { } d && d.Graph==_state.Graph && d.Flat==_state.Flat &&
+            d.Particles.Length==_state.Particles.Length)
             _state=_state with { Particles=[..d.Particles],Step=d.Step };
         Refresh();
     }
@@ -214,7 +231,7 @@ public partial class ForceGraphEditor : UserControl
     public void ShowError(string message) { Stop(); ErrorText.Text=message; }
     private void ResetClicked(object sender,RoutedEventArgs e)
     {
-        Stop(); NumericInput.CommitAll(this); Load(ForceGraphSimulation.Initialize(Capture()));
+        Stop(); NumericInput.CommitAll(this); LoadCore(ForceGraphSimulation.Initialize(Capture()),true);
         SettingsChanged?.Invoke(this,EventArgs.Empty); FitRequested?.Invoke(this,EventArgs.Empty);
     }
     private void DimensionClicked(object sender,RoutedEventArgs e)

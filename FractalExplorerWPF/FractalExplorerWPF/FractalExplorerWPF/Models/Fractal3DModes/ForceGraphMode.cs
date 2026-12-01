@@ -5,7 +5,7 @@ namespace FractalExplorerWPF.Models.Fractal3DModes;
 
 internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph, new(
     "Силовая укладка графов", "Исследование графов · 2D / 3D",
-    "Классические графы, сетевые модели до 10 000 вершин и реальная сеть SNAP Facebook. Быстрая укладка, закрепление, окружение и пути, плоскость и пространство.",
+    "Классические графы, сетевые модели до 10 000 вершин и SNAP Facebook. Редактор своих графов: вершины, связи, названия и группы. Укладка, закрепление, окружение и пути в 2D и 3D.",
     "Fractal3DForceGraph", "force-graph"))
 {
     public override bool UsesIterations => false;
@@ -28,6 +28,7 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
         ConfigureGraph(s,KnownGraphKind.Petersen);
     }
     public override IReadOnlyList<Fractal3DState> CreatePresets() => Enum.GetValues<KnownGraphKind>()
+        .Where(kind=>kind!=KnownGraphKind.Custom)
         .Select(kind => Preset(KnownGraphs.Get(kind).Name, s => ConfigureGraph(s,kind))).ToArray();
     private static void ConfigureGraph(Fractal3DState state,KnownGraphKind kind)
     {

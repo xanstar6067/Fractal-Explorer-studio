@@ -919,7 +919,7 @@
                     <Border x:Name="GraphSelectionLabel" Visibility="Collapsed" IsHitTestVisible="False"
                             HorizontalAlignment="Left" VerticalAlignment="Top" Padding="5,2" CornerRadius="3"
                             Background="{DynamicResource Theme.PanelBackgroundBrush}">
-                        <TextBlock x:Name="GraphSelectionText" FontSize="12"/>
+                        <TextBlock x:Name="GraphSelectionText" FontSize="12" MaxWidth="300" TextTrimming="CharacterEllipsis"/>
                     </Border>
                 </Grid>
                 <Border x:Name="LichtenbergOverlay" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top"

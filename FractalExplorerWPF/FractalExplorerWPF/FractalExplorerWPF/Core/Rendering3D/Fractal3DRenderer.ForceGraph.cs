@@ -29,12 +29,17 @@ public sealed partial class Fractal3DRenderer
         _context.PSSetShaderResource(3,_graphCapsulesView!);
     }
     private static bool SameGraphGeometry(ForceGraphSettings a,ForceGraphSettings? b) => b is not null &&
-        a with { Particles=b.Particles, Checkpoint=b.Checkpoint, CheckpointStep=b.CheckpointStep } == b && a.Particles.SequenceEqual(b.Particles);
+        a with { CustomGraph=b.CustomGraph, Particles=b.Particles, Checkpoint=b.Checkpoint, CheckpointStep=b.CheckpointStep } == b &&
+        SameGraphDocument(a.CustomGraph,b.CustomGraph) && a.Particles.SequenceEqual(b.Particles);
+    private static bool SameGraphDocument(CustomGraphDocument? a,CustomGraphDocument? b) => ReferenceEquals(a,b) ||
+        a is not null && b is not null && a.Name==b.Name && a.NextId==b.NextId &&
+        a.Vertices.SequenceEqual(b.Vertices) && a.Edges.SequenceEqual(b.Edges);
     private void Upload(ref ID3D11Buffer? buffer,ref ID3D11ShaderResourceView? view,ref int size,Vector4[] values)
     {
         if(buffer is null || size!=values.Length)
         {
-            var next=CreateLSystemBuffer(values);
+            // Direct3D requires a nonempty resource, even when the graph has no edges.
+            var next=CreateLSystemBuffer(values.Length==0 ? [Vector4.Zero] : values);
             ID3D11ShaderResourceView nextView;
             try { nextView=_device!.CreateShaderResourceView(next); } catch { next.Dispose(); throw; }
             view?.Dispose(); buffer?.Dispose(); buffer=next; view=nextView; size=values.Length;

@@ -17,8 +17,9 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
         const int pinSegments=16;
         var capsules=new Vector4[(graph.Count+graph.Edges.Length+s.Particles.Count(p=>p.Pinned)*pinSegments)*3];
         int maxDegree=graph.Neighbors.Max(n=>n.Length);
+        int maxGroup=graph.Groups.Length==0 ? 1 : Math.Max(1,graph.Groups.Max());
         float Degree(int i)=>graph.Neighbors[i].Length/(float)Math.Max(maxDegree,1);
-        float Group(int i)=>graph.Groups.Length==0 ? 0 : graph.Groups[i]/3f;
+        float Group(int i)=>graph.Groups.Length==0 ? 0 : graph.Groups[i]/(float)maxGroup;
         float Id(int i)=>i/(float)Math.Max(graph.Count-1,1);
         float Emphasis(int i)=>s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distances[i]>=0 && distances[i]<=s.Neighborhood ? 1 : .16f;
         void Set(int i, Vector3 a, Vector3 b, float radius, float degree, float id, float emphasis,float group=0)

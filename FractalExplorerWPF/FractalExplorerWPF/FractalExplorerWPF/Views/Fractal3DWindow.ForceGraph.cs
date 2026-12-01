@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Windows;
 using System.Windows.Input;
 using FractalExplorerWPF.Core.Rendering3D;
+using FractalExplorerWPF.Core.Graphs;
 using FractalExplorerWPF.Models;
 using Point = System.Windows.Point;
 
@@ -21,7 +22,7 @@ public partial class Fractal3DWindow
         if(Vector3.Dot(p.Position-pose.Position,pose.Forward)<=0) return;
         var (x,y)=Fractal3DCamera.Project(pose,state.FieldOfView,p.Position,SavePreviewLayer.ActualWidth,SavePreviewLayer.ActualHeight);
         if(!double.IsFinite(x+y) || x<0 || y<0 || x>SavePreviewLayer.ActualWidth || y>SavePreviewLayer.ActualHeight) return;
-        GraphSelectionText.Text=$"{s.Selected}{(p.Pinned ? " · закреплена" : "")}";
+        GraphSelectionText.Text=$"{KnownGraphs.Get(s).VertexLabel(s.Selected)}{(p.Pinned ? " · закреплена" : "")}";
         GraphSelectionLabel.Margin=new Thickness(Math.Max(0,x+10),Math.Max(0,y-18),0,0);
         GraphSelectionLabel.Visibility=Visibility.Visible;
     }
@@ -64,7 +65,19 @@ public partial class Fractal3DWindow
             float t=-b-MathF.Sqrt(disc); if(t<0) t=-b+MathF.Sqrt(disc);
             if(t>=0 && t<best) { best=t; hit=i; }
         }
-        if(hit<0) return false;
+        if(hit<0)
+        {
+            if(!GraphEditor.CanEditTopology || (Keyboard.Modifiers & ModifierKeys.Control)==0) return false;
+            Vector3 normal=state.ForceGraph.Flat ? Vector3.UnitZ : Pose.Forward;
+            Vector3 plane=state.ForceGraph.Flat ? Vector3.Zero : Pose.Target;
+            float denominator=Vector3.Dot(ray,normal);
+            if(Math.Abs(denominator)<1e-5) return false;
+            float distance=Vector3.Dot(plane-origin,normal)/denominator;
+            if(distance<0) return false;
+            StopCameraMotion(); CanvasHost.Focus();
+            GraphEditor.AddVertexAt(origin+ray*distance);
+            e.Handled=true; return true;
+        }
         StopCameraMotion(); CanvasHost.Focus();
         bool target=(Keyboard.Modifiers & ModifierKeys.Shift)!=0;
         GraphEditor.SelectVertex(hit,target);

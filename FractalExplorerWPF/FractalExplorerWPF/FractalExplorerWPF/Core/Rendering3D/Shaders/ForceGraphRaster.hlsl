@@ -126,7 +126,9 @@ EdgeOutput VSEdges(uint vertex:SV_VertexID,uint instance:SV_InstanceID)
     float2 perpendicular=float2(-delta.y,delta.x)/max(length(delta),1e-6);
     float2 corner=Corner(vertex); float t=corner.x*.5+.5;
     EdgeOutput o; o.position=lerp(first,last,t);
-    o.position.xy+=perpendicular*corner.y*Display.x/float2(Resolution.x,Resolution.w)*o.position.w;
+    // Include a half-pixel antialias fringe on each side. A one-pixel line centered
+    // on a pixel boundary must cover both adjacent samples instead of disappearing.
+    o.position.xy+=perpendicular*corner.y*(Display.x+1)/float2(Resolution.x,Resolution.w)*o.position.w;
     if(hidden) o.position=float4(-2,-2,0,1);
     o.data=lerp(Vertices[a*2+1],Vertices[b*2+1],t); o.side=corner.y; o.emphasis=edge.z;
     return o;
@@ -134,7 +136,7 @@ EdgeOutput VSEdges(uint vertex:SV_VertexID,uint instance:SV_InstanceID)
 float4 PSEdges(EdgeOutput input):SV_TARGET
 {
     float3 color=PaletteColor(input.data,-CameraForward.xyz,0,0);
-    float coverage=saturate((1-abs(input.side))*max(Display.x,1));
+    float coverage=saturate((1-abs(input.side))*(Display.x+1)*.5);
     return float4(ToSrgb(color*max(input.emphasis,.2)),ColorInfo.w*min(input.emphasis,1)*coverage);
 }
 float4 PSBackground(float4 position:SV_POSITION):SV_TARGET

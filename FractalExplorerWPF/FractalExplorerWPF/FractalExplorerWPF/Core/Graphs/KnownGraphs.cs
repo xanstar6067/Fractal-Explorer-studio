@@ -2,6 +2,7 @@ using FractalExplorerWPF.Models;
 using System.Collections.Concurrent;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.CompilerServices;
 
 namespace FractalExplorerWPF.Core.Graphs;
 
@@ -15,7 +16,10 @@ public sealed class KnownGraph
     public required int[][] Neighbors { get; init; }
     public required GraphEdge[] Edges { get; init; }
     public int[] Groups { get; init; } = [];
+    public string[] Labels { get; init; } = [];
+    public int[] Ids { get; init; } = [];
     public int Count => Neighbors.Length;
+    public string VertexLabel(int index) => Labels.Length == 0 ? index.ToString(System.Globalization.CultureInfo.InvariantCulture) : $"{Ids[index]} · {Labels[index]}";
     public int[] Distances(int source)
     {
         var result = Enumerable.Repeat(-1, Count).ToArray();
@@ -39,14 +43,31 @@ public sealed class KnownGraph
 public static class KnownGraphs
 {
     private static readonly ConcurrentDictionary<(KnownGraphKind,int),KnownGraph> Graphs = new();
+    private static readonly ConditionalWeakTable<CustomGraphDocument,KnownGraph> CustomGraphs = new();
     public static bool IsScalable(KnownGraphKind kind) => kind is >= KnownGraphKind.LargeGrid and <= KnownGraphKind.Communities;
     public static string ChoiceName(KnownGraphKind kind) => kind switch {
+        KnownGraphKind.Custom=>"Свой граф",
         KnownGraphKind.Facebook=>"SNAP Facebook · 4 039 вершин",KnownGraphKind.LargeGrid=>"Большая решётка",
         KnownGraphKind.SmallWorld=>"Малый мир",KnownGraphKind.PreferentialAttachment=>"Барабаши–Альберт · m = 3",
         KnownGraphKind.Communities=>"Модульная сеть · четыре сообщества",_=>Get(kind).Name };
-    public static KnownGraph Get(ForceGraphSettings s) => Get(s.Graph,s.NodeCount);
+    public static KnownGraph Get(ForceGraphSettings s) => s.Graph == KnownGraphKind.Custom
+        ? CustomGraphs.GetValue(s.CustomGraph ?? throw new ArgumentException("Отсутствует структура своего графа."), BuildCustom)
+        : Get(s.Graph,s.NodeCount);
     public static KnownGraph Get(KnownGraphKind kind,int nodeCount=1000) =>
+        kind == KnownGraphKind.Custom ? throw new ArgumentException("Для своего графа требуется документ.") :
         Graphs.GetOrAdd((kind,IsScalable(kind) ? Math.Clamp(nodeCount,100,10000) : 0),key=>key.Item1==KnownGraphKind.Facebook ? LoadFacebook() : IsScalable(key.Item1) ? BuildNetwork(key.Item1,key.Item2) : Build(key.Item1));
+    private static KnownGraph BuildCustom(CustomGraphDocument document)
+    {
+        document.Validate();
+        var indices = document.Vertices.Select((v,i)=>(v.Id,i)).ToDictionary(v=>v.Id,v=>v.i);
+        var edges = document.Edges.Select(e=>new GraphEdge(Math.Min(indices[e.Source],indices[e.Target]),Math.Max(indices[e.Source],indices[e.Target])))
+            .OrderBy(e=>e.A).ThenBy(e=>e.B).ToArray();
+        var neighbors = document.Vertices.Select(_=>new List<int>()).ToArray();
+        foreach (var edge in edges) { neighbors[edge.A].Add(edge.B); neighbors[edge.B].Add(edge.A); }
+        return new() { Name=document.Name, Description="Собственный неориентированный граф. Вершины, связи и названия редактируются в панели; допускаются отдельные компоненты и изолированные вершины.",
+            Edges=edges, Neighbors=neighbors.Select(n=>n.Order().ToArray()).ToArray(),
+            Ids=document.Vertices.Select(v=>v.Id).ToArray(), Labels=document.Vertices.Select(v=>v.Name).ToArray(), Groups=document.Vertices.Select(v=>v.Group).ToArray() };
+    }
     private static KnownGraph LoadFacebook()
     {
         using var resource=typeof(KnownGraphs).Assembly.GetManifestResourceStream("FractalExplorerWPF.Assets.Graphs.facebook_combined.txt.gz")

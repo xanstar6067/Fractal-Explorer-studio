@@ -52,6 +52,7 @@ public sealed partial class Fractal3DRenderer
         {
             var s=ForceGraphSimulation.Ready(state.ForceGraph,token);
             bool reuse=_graphRasterData is not null && _graphRasterKey is { } key && key.Graph==s.Graph && key.NodeCount==s.NodeCount &&
+                SameGraphDocument(key.CustomGraph,s.CustomGraph) &&
                 key.Selected==s.Selected && key.PathTarget==s.PathTarget && key.Neighborhood==s.Neighborhood;
             var data=reuse ? _graphRasterData! : ForceGraphVisualData.Build(s,token);
             if(reuse) for(int i=0;i<s.Particles.Length;i++)

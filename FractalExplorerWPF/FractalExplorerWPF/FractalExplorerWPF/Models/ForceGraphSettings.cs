@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace FractalExplorerWPF.Models;
 
-public enum KnownGraphKind { Petersen, Dodecahedron, Cube, Tesseract, Cycle, Wheel, Complete, Bipartite, BinaryTree, Grid, LargeGrid, SmallWorld, PreferentialAttachment, Communities, Facebook }
+public enum KnownGraphKind { Petersen, Dodecahedron, Cube, Tesseract, Cycle, Wheel, Complete, Bipartite, BinaryTree, Grid, LargeGrid, SmallWorld, PreferentialAttachment, Communities, Facebook, Custom }
 public enum GraphRenderStyle { Fast, Solid }
 public enum GraphForceSolver { Auto, Exact, BarnesHut }
 
@@ -19,6 +19,8 @@ public sealed record ForceGraphSettings
 {
     [JsonIgnore] public int Revision { get; init; }
     public KnownGraphKind Graph { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CustomGraphDocument? CustomGraph { get; init; }
     public bool Flat { get; init; }
     public int Seed { get; init; } = 42;
     public int NodeCount { get; init; } = 1000;
@@ -42,7 +44,7 @@ public sealed record ForceGraphSettings
     public GraphParticle[] Checkpoint { get; init; } = [];
     public long CheckpointStep { get; init; }
 
-    public ForceGraphSettings DeepClone() => this with { Particles = [.. Particles], Checkpoint = [.. Checkpoint] };
+    public ForceGraphSettings DeepClone() => this with { Particles = [.. Particles], Checkpoint = [.. Checkpoint], CustomGraph = CustomGraph?.DeepClone() };
     public void Validate()
     {
         if (!Enum.IsDefined(Graph)) throw new ArgumentException("Неизвестный граф.");
