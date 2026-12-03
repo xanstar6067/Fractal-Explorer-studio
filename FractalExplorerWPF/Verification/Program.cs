@@ -69,6 +69,7 @@ internal static partial class Program
                 }
                 if (group == "force-graph-presets") { await VerifyGraphPresetsAsync(args); return; }
                 if (group == "force-graph-glow") { await VerifyGraphGlowAsync(args); return; }
+                if (group == "force-graph-files") { VerifyGraphFiles(); return; }
                 if (group == "force-graph-navigation")
                 {
                     AppPaths.OverrideDataRoot(Path.Combine(AppContext.BaseDirectory,"GraphNavigationVerification",Guid.NewGuid().ToString("N")));

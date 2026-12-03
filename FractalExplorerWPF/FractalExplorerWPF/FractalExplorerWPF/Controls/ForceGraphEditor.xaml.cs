@@ -109,6 +109,7 @@ public partial class ForceGraphEditor : UserControl
             if(!preserveHistory || wasCustom!=CanEditTopology) TopologyExpander.IsExpanded=CanEditTopology;
             _editingVertex=int.MinValue;
             ErrorText.Text="";
+            GraphFileInfo.Visibility=Visibility.Collapsed;
         }
         finally { _loading=false; }
         Refresh();

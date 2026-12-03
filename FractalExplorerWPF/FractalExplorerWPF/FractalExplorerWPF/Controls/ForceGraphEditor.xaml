@@ -44,7 +44,12 @@
     <Button x:Name="UndoGraphButton" Content="↶ Отменить" Click="UndoGraphClicked"/>
     <Button x:Name="RedoGraphButton" Content="↷ Повторить" Click="RedoGraphClicked"/>
    </UniformGrid>
-   <TextBlock Text="Свой граф сохраняется вместе с укладкой через общий менеджер сохранений." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+   <UniformGrid Columns="2">
+    <Button x:Name="ImportGraphButton" Content="Импорт графа…" Click="ImportGraphClicked" ToolTip="Загрузить список рёбер (TXT, CSV, TSV) или GraphML как свой граф. Силы и оформление сохраняются; импорт можно отменить."/>
+    <Button x:Name="ExportGraphButton" Content="Экспорт графа…" Click="ExportGraphClicked" ToolTip="Сохранить текущий граф: GraphML — с названиями, группами и координатами показанной укладки; CSV/TXT — только связи."/>
+   </UniformGrid>
+   <TextBlock x:Name="GraphFileInfo" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,0"/>
+   <TextBlock Text="Свой граф сохраняется вместе с укладкой через общий менеджер сохранений. Импорт: до 10 000 вершин и 200 000 рёбер; петли, повторы, направления и веса отбрасываются." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
   </StackPanel></Expander>
   <UniformGrid Columns="2" Margin="0,6">
    <Button x:Name="PlayButton" Content="▶ Запустить" Click="PlayClicked"/>
