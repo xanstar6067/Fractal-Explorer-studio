@@ -5,6 +5,7 @@
  <StackPanel>
   <TextBlock Text="Граф · примеры и свой граф" FontWeight="SemiBold"/>
   <ComboBox x:Name="GraphBox" SelectionChanged="GraphChanged"/>
+  <TextBlock Text="Готовые композиции: «Сохранения» → «Точки интереса»." TextWrapping="Wrap" Margin="0,4" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
   <StackPanel x:Name="SizePanel" Visibility="Collapsed">
    <TextBlock Text="Число вершин · 100–10 000"/>
    <TextBox x:Name="SizeBox" Text="1000" numeric:NumericSpinner.IsEnabled="True"/>

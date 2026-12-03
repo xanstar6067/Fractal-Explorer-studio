@@ -57,6 +57,8 @@ public abstract class Fractal3DMode(Fractal3DKind kind, Fractal3DDefinition defi
     public virtual bool HasDedicatedShapeEditor => false;
     public virtual bool NeedsWidePanel => false;
     public virtual bool UsesRayMarchQuality => true;
+    /// <summary>Общий список готовых видов; режим со своим выбором примеров может скрыть его.</summary>
+    public virtual bool ShowsPresetSelector => true;
 
     #endregion
 

@@ -469,6 +469,7 @@ public partial class Fractal3DWindow : Window
 
     private void ConfigureKindLayout()
     {
+        PresetSelectorPanel.Visibility=Collapse(_mode.ShowsPresetSelector);
         // Источники цвета: подписи и доступность задаёт класс режима, общий с менеджером сохранений.
         foreach (Fractal3DColoringMode mode in Enum.GetValues<Fractal3DColoringMode>())
         {

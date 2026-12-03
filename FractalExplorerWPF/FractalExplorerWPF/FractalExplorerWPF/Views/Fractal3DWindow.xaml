@@ -42,8 +42,10 @@
                     <TextBlock x:Name="KindDescriptionText" Margin="0,5,0,10" TextWrapping="Wrap"
                                Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
 
-                    <TextBlock Style="{StaticResource FieldCaption}" Text="Готовый вид"/>
-                    <ComboBox x:Name="PresetBox" SelectionChanged="PresetBox_OnSelectionChanged"/>
+                    <StackPanel x:Name="PresetSelectorPanel">
+                        <TextBlock Style="{StaticResource FieldCaption}" Text="Готовый вид"/>
+                        <ComboBox x:Name="PresetBox" SelectionChanged="PresetBox_OnSelectionChanged"/>
+                    </StackPanel>
                     <controls:ParametricSurfaceEditor x:Name="ParametricEditor" Visibility="Collapsed"
                                                       SettingsChanged="ParametricSurface_OnChanged" Margin="0,8,0,4"/>
                     <controls:LSystem3DEditor x:Name="LSystemEditor" Visibility="Collapsed" SettingsChanged="LSystem_OnChanged" AtlasRequested="LSystemAtlas_OnClick" Margin="0,8,0,0"/>

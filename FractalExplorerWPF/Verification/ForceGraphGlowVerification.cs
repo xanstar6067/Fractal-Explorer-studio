@@ -43,7 +43,7 @@ internal static partial class Program
         Check(roundtrip.GlowTime==settings.GlowTime && roundtrip.RenderStyle==GraphRenderStyle.Glow && roundtrip.EdgeRouting==settings.EdgeRouting,"Glow appearance and exact phase survive JSON.");
         var legacy=JsonSerializer.Deserialize<ForceGraphSettings>("{}")!; legacy.Validate();
         Check(legacy.RenderStyle==GraphRenderStyle.Fast,"Old saves keep their original render style.");
-        Check(Fractal3DCatalog.GetPresets(Fractal3DKind.ForceGraph).Count(p=>p.ForceGraph.RenderStyle==GraphRenderStyle.Glow)==2,"Two ready-to-use glow presets.");
+        Check(Fractal3DCatalog.GetPresets(Fractal3DKind.ForceGraph).Count(p=>p.ForceGraph.RenderStyle==GraphRenderStyle.Glow)==3,"Three prepared glow compositions.");
         var previewEditor=new ForceGraphEditor(); previewEditor.Load(settings);
         previewEditor.Measure(new Size(370,double.PositiveInfinity)); previewEditor.Arrange(new Rect(0,0,370,previewEditor.DesiredSize.Height)); previewEditor.UpdateLayout();
         var panel=(FrameworkElement)previewEditor.FindName("GlowPanel");

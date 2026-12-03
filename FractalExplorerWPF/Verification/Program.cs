@@ -63,6 +63,11 @@ internal static partial class Program
             try
             {
                 if (group == "force-graph-perf") { await MeasureForceGraphAsync(args); return; }
+                if (group == "force-graph-presets" && ReadOption(args,"--generate") is { } presetDestination)
+                {
+                    await AuthorGraphPresetsAsync(presetDestination,ReadOption(args,"--out") ?? Path.Combine(AppContext.BaseDirectory,"GraphPresetVerification")); return;
+                }
+                if (group == "force-graph-presets") { await VerifyGraphPresetsAsync(args); return; }
                 if (group == "force-graph-glow") { await VerifyGraphGlowAsync(args); return; }
                 if (group == "force-graph-navigation")
                 {

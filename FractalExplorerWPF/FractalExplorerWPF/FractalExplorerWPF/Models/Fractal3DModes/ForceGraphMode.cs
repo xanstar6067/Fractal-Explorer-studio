@@ -1,5 +1,6 @@
 using System.Numerics;
 using FractalExplorerWPF.Core.Graphs;
+using FractalExplorerWPF.Infrastructure;
 
 namespace FractalExplorerWPF.Models.Fractal3DModes;
 
@@ -12,6 +13,7 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
     public override bool UsesRayMarchQuality => false;
     public override bool HasDedicatedShapeEditor => true;
     public override bool NeedsWidePanel => true;
+    public override bool ShowsPresetSelector => false;
     public override int? StripPixelBudget => 80_000;
     public override int? GetStripPixelBudget(Fractal3DState s) => s.ForceGraph.RenderStyle!=GraphRenderStyle.Solid ? 4_000_000 : 80_000;
     protected override IReadOnlyDictionary<Fractal3DColoringMode,string> ReassignedColoring { get; } =
@@ -32,14 +34,7 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
     {
         var presets=Enum.GetValues<KnownGraphKind>().Where(kind=>kind!=KnownGraphKind.Custom)
             .Select(kind => Preset(KnownGraphs.Get(kind).Name, s => ConfigureGraph(s,kind))).ToList();
-        presets.Add(Preset("Сияющая сеть · сообщества",s=> {
-            ConfigureGraph(s,KnownGraphKind.Communities);
-            s.ForceGraph=s.ForceGraph with { RenderStyle=GraphRenderStyle.Glow,EdgeRouting=GraphEdgeRouting.SpatialBundles,EdgeOpacity=.22 };
-        }));
-        presets.Add(Preset("Сияющая сеть · хабы",s=> {
-            ConfigureGraph(s,KnownGraphKind.PreferentialAttachment);
-            s.ForceGraph=s.ForceGraph with { RenderStyle=GraphRenderStyle.Glow,EdgeRouting=GraphEdgeRouting.HubBundles };
-        }));
+        presets.AddRange(ForceGraphPresetLibrary.CreatePresets());
         return presets;
     }
     private static void ConfigureGraph(Fractal3DState state,KnownGraphKind kind)

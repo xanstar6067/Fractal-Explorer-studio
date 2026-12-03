@@ -16,6 +16,7 @@
     <EmbeddedResource Include="Assets\Certificates\fractalcloud-caddy-root.crt" />
     <EmbeddedResource Include="Assets\Lenia\seeds.json" />
     <EmbeddedResource Include="Assets\Graphs\facebook_combined.txt.gz" />
+    <EmbeddedResource Include="Assets\Graphs\Presets\*.json.gz" />
     <!-- Исходники HLSL читает Core/Rendering3D/ShaderSource.cs. -->
     <None Remove="Core\Rendering3D\Shaders\*.hlsl" />
     <EmbeddedResource Include="Core\Rendering3D\Shaders\*.hlsl" />
