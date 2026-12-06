@@ -18,7 +18,9 @@ public static class GraphEditing
         return settings with { Graph=KnownGraphKind.Custom, CustomGraph=new() {
             Name="Копия · "+graph.Name, NextId=graph.Count,
             Vertices=Enumerable.Range(0,graph.Count).Select(i=>new GraphVertex(i,$"Вершина {i}",graph.Groups.Length==0 ? 0 : graph.Groups[i])).ToArray(),
-            Edges=graph.Edges.Select(e=>new GraphConnection(e.A,e.B)).ToArray() } };
+            Directed=graph.Directed,
+            Edges=graph.Arcs.To.SelectMany((targets,u)=>targets.Select((v,k)=>(U:u,V:v,W:graph.Arcs.Weight[u][k])).Where(a=>graph.Directed || a.U<a.V))
+                .Select(a=>new GraphConnection(a.U,a.V,a.W)).ToArray() } };
     }
 
     public static ForceGraphSettings AddVertex(ForceGraphSettings settings, Vector3? position = null)
@@ -53,18 +55,54 @@ public static class GraphEditing
             Checkpoint=[], CheckpointStep=0 };
     }
 
-    public static ForceGraphSettings SetEdge(ForceGraphSettings settings, int source, int target, bool present)
+    /// <summary>
+    /// Добавляет, меняет вес или удаляет связь. В ориентированном графе это связь именно source → target (обратная — отдельная),
+    /// в неориентированном порядок вершин не важен. Повторный вызов с другим весом заменяет вес.
+    /// </summary>
+    public static ForceGraphSettings SetEdge(ForceGraphSettings settings, int source, int target, bool present, double weight=1)
     {
         var document=Document(settings); CheckIndex(document,source); CheckIndex(document,target);
         if (source==target) throw new ArgumentException("Выберите две разные вершины: петли не поддерживаются.");
+        if (present && (!double.IsFinite(weight) || weight<CustomGraphDocument.MinimumWeight || weight>CustomGraphDocument.MaximumWeight))
+            throw new ArgumentException($"Вес связи: допустимо от {CustomGraphDocument.MinimumWeight:G} до {CustomGraphDocument.MaximumWeight:G}.");
         int a=document.Vertices[source].Id,b=document.Vertices[target].Id;
-        var edge=new GraphConnection(Math.Min(a,b),Math.Max(a,b));
-        bool Match(GraphConnection e) => Math.Min(e.Source,e.Target)==edge.Source && Math.Max(e.Source,e.Target)==edge.Target;
-        bool exists=document.Edges.Any(Match);
-        if (exists==present) return settings;
+        var edge=document.Directed ? new GraphConnection(a,b,weight) : new GraphConnection(Math.Min(a,b),Math.Max(a,b),weight);
+        bool Match(GraphConnection e) => document.Directed ? e.Source==a && e.Target==b :
+            Math.Min(e.Source,e.Target)==edge.Source && Math.Max(e.Source,e.Target)==edge.Target;
+        int index=Array.FindIndex(document.Edges,Match);
+        if (index<0 && !present) return settings;
+        if (index>=0 && present)
+        {
+            if (document.Edges[index].Weight==weight) return settings;
+            var changed=(GraphConnection[])document.Edges.Clone(); changed[index]=document.Edges[index] with { Weight=weight };
+            return settings with { CustomGraph=document with { Edges=changed }, Checkpoint=[], CheckpointStep=0 };
+        }
         if (present && document.Edges.Length >= CustomGraphDocument.MaximumEdges) throw new ArgumentException("Достигнут предел числа рёбер.");
         return settings with { CustomGraph=document with { Edges=present ? [..document.Edges,edge] : document.Edges.Where(e=>!Match(e)).ToArray() },
             Checkpoint=[], CheckpointStep=0 };
+    }
+
+    /// <summary>
+    /// Переключает ориентированность. Неориентированный → ориентированный: каждая связь идёт от меньшего номера к большему.
+    /// Обратно: встречные связи сливаются в одну (берётся меньший вес).
+    /// </summary>
+    public static ForceGraphSettings SetDirected(ForceGraphSettings settings, bool directed)
+    {
+        var document=Document(settings);
+        if (document.Directed==directed) return settings;
+        GraphConnection[] edges;
+        if (directed) edges=document.Edges.Select(e=>new GraphConnection(Math.Min(e.Source,e.Target),Math.Max(e.Source,e.Target),e.Weight)).ToArray();
+        else edges=document.Edges.Select(e=>new GraphConnection(Math.Min(e.Source,e.Target),Math.Max(e.Source,e.Target),e.Weight))
+            .GroupBy(e=>(e.Source,e.Target)).Select(g=>new GraphConnection(g.Key.Source,g.Key.Target,g.Min(e=>e.Weight))).ToArray();
+        return settings with { CustomGraph=document with { Directed=directed, Edges=edges }, Checkpoint=[], CheckpointStep=0 };
+    }
+
+    /// <summary>Меняет направление всех связей ориентированного графа на противоположное.</summary>
+    public static ForceGraphSettings ReverseEdges(ForceGraphSettings settings)
+    {
+        var document=Document(settings);
+        if (!document.Directed) throw new ArgumentException("Граф неориентированный: у связей нет направления.");
+        return settings with { CustomGraph=document with { Edges=document.Edges.Select(e=>e with { Source=e.Target,Target=e.Source }).ToArray() }, Checkpoint=[], CheckpointStep=0 };
     }
 
     public static ForceGraphSettings Rename(ForceGraphSettings settings, string graphName, int vertex, string vertexName, int group)

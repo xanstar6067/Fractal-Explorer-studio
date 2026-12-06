@@ -4,6 +4,11 @@ using FractalExplorerWPF.Models;
 
 namespace FractalExplorerWPF.Core.Graphs;
 
+/// <summary>Как расставить направления у созданных связей.</summary>
+public enum GraphOrientation { None, Ascending, Random }
+/// <summary>Какие веса назначить созданным связям.</summary>
+public enum GraphWeighting { None, Integers, Reals }
+
 public enum GraphGeneratorKind
 {
     Path, Cycle, Complete, Star, Wheel, CompleteBipartite, GeneralizedPetersen, Hypercube, Grid, Torus, Tree, Kneser,
@@ -68,7 +73,8 @@ public static class GraphGenerators
     /// Значения идут в порядке <see cref="GraphGeneratorDefinition.Parameters"/>. Положения возвращаются, если
     /// <paramref name="wantPositions"/> и у семейства есть наглядная раскладка; в плоском режиме — без глубины.
     /// </summary>
-    public static GeneratedGraph Generate(GraphGeneratorKind kind, double[] values, int seed, bool flat, bool wantPositions, CancellationToken token = default)
+    public static GeneratedGraph Generate(GraphGeneratorKind kind, double[] values, int seed, bool flat, bool wantPositions, CancellationToken token = default,
+        GraphOrientation orientation = GraphOrientation.None, GraphWeighting weighting = GraphWeighting.None)
     {
         var definition = Definition(kind);
         if (values.Length != definition.Parameters.Length) throw new ArgumentException("Число параметров не соответствует генератору.");
@@ -99,7 +105,30 @@ public static class GraphGenerators
             GraphGeneratorKind.BlockModel => BlockModel(a, b, values[2], values[3], seed, token),
             GraphGeneratorKind.Geometric => Geometric(a, b, values[2], seed, flat, token),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)) };
+        graph = Decorate(graph, orientation, weighting, seed);
         return wantPositions || graph.Positions is null ? graph : graph with { Positions = null, HasDepth = false };
+    }
+
+    /// <summary>
+    /// Назначает направления и веса. «От меньшего номера к большему» даёт ациклический граф; случайные направления — произвольный.
+    /// Веса — целые 1–9 или десятичные 0,1–10 с одним знаком; всё определяется seed.
+    /// </summary>
+    public static GeneratedGraph Decorate(GeneratedGraph graph, GraphOrientation orientation, GraphWeighting weighting, int seed)
+    {
+        if (orientation == GraphOrientation.None && weighting == GraphWeighting.None) return graph;
+        var random = new Random(unchecked(seed * 7919 + 13));
+        var edges = graph.Document.Edges.Select(e =>
+        {
+            int from = Math.Min(e.Source, e.Target), to = Math.Max(e.Source, e.Target);
+            if (orientation == GraphOrientation.Random && random.Next(2) == 0) (from, to) = (to, from);
+            double weight = weighting == GraphWeighting.Integers ? random.Next(1, 10) : weighting == GraphWeighting.Reals ? Math.Round(.1 + random.NextDouble() * 9.9, 1) : e.Weight;
+            return orientation == GraphOrientation.None ? e with { Weight = weight } : new GraphConnection(from, to, weight);
+        }).ToArray();
+        var document = graph.Document with { Directed = orientation != GraphOrientation.None, Edges = edges };
+        document.Validate();
+        string notes = (orientation == GraphOrientation.None ? "" : orientation == GraphOrientation.Ascending ? " Ориентирован от меньшего номера к большему." : " Направления случайные.") +
+            (weighting == GraphWeighting.Integers ? " Веса: целые 1–9." : weighting == GraphWeighting.Reals ? " Веса: 0,1–10." : "");
+        return graph with { Document = document, Summary = graph.Summary + notes };
     }
 
     // ------------------------------------------------------------------ construction helpers

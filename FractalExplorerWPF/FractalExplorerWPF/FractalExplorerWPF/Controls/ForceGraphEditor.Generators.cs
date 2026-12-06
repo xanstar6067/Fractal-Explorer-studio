@@ -22,6 +22,8 @@ public partial class ForceGraphEditor
     {
         GenFamilyBox.ItemsSource = GraphGenerators.All.Select(d => d.Name).ToArray();
         GenFamilyBox.SelectedIndex = 0;
+        GenOrientBox.ItemsSource = new[] { "Без направлений", "От меньшего номера к большему (без циклов)", "Случайные" }; GenOrientBox.SelectedIndex = 0;
+        GenWeightBox.ItemsSource = new[] { "Без весов", "Случайные целые 1–9", "Случайные 0,1–10" }; GenWeightBox.SelectedIndex = 0;
         var integers = GenIntBoxes; var reals = GenRealBoxes;
         for (int i = 0; i < integers.Length; i++)
         {
@@ -36,8 +38,13 @@ public partial class ForceGraphEditor
             NumericInput.Real(this, reals[i], $"Вещественный параметр {slot + 1} генератора", 0, slot == 0 ? 2 : 1,
                 active: () => CurrentGenerator.Reals.ElementAtOrDefault(slot) is not null);
         }
-        NumericInput.Integer(this, GenSeedBox, "Seed генератора", int.MinValue, int.MaxValue, active: () => CurrentGenerator.UsesSeed);
+        NumericInput.Integer(this, GenSeedBox, "Seed генератора", int.MinValue, int.MaxValue, active: () => UsesGeneratorSeed);
     }
+
+    private bool UsesGeneratorSeed => CurrentGenerator.UsesSeed || GenOrientBox.SelectedIndex == 2 || GenWeightBox.SelectedIndex > 0;
+
+    private void GeneratorDecorationChanged(object sender, SelectionChangedEventArgs e)
+    { if (GenSeedPanel is not null && GenOrientBox.SelectedIndex >= 0 && GenWeightBox.SelectedIndex >= 0) GenSeedPanel.Visibility = UsesGeneratorSeed ? Visibility.Visible : Visibility.Collapsed; }
 
     private void GeneratorFamilyChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -61,7 +68,7 @@ public partial class ForceGraphEditor
             GenRealLabels[i].Text = $"{reals[i].Label} · {reals[i].Minimum:0.###}–{reals[i].Maximum:0.###}";
             GenRealBoxes[i].Text = reals[i].Default.ToString("0.###", CultureInfo.InvariantCulture);
         }
-        GenSeedPanel.Visibility = generator.UsesSeed ? Visibility.Visible : Visibility.Collapsed;
+        GenSeedPanel.Visibility = UsesGeneratorSeed ? Visibility.Visible : Visibility.Collapsed;
         GenInfo.Visibility = Visibility.Collapsed;
     }
 
@@ -81,7 +88,7 @@ public partial class ForceGraphEditor
                     ? int.Parse(GenIntBoxes[integerIndex++].Text, CultureInfo.InvariantCulture)
                     : double.Parse(GenRealBoxes[realIndex++].Text, NumberStyles.Float, CultureInfo.InvariantCulture));
             values = [.. list];
-            seed = generator.UsesSeed ? int.Parse(GenSeedBox.Text, CultureInfo.InvariantCulture) : 0;
+            seed = UsesGeneratorSeed ? int.Parse(GenSeedBox.Text, CultureInfo.InvariantCulture) : 0;
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException) { ErrorText.Text = ex.Message; return; }
 
@@ -91,7 +98,8 @@ public partial class ForceGraphEditor
         try
         {
             bool flat = settings.Flat, natural = settings.InitialLayout == GraphInitialLayout.Random;
-            var generated = await Task.Run(() => GraphGenerators.Generate(generator.Kind, values, seed, flat, natural));
+            var orientation = (GraphOrientation)Math.Max(0, GenOrientBox.SelectedIndex); var weighting = (GraphWeighting)Math.Max(0, GenWeightBox.SelectedIndex);
+            var generated = await Task.Run(() => GraphGenerators.Generate(generator.Kind, values, seed, flat, natural, default, orientation, weighting));
             var import = new GraphImport(generated.Document, generated.Positions, generated.HasDepth, generated.Summary);
             if (EditGraph(s => GraphFileFormats.Apply(s, import), fit: true)) report = generated.Summary;
         }

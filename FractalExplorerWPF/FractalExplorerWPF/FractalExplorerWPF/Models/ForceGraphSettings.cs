@@ -13,7 +13,7 @@ public enum GraphLayoutAlgorithm { Springs, ForceAtlas2 }
 public enum GraphInitialLayout { Random, Spectral, Circular }
 /// <summary>Показатель вершины для окраски и размера. Значения перечисления хранятся в JSON — порядок менять нельзя.</summary>
 /// <summary>Пошаговый алгоритм на графе. Значения хранятся в JSON — порядок менять нельзя.</summary>
-public enum GraphProcedureKind { None, Bfs, Dfs, Components, SpanningTree, Coloring, Bipartite, Matching, Bridges }
+public enum GraphProcedureKind { None, Bfs, Dfs, Components, SpanningTree, Coloring, Bipartite, Matching, Bridges, Dijkstra, StronglyConnected, Topological, MaxFlow }
 public enum GraphMetric { Degree, Coreness, Clustering, PageRank, Closeness, Betweenness, Community, Component }
 
 public readonly record struct GraphParticle(float X, float Y, float Z, float VX = 0, float VY = 0, float VZ = 0, bool Pinned = false)

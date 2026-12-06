@@ -1,13 +1,25 @@
 namespace FractalExplorerWPF.Models;
 
 public readonly record struct GraphVertex(int Id, string Name, int Group = 0);
-public readonly record struct GraphConnection(int Source, int Target);
+/// <summary>Связь Source → Target (в неориентированном графе направление не значимо). Вес — положительное конечное число, по умолчанию 1.</summary>
+public readonly record struct GraphConnection
+{
+    /// <summary>Конструктор для JSON: в старых файлах веса нет, и тогда он равен 1.</summary>
+    [System.Text.Json.Serialization.JsonConstructor]
+    public GraphConnection(int source, int target, double weight = 1) { Source = source; Target = target; Weight = weight; }
+    public int Source { get; init; }
+    public int Target { get; init; }
+    public double Weight { get; init; }
+    public void Deconstruct(out int source, out int target, out double weight) { source = Source; target = Target; weight = Weight; }
+}
 
-/// <summary>Undirected simple graph. IDs survive deletion; all arrays are immutable snapshots.</summary>
+/// <summary>Simple graph without loops, undirected or directed (then a→b and b→a may coexist). IDs survive deletion; all arrays are immutable snapshots.</summary>
 public sealed record CustomGraphDocument
 {
     public const int MaximumVertices = 10000;
     public const int MaximumEdges = 200000;
+    public const double MinimumWeight = 1e-6, MaximumWeight = 1e6;
+    public bool Directed { get; init; }
     public string Name { get; init; } = "Мой граф";
     public int NextId { get; init; } = 1;
     public GraphVertex[] Vertices { get; init; } = [new(0, "Вершина 0")];
@@ -28,9 +40,13 @@ public sealed record CustomGraphDocument
         }
         var edges = new HashSet<(int, int)>();
         foreach (var edge in Edges)
-            if (edge.Source == edge.Target || !ids.Contains(edge.Source) || !ids.Contains(edge.Target) ||
-                !edges.Add((Math.Min(edge.Source, edge.Target), Math.Max(edge.Source, edge.Target))))
+        {
+            if (!double.IsFinite(edge.Weight) || edge.Weight < MinimumWeight || edge.Weight > MaximumWeight)
+                throw new ArgumentException($"Вес связи: допустимо от {MinimumWeight:G} до {MaximumWeight:G}.");
+            var key = Directed ? (edge.Source, edge.Target) : (Math.Min(edge.Source, edge.Target), Math.Max(edge.Source, edge.Target));
+            if (edge.Source == edge.Target || !ids.Contains(edge.Source) || !ids.Contains(edge.Target) || !edges.Add(key))
                 throw new ArgumentException("Ребро содержит отсутствующую вершину, петлю или повтор связи.");
+        }
     }
     internal static void ValidateName(string? name, int maximum, string field)
     {

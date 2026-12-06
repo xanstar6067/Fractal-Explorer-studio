@@ -4,7 +4,7 @@ using FractalExplorerWPF.Models;
 
 namespace FractalExplorerWPF.Core.Rendering3D;
 
-internal sealed record ForceGraphVisualData(Vector4[] Vertices,Vector4[] Edges)
+internal sealed record ForceGraphVisualData(Vector4[] Vertices,Vector4[] Edges,bool HasArrows=false)
 {
     public static ForceGraphVisualData Build(ForceGraphSettings s,CancellationToken token)
     {
@@ -29,9 +29,9 @@ internal sealed record ForceGraphVisualData(Vector4[] Vertices,Vector4[] Edges)
             if((i&511)==0) token.ThrowIfCancellationRequested();
             var e=graph.Edges[i];
             float emphasis=procedure is not null ? procedure.EdgeEmphasis[i] : s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f : distance[e.A]>=0 && distance[e.B]>=0 && Math.Max(distance[e.A],distance[e.B])<=s.Neighborhood ? 1 : .16f;
-            edges[i]=new(e.A,e.B,emphasis,0);
+            edges[i]=new(e.A,e.B,emphasis,GraphEdgeStyle.Pack(graph,i));
         }
-        return new(vertices,edges);
+        return new(vertices,edges,GraphEdgeStyle.HasArrows(graph));
     }
     /// <summary>Радиус вершины: общий радиус × множитель показателя × увеличение выбранной.</summary>
     public static float Radius(ForceGraphSettings s,int i,float[]? scales)=>(float)s.VertexRadius*(i==s.Selected ? 1.3f : 1)*(scales is null ? 1 : scales[i]);

@@ -43,10 +43,19 @@ public partial class ForceGraphEditor
     {
         int source=VertexBox.SelectedIndex-1, target=EdgeTargetBox.SelectedIndex-1;
         bool pair=CanEditTopology && source>=0 && target>=0 && source!=target;
-        bool exists=pair && KnownGraphs.Get(_state).Neighbors[source].Contains(target);
+        var graph=KnownGraphs.Get(_state);
+        // В ориентированном графе речь о связи source → target; обратная — отдельная.
+        int arc=pair ? Array.IndexOf(graph.Arcs.To[source],target) : -1;
+        bool exists=arc>=0, reverse=pair && graph.Directed && Array.IndexOf(graph.Arcs.To[target],source)>=0;
+        bool directed=CanEditTopology && _state.CustomGraph!.Directed;
         AddEdgeButton.IsEnabled=pair && !exists && _state.CustomGraph!.Edges.Length<CustomGraphDocument.MaximumEdges;
         DeleteEdgeButton.IsEnabled=pair && exists;
-        EdgeEditInfo.Text=!pair ? "Выберите две разные вершины." : exists ? "Эти вершины соединены." : "Связи между этими вершинами нет.";
+        SetWeightButton.IsEnabled=pair && exists;
+        EdgeWeightBox.IsEnabled=CanEditTopology;
+        DirectedCheck.IsEnabled=CanEditTopology; ReverseEdgesButton.IsEnabled=directed && _state.CustomGraph!.Edges.Length>0;
+        string weight=exists ? ", вес "+graph.Arcs.Weight[source][arc].ToString("0.######",CultureInfo.CurrentCulture) : "";
+        EdgeEditInfo.Text=!pair ? "Выберите две разные вершины." : exists ? (directed ? $"Есть связь {graph.VertexLabel(source)} → {graph.VertexLabel(target)}{weight}{(reverse ? "; встречная связь тоже есть." : ".")}" : $"Эти вершины соединены{weight}.") :
+            reverse ? "Есть только встречная связь; добавьте эту, чтобы получить обе." : "Связи между этими вершинами нет.";
     }
     private void EdgeTargetChanged(object sender,SelectionChangedEventArgs e)
     { if(!_loading) RefreshEdgeEditor(); }
@@ -93,11 +102,28 @@ public partial class ForceGraphEditor
     private void AddVertexClicked(object sender,RoutedEventArgs e)=>EditGraph(s=>GraphEditing.AddVertex(s),fit:true);
     public void AddVertexAt(Vector3 position)=>EditGraph(s=>GraphEditing.AddVertex(s,position));
     private void DeleteVertexClicked(object sender,RoutedEventArgs e)=>EditGraph(s=>GraphEditing.RemoveVertex(s,s.Selected));
+    private bool TryReadEdgeWeight(out double weight)
+    {
+        weight=1;
+        try { NumericInput.CommitAll(this); weight=double.Parse(EdgeWeightBox.Text,NumberStyles.Float,CultureInfo.InvariantCulture); return true; }
+        catch(Exception ex) when(ex is ArgumentException or FormatException or OverflowException) { ErrorText.Text=ex.Message; return false; }
+    }
     private void AddEdgeClicked(object sender,RoutedEventArgs e)
     {
         int target=EdgeTargetBox.SelectedIndex-1;
-        EditGraph(s=>GraphEditing.SetEdge(s,s.Selected,target,true));
+        if(TryReadEdgeWeight(out double weight)) EditGraph(s=>GraphEditing.SetEdge(s,s.Selected,target,true,weight));
     }
+    private void SetWeightClicked(object sender,RoutedEventArgs e)
+    {
+        int target=EdgeTargetBox.SelectedIndex-1;
+        if(TryReadEdgeWeight(out double weight)) EditGraph(s=>GraphEditing.SetEdge(s,s.Selected,target,true,weight));
+    }
+    private void DirectedClicked(object sender,RoutedEventArgs e)
+    {
+        bool directed=DirectedCheck.IsChecked==true;
+        if(!EditGraph(s=>GraphEditing.SetDirected(s,directed))) { _loading=true; DirectedCheck.IsChecked=_state.CustomGraph?.Directed==true; _loading=false; }
+    }
+    private void ReverseEdgesClicked(object sender,RoutedEventArgs e)=>EditGraph(GraphEditing.ReverseEdges);
     private void DeleteEdgeClicked(object sender,RoutedEventArgs e)
     {
         int target=EdgeTargetBox.SelectedIndex-1;

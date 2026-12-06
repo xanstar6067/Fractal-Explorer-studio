@@ -57,6 +57,7 @@ public partial class ForceGraphEditor : UserControl
                     field==6 ? RenderStyleBox.SelectedIndex==1 : field>=8 ? RenderStyleBox.SelectedIndex!=1 : field!=7 || SolverBox.SelectedIndex!=1,clampOverflow:true);
             NumericInput.LinkSlider(boxes[i],sliders[i]);
         }
+        NumericInput.Real(this,EdgeWeightBox,"Вес связи",CustomGraphDocument.MinimumWeight,CustomGraphDocument.MaximumWeight,active:()=>CanEditTopology);
         NumericInput.Integer(this,SizeBox,"Число вершин",100,10000,active:()=>KnownGraphs.IsScalable((KnownGraphKind)Math.Max(0,GraphBox.SelectedIndex)));
         NumericInput.Integer(this,SeedBox,"Seed",int.MinValue,int.MaxValue);
         NumericInput.Integer(this,NeighborhoodBox,"Окружение",0,10);
@@ -117,7 +118,7 @@ public partial class ForceGraphEditor : UserControl
             int targetIndex=graph.Ids.Length==0 ? targetId<graph.Count ? targetId : -1 : Array.IndexOf(graph.Ids,targetId);
             EdgeTargetBox.SelectedIndex=targetIndex+1;
             VertexBox.SelectedIndex=s.Selected+1; TargetBox.SelectedIndex=s.PathTarget+1;
-            GraphNameBox.Text=_state.CustomGraph?.Name ?? "";
+            GraphNameBox.Text=_state.CustomGraph?.Name ?? ""; DirectedCheck.IsChecked=_state.CustomGraph?.Directed==true;
             if(!preserveHistory || wasCustom!=CanEditTopology) TopologyExpander.IsExpanded=CanEditTopology;
             _editingVertex=int.MinValue;
             ErrorText.Text="";
@@ -129,7 +130,8 @@ public partial class ForceGraphEditor : UserControl
     private void Refresh()
     {
         var graph=KnownGraphs.Get(_state);
-        GraphInfo.Text=$"{graph.Count} вершин · {graph.Edges.Length} рёбер · неориентированный";
+        int links=graph.Directed ? graph.Arcs.To.Sum(t=>t.Length) : graph.Edges.Length;
+        GraphInfo.Text=$"{graph.Count} вершин · {links} {(graph.Directed ? "дуг" : "рёбер")} · {(graph.Directed ? "ориентированный" : "неориентированный")}{(graph.Weighted ? " · взвешенный" : "")}";
         Description.Text=graph.Description;
         SizePanel.Visibility=KnownGraphs.IsScalable(_state.Graph) ? Visibility.Visible : Visibility.Collapsed;
         RefreshTopologyEditor();

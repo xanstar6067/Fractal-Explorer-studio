@@ -112,11 +112,21 @@ NodePixel PSNodes(NodeOutput input)
     NodePixel output; output.color=float4(ToSrgb(color*abs(input.data.w)),1); output.depth=1-Near/depth;
     return output;
 }
-struct EdgeOutput { float4 position:SV_POSITION; float4 data:TEXCOORD0; float side:TEXCOORD1; nointerpolation float emphasis:TEXCOORD2; };
+struct EdgeOutput { float4 position:SV_POSITION; float4 data:TEXCOORD0; float side:TEXCOORD1; nointerpolation float emphasis:TEXCOORD2; nointerpolation float width:TEXCOORD3; };
+// Четвёртая компонента ребра: флаги (направление: 1 — A→B, 2 — B→A, 3 — обе стороны; 4 — граф взвешенный) + 0,9 · нормированный вес.
+void DecodeEdge(float code,out int direction,out float widthScale)
+{
+    int flags=(int)floor(code+1e-3);
+    direction=flags&3;
+    widthScale=(flags&4)!=0 ? lerp(.6,2.8,saturate((code-flags)/.9)) : 1;
+}
 EdgeOutput VSEdges(uint vertex:SV_VertexID,uint instance:SV_InstanceID)
 {
     float4 edge=Edges[instance]; int a=(int)edge.x,b=(int)edge.y;
+    int direction; float widthScale; DecodeEdge(edge.w,direction,widthScale);
+    float lineWidth=Display.x*widthScale;
     float3 p=View(Vertices[a*2].xyz),q=View(Vertices[b*2].xyz);
+    float depthA=p.z,depthB=q.z;
     bool hidden=max(p.z,q.z)<=Near;
     if(p.z<Near && q.z>Near) p=lerp(p,q,(Near-p.z)/(q.z-p.z));
     if(q.z<Near && p.z>Near) q=lerp(q,p,(Near-q.z)/(p.z-q.z));
@@ -124,19 +134,38 @@ EdgeOutput VSEdges(uint vertex:SV_VertexID,uint instance:SV_InstanceID)
     float4 first=Clip(p),last=Clip(q);
     float2 delta=(last.xy/last.w-first.xy/first.w)*float2(Resolution.x,Resolution.w);
     float2 perpendicular=float2(-delta.y,delta.x)/max(length(delta),1e-6);
+    EdgeOutput o;
+    if(vertex>=6)
+    {
+        // Наконечник стрелки: треугольник в экранном пространстве перед вершиной-приёмником.
+        uint k=vertex-6; bool atB=k<3; int need=atB ? 1 : 2; uint corner3=k%3;
+        float4 end=atB ? last : first; float endDepth=atB ? depthB : depthA;
+        float2 resolution=float2(Resolution.x,Resolution.w);
+        float2 along=delta/max(length(delta),1e-6);
+        if(!atB) along=-along;
+        float radiusPixels=Vertices[(atB ? b : a)*2].w*.5*Resolution.y*CameraPosition.w/max(endDepth,Near);
+        float2 tip=end.xy/end.w-along*(radiusPixels+2)*2/resolution;
+        float2 baseCenter=tip-along*(9+2.5*lineWidth)*2/resolution;
+        float2 side=float2(-along.y,along.x)*(3.5+1.2*lineWidth)*2/resolution;
+        float2 ndc=corner3==0 ? tip : corner3==1 ? baseCenter+side : baseCenter-side;
+        o.position=float4(ndc*end.w,end.z,end.w);
+        if(hidden || (direction&need)==0 || endDepth<=Near) o.position=float4(-2,-2,0,1);
+        o.data=Vertices[(atB ? b : a)*2+1]; o.side=0; o.emphasis=edge.z; o.width=1;
+        return o;
+    }
     float2 corner=Corner(vertex); float t=corner.x*.5+.5;
-    EdgeOutput o; o.position=lerp(first,last,t);
+    o.position=lerp(first,last,t);
     // Include a half-pixel antialias fringe on each side. A one-pixel line centered
     // on a pixel boundary must cover both adjacent samples instead of disappearing.
-    o.position.xy+=perpendicular*corner.y*(Display.x+1)/float2(Resolution.x,Resolution.w)*o.position.w;
+    o.position.xy+=perpendicular*corner.y*(lineWidth+1)/float2(Resolution.x,Resolution.w)*o.position.w;
     if(hidden) o.position=float4(-2,-2,0,1);
-    o.data=lerp(Vertices[a*2+1],Vertices[b*2+1],t); o.side=corner.y; o.emphasis=edge.z;
+    o.data=lerp(Vertices[a*2+1],Vertices[b*2+1],t); o.side=corner.y; o.emphasis=edge.z; o.width=lineWidth;
     return o;
 }
 float4 PSEdges(EdgeOutput input):SV_TARGET
 {
     float3 color=PaletteColor(input.data,-CameraForward.xyz,0,0);
-    float coverage=saturate((1-abs(input.side))*(Display.x+1)*.5);
+    float coverage=saturate((1-abs(input.side))*(input.width+1)*.5);
     return float4(ToSrgb(color*max(input.emphasis,.2)),ColorInfo.w*min(input.emphasis,1)*coverage);
 }
 float4 PSBackground(float4 position:SV_POSITION):SV_TARGET

@@ -33,10 +33,15 @@
     </UniformGrid>
     <TextBlock Text="Связь от выбранной вершины к…"/>
     <ComboBox x:Name="EdgeTargetBox" VirtualizingStackPanel.IsVirtualizing="True" ScrollViewer.CanContentScroll="True" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="EdgeTargetChanged"/>
-    <UniformGrid Columns="2">
-     <Button x:Name="AddEdgeButton" Content="+ Связь" Click="AddEdgeClicked"/>
+    <TextBlock Text="Вес связи · 0,000001–1 000 000"/>
+    <TextBox x:Name="EdgeWeightBox" Text="1" numeric:NumericSpinner.IsEnabled="True"/>
+    <UniformGrid Columns="3">
+     <Button x:Name="AddEdgeButton" Content="+ Связь" Click="AddEdgeClicked" ToolTip="Добавить связь от выбранной вершины к выбранной ниже; в ориентированном графе она идёт именно в эту сторону."/>
+     <Button x:Name="SetWeightButton" Content="Задать вес" Click="SetWeightClicked" ToolTip="Изменить вес существующей связи."/>
      <Button x:Name="DeleteEdgeButton" Content="Удалить связь" Click="DeleteEdgeClicked"/>
     </UniformGrid>
+    <CheckBox x:Name="DirectedCheck" Content="Ориентированный граф" Margin="0,4" Click="DirectedClicked" ToolTip="Связи получают направление, допускаются встречные связи a→b и b→a. Обратно: встречные связи сливаются в одну."/>
+    <Button x:Name="ReverseEdgesButton" Content="Развернуть все связи" Click="ReverseEdgesClicked"/>
     <TextBlock x:Name="EdgeEditInfo" TextWrapping="Wrap"/>
     <TextBlock Text="Вершину выбирайте мышью или в разделе «Исследование». Ctrl + ЛКМ по фону добавляет вершину. Правка структуры ставит укладку на паузу; продолжите её кнопкой «Продолжить»." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
    </StackPanel>
@@ -55,13 +60,17 @@
    <TextBlock Text="Семейство"/>
    <ComboBox x:Name="GenFamilyBox" SelectionChanged="GeneratorFamilyChanged"/>
    <TextBlock x:Name="GenDescription" TextWrapping="Wrap" Margin="0,4" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+   <TextBlock Text="Направления связей"/>
+   <ComboBox x:Name="GenOrientBox" SelectionChanged="GeneratorDecorationChanged"/>
+   <TextBlock Text="Веса связей"/>
+   <ComboBox x:Name="GenWeightBox" SelectionChanged="GeneratorDecorationChanged"/>
    <TextBlock x:Name="GenLabel0"/><TextBox x:Name="GenInt0" Text="1" numeric:NumericSpinner.IsEnabled="True"/>
    <TextBlock x:Name="GenLabel1"/><TextBox x:Name="GenInt1" Text="1" numeric:NumericSpinner.IsEnabled="True"/>
    <TextBlock x:Name="GenLabel2"/><TextBox x:Name="GenInt2" Text="1" numeric:NumericSpinner.IsEnabled="True"/>
    <TextBlock x:Name="GenRealLabel0"/><TextBox x:Name="GenReal0" Text="0"/>
    <TextBlock x:Name="GenRealLabel1"/><TextBox x:Name="GenReal1" Text="0"/>
    <StackPanel x:Name="GenSeedPanel">
-    <TextBlock Text="Seed случайного графа"/>
+    <TextBlock Text="Seed случайного графа, направлений и весов"/>
     <TextBox x:Name="GenSeedBox" Text="1" numeric:NumericSpinner.IsEnabled="True"/>
    </StackPanel>
    <Button x:Name="GenerateButton" Content="Создать граф" Click="GenerateClicked" Margin="0,6,0,0" ToolTip="Заменить граф сгенерированным своим графом. Силы и оформление сохраняются; создание можно отменить."/>

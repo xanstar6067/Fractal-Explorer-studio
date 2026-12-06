@@ -32,7 +32,7 @@ public sealed partial class Fractal3DRenderer
         a with { CustomGraph=b.CustomGraph, Particles=b.Particles, Checkpoint=b.Checkpoint, CheckpointStep=b.CheckpointStep, GlowTime=b.GlowTime, AnimateGlow=b.AnimateGlow } == b &&
         SameGraphDocument(a.CustomGraph,b.CustomGraph) && a.Particles.SequenceEqual(b.Particles);
     private static bool SameGraphDocument(CustomGraphDocument? a,CustomGraphDocument? b) => ReferenceEquals(a,b) ||
-        a is not null && b is not null && a.Name==b.Name && a.NextId==b.NextId &&
+        a is not null && b is not null && a.Name==b.Name && a.Directed==b.Directed && a.NextId==b.NextId &&
         a.Vertices.SequenceEqual(b.Vertices) && a.Edges.SequenceEqual(b.Edges);
     private void Upload(ref ID3D11Buffer? buffer,ref ID3D11ShaderResourceView? view,ref int size,Vector4[] values)
     {

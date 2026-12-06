@@ -71,10 +71,13 @@ struct GlowEdgeOutput
     nointerpolation float emphasis:TEXCOORD4;
     nointerpolation float phase:TEXCOORD5;
     float3 world:TEXCOORD6;
+    nointerpolation float2 style:TEXCOORD7; // направление связи, ширина линии
 };
 GlowEdgeOutput VSGlowEdges(uint vertex:SV_VertexID,uint instance:SV_InstanceID)
 {
     float4 edge=Edges[instance]; int a=(int)edge.x,b=(int)edge.y;
+    int direction; float widthScale; DecodeEdge(edge.w,direction,widthScale);
+    float lineWidth=Display.x*widthScale;
     float3 start=Vertices[a*2].xyz,end=Vertices[b*2].xyz;
     float3 c=Routes[instance*2].xyz,d=Routes[instance*2+1].xyz;
     float2 corner=Corner(vertex%6);
@@ -91,8 +94,9 @@ GlowEdgeOutput VSGlowEdges(uint vertex:SV_VertexID,uint instance:SV_InstanceID)
     float2 perpendicular=float2(-delta.y,delta.x)/max(length(delta),1e-8);
     GlowEdgeOutput o;
     o.position=Clip(projected);
-    o.position.xy+=perpendicular*corner.y*(Display.x+1)/float2(Resolution.x,Resolution.w)*o.position.w;
+    o.position.xy+=perpendicular*corner.y*(lineWidth+1)/float2(Resolution.x,Resolution.w)*o.position.w;
     if(hidden) o.position=float4(-2,-2,0,1);
+    o.style=float2(direction,lineWidth);
     o.data=lerp(Vertices[a*2+1],Vertices[b*2+1],t); o.side=corner.y;
     o.t=t; o.depth=projected.z; o.emphasis=edge.z; o.phase=Hash(a);
     o.world=CameraPosition.xyz+CameraRight.xyz*projected.x+CameraUp.xyz*projected.y+CameraForward.xyz*projected.z;
@@ -100,12 +104,16 @@ GlowEdgeOutput VSGlowEdges(uint vertex:SV_VertexID,uint instance:SV_InstanceID)
 }
 float4 PSGlowEdges(GlowEdgeOutput input):SV_TARGET
 {
-    float coverage=saturate((1-abs(input.side))*(Display.x+1)*.5);
+    float coverage=saturate((1-abs(input.side))*(input.style.y+1)*.5);
     float pulsePosition=frac(PulseParams.x+input.phase);
-    float pulse=exp(-pow((input.t-pulsePosition)*32,2));
+    // Направленная связь: импульс бежит от начала к концу и ярче у конца; для связи в обе стороны бегут два импульса.
+    int direction=(int)input.style.x;
+    float forward=exp(-pow((input.t-pulsePosition)*32,2)),backward=exp(-pow(((1-input.t)-pulsePosition)*32,2));
+    float pulse=direction==2 ? backward : direction==3 ? max(forward,backward) : forward;
+    float head=direction==1 ? input.t : direction==2 ? 1-input.t : 0;
     float3 color=GlowColor(input.data,input.depth,input.t,input.world);
     color=lerp(color,float3(.12,1.1,1.7),pulse*.6*saturate(PulseParams.y));
-    float energy=(.24+PulseParams.y*pulse*2)*ColorInfo.w*input.emphasis*coverage*Density.x;
+    float energy=(.24+PulseParams.y*pulse*2)*(1+.9*head*head)*ColorInfo.w*input.emphasis*coverage*Density.x;
     return float4(color*energy*DepthLight(input.depth),0);
 }
 float4 PSGlowDownsample(float4 position:SV_POSITION):SV_TARGET

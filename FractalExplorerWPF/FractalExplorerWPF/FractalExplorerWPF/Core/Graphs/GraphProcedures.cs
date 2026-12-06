@@ -28,8 +28,9 @@ public sealed class GraphProcedureRun
     public const byte VertexIdle = 0, VertexWaiting = 1, VertexCurrent = 2, VertexDone = 3, VertexResult = 4;
     public const byte EdgeIdle = 0, EdgeLooked = 1, EdgeUsed = 2, EdgeRejected = 3, EdgeSpecial = 4;
 
-    internal enum Note { Start, BfsVisit, BfsFound, BfsMissing, Finish, DfsEnter, DfsBack, Component, Take, Skip, Color, Visit, Conflict, Try, NotApplicable, BridgeEnter, BridgeLeave, Truncated }
-    internal readonly record struct Info(Note Note, int A, int B, int C);
+    internal enum Note { Start, BfsVisit, BfsFound, BfsMissing, Finish, DfsEnter, DfsBack, Component, Take, Skip, Color, Visit, Conflict, Try, NotApplicable, BridgeEnter, BridgeLeave, Truncated,
+        DijkstraSettle, DijkstraFound, Strong, TopoTake, TopoCycle, FlowAugment, FlowCut, FlowNeedTarget }
+    internal readonly record struct Info(Note Note, int A, int B, int C, double X = 0, double Y = 0);
     internal readonly record struct Change(int Index, bool IsEdge, byte State, int Class);
     internal const int KeepClass = int.MinValue;
 
@@ -106,8 +107,16 @@ public sealed class GraphProcedureRun
             Note.DfsEnter => $"Заходим в вершину {L(i.A)} (глубина {i.B}).",
             Note.DfsBack => $"Возвращаемся из вершины {L(i.A)}: все соседи пройдены.",
             Note.Component => $"Компонента {i.A + 1}: {i.B} {Plural(i.B, "вершина", "вершины", "вершин")}.",
-            Note.Take => $"Связь {L(i.A)}–{L(i.B)} (вес {i.C}) соединяет разные деревья — берём.",
-            Note.Skip => $"Связь {L(i.A)}–{L(i.B)} (вес {i.C}) замкнула бы цикл — пропускаем.",
+            Note.Take => $"Связь {L(i.A)}–{L(i.B)} (вес {Fmt(i.X)}) соединяет разные деревья — берём.",
+            Note.Skip => $"Связь {L(i.A)}–{L(i.B)} (вес {Fmt(i.X)}) замкнула бы цикл — пропускаем.",
+            Note.DijkstraSettle => $"Закрываем вершину {L(i.A)}: кратчайшее расстояние {Fmt(i.X)}; улучшено соседей: {i.B}.",
+            Note.DijkstraFound => $"Цель {L(i.A)} закрыта: кратчайший путь длиной {Fmt(i.X)} из {i.B} дуг выделен.",
+            Note.Strong => $"Сильно связная компонента {i.A + 1}: {i.B} {Plural(i.B, "вершина", "вершины", "вершин")}.",
+            Note.TopoTake => $"Вершина {L(i.A)} не ждёт никого — ставим на место {i.B + 1} и снимаем её исходящие дуги.",
+            Note.TopoCycle => $"Осталось {i.A} {Plural(i.A, "вершина", "вершины", "вершин")}, у каждой есть входящая дуга из оставшихся: в графе есть цикл, порядка нет.",
+            Note.FlowAugment => $"Увеличивающий путь из {i.A} дуг, пропускная способность {Fmt(i.X)}; поток теперь {Fmt(i.Y)}.",
+            Note.FlowCut => $"Путей больше нет. Максимальный поток {Fmt(i.X)}; минимальный разрез — {i.A} {Plural(i.A, "связь", "связи", "связей")} общей пропускной способностью {Fmt(i.Y)}.",
+            Note.FlowNeedTarget => "Для потока нужны две вершины: источник — выбранная, сток — вторая (поле «Исследование»), и они должны различаться.",
             Note.Color => $"Вершина {L(i.A)}: различных цветов у соседей {i.C}, берём цвет {i.B + 1}.",
             Note.Visit => $"Из вершины {L(i.A)} (доля {i.B + 1}) красим новых соседей в противоположную долю: {i.C}.",
             Note.Conflict => $"Связь {L(i.A)}–{L(i.B)} соединяет вершины одной доли: найден нечётный цикл из {i.C} рёбер.",
@@ -119,6 +128,8 @@ public sealed class GraphProcedureRun
             _ => "" };
         return step == StepCount && FinalText.Length > 0 ? text + "\n" + FinalText : text;
     }
+
+    internal static string Fmt(double x) => x.ToString("0.######", CultureInfo.GetCultureInfo("ru-RU"));
 
     internal static string Plural(int n, string one, string few, string many)
     {
@@ -138,14 +149,18 @@ public sealed class GraphProcedureRun
 public static class GraphProcedures
 {
     public static IReadOnlyList<GraphProcedureDefinition> All { get; } = [
-        new(GraphProcedureKind.Bfs, "Поиск в ширину (BFS)", "Очередь: вершины берутся по расстоянию от источника. Если выбрана вторая вершина (цель), поиск останавливается на ней и выделяет кратчайший путь.", UsesTarget: true),
-        new(GraphProcedureKind.Dfs, "Поиск в глубину (DFS)", "Стек: идём по первому непройденному соседу, пока можем, затем возвращаемся. Древесные рёбра выделены, обратные приглушены."),
-        new(GraphProcedureKind.Components, "Компоненты связности", "По одной компоненте за шаг, начиная с источника; цвет — номер компоненты."),
-        new(GraphProcedureKind.SpanningTree, "Остовное дерево (Краскал)", "Веса в графе нет, поэтому вес связи — сумма степеней её концов: сначала берутся связи между малыми вершинами; связь, замыкающая цикл, пропускается."),
+        new(GraphProcedureKind.Bfs, "Поиск в ширину (BFS)", "Очередь: вершины берутся по числу дуг от источника; в ориентированном графе идём по направлению дуг. Если выбрана вторая вершина (цель), поиск останавливается на ней и выделяет путь с наименьшим числом дуг.", UsesTarget: true),
+        new(GraphProcedureKind.Dfs, "Поиск в глубину (DFS)", "Стек: идём по первой непройденной дуге, пока можем, затем возвращаемся (в ориентированном графе — по направлению). Древесные связи выделены, остальные приглушены."),
+        new(GraphProcedureKind.Components, "Компоненты связности", "По одной компоненте за шаг, начиная с источника; цвет — номер компоненты. Направление дуг не учитывается (слабая связность); сильную связность ищет отдельный алгоритм."),
+        new(GraphProcedureKind.SpanningTree, "Остовное дерево (Краскал)", "Связи берутся по возрастанию веса; связь, замыкающая цикл, пропускается. Если в графе нет весов, вес связи — сумма степеней её концов. Направление не учитывается."),
         new(GraphProcedureKind.Coloring, "Раскраска (DSATUR)", "Жадная раскраска: каждый раз красится вершина с наибольшим числом различных цветов у соседей (при равенстве — с большей степенью) в наименьший свободный цвет."),
         new(GraphProcedureKind.Bipartite, "Проверка двудольности", "Поиск в ширину с чередованием долей. При конфликте выделяется найденный нечётный цикл."),
         new(GraphProcedureKind.Matching, "Паросочетание (Кун)", "Только для двудольных графов: для каждой вершины левой доли ищется чередующаяся цепь, увеличивающая паросочетание. Выбранные рёбра выделены."),
-        new(GraphProcedureKind.Bridges, "Мосты и точки сочленения", "Обход в глубину с номерами входа и low-значениями. Мост — связь, без которой компонента распадается; точка сочленения — такая вершина.")];
+        new(GraphProcedureKind.Bridges, "Мосты и точки сочленения", "Обход в глубину с номерами входа и low-значениями. Мост — связь, без которой компонента распадается; точка сочленения — такая вершина. Направление не учитывается."),
+        new(GraphProcedureKind.Dijkstra, "Кратчайший путь (Дейкстра)", "По весам связей: на каждом шаге закрывается ближайшая открытая вершина и улучшаются расстояния до её соседей по дугам. Без весов совпадает с поиском в ширину. Если выбрана вторая вершина (цель), поиск останавливается на ней.", UsesTarget: true),
+        new(GraphProcedureKind.StronglyConnected, "Сильно связные компоненты (Тарьян)", "Компоненты, внутри которых из любой вершины можно дойти до любой по направлению дуг. Компоненты находятся от стоков к истокам; цвет — номер компоненты."),
+        new(GraphProcedureKind.Topological, "Топологический порядок (Кан)", "Вершина без необработанных предшественников встаёт на следующее место и снимает свои исходящие дуги; цвет — место в порядке. При цикле останутся вершины, которые нельзя упорядочить."),
+        new(GraphProcedureKind.MaxFlow, "Максимальный поток (Эдмондс—Карп)", "Источник — выбранная вершина, сток — вторая. Вес связи — пропускная способность. Каждый шаг находит кратчайший увеличивающий путь; в конце показан минимальный разрез. Поток по связи: яркая — идёт поток, самая яркая — насыщена.", UsesTarget: true)];
 
     public static GraphProcedureDefinition Definition(GraphProcedureKind kind) => All.First(d => d.Kind == kind);
 
@@ -206,8 +221,8 @@ public static class GraphProcedures
         private long Key(int a, int b) => a < b ? (long)a * G.Count + b : (long)b * G.Count + a;
         public int Edge(int a, int b) => _edges[Key(a, b)];
         public int Steps => _infos.Count - 1;
-        public void Begin(GraphProcedureRun.Note note, int a = 0, int b = 0, int c = 0)
-        { _infos.Add(new(note, a, b, c)); _starts.Add(_changes.Count); }
+        public void Begin(GraphProcedureRun.Note note, int a = 0, int b = 0, int c = 0, double x = 0, double y = 0)
+        { _infos.Add(new(note, a, b, c, x, y)); _starts.Add(_changes.Count); }
         public void SetB(int b) { var i = _infos[^1]; _infos[^1] = i with { B = b }; }
         public void SetC(int c) { var i = _infos[^1]; _infos[^1] = i with { C = c }; }
         public void V(int vertex, byte state, int cls = GraphProcedureRun.KeepClass) => _changes.Add(new(vertex, false, state, cls));
@@ -237,6 +252,10 @@ public static class GraphProcedures
             case GraphProcedureKind.Bipartite: Bipartite(r); break;
             case GraphProcedureKind.Matching: Matching(r); break;
             case GraphProcedureKind.Bridges: Bridges(r); break;
+            case GraphProcedureKind.Dijkstra: Dijkstra(r); break;
+            case GraphProcedureKind.StronglyConnected: Strong(r); break;
+            case GraphProcedureKind.Topological: Topological(r); break;
+            case GraphProcedureKind.MaxFlow: Flow(r); break;
             default: throw new ArgumentOutOfRangeException(nameof(kind));
         }
         return r.Build(kind);
@@ -265,9 +284,9 @@ public static class GraphProcedures
             r.Begin(GraphProcedureRun.Note.BfsVisit, u, 0, dist[u]);
             if (prev >= 0) r.V(prev, GraphProcedureRun.VertexDone);
             r.V(u, GraphProcedureRun.VertexCurrent); prev = u; int added = 0;
-            foreach (int w in g.Neighbors[u])
+            for (int k = 0; k < g.Arcs.To[u].Length; k++)
             {
-                int e = r.Edge(u, w);
+                int w = g.Arcs.To[u][k], e = g.Arcs.Edge[u][k];
                 if (dist[w] < 0)
                 {
                     dist[w] = dist[u] + 1; parent[w] = u; queue.Enqueue(w); seen[e] = true; reached++; added++; depth = Math.Max(depth, dist[w]);
@@ -276,7 +295,7 @@ public static class GraphProcedures
                 }
                 else if (!seen[e]) { seen[e] = true; r.E(e, GraphProcedureRun.EdgeLooked); }
             }
-            r.SetB(added); r.Spend(g.Neighbors[u].Length + 1);
+            r.SetB(added); r.Spend(g.Arcs.To[u].Length + 1);
         }
         if (found >= 0)
         {
@@ -302,9 +321,9 @@ public static class GraphProcedures
         while (stack.Count > 0 && !r.Spend(1))
         {
             int v = stack.Peek(); bool advanced = false; pending.Clear();
-            while (next[v] < g.Neighbors[v].Length)
+            while (next[v] < g.Arcs.To[v].Length)
             {
-                int w = g.Neighbors[v][next[v]++]; int e = r.Edge(v, w); r.Spend(1);
+                int w = g.Arcs.To[v][next[v]], e = g.Arcs.Edge[v][next[v]]; next[v]++; r.Spend(1);
                 if (!entered[w])
                 {
                     entered[w] = true; seen[e] = true; tree++; entries++;
@@ -351,28 +370,29 @@ public static class GraphProcedures
     {
         var g = r.G; int n = g.Count; var parent = Enumerable.Range(0, n).ToArray();
         int Find(int x) { while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
-        int Weight(GraphEdge e) => g.Neighbors[e.A].Length + g.Neighbors[e.B].Length;
+        // Без весов в графе вес связи — сумма степеней её концов; со весами — вес связи (у встречных дуг меньший).
+        double Weight(int index) => g.Weighted ? g.Weight(index) : g.Neighbors[g.Edges[index].A].Length + g.Neighbors[g.Edges[index].B].Length;
         // Число компонент: лес закончен, когда взято n − компонент рёбер.
         var probe = Enumerable.Range(0, n).ToArray(); int pc = n;
         int ProbeFind(int x) { while (probe[x] != x) { probe[x] = probe[probe[x]]; x = probe[x]; } return x; }
         foreach (var e in g.Edges) { int a = ProbeFind(e.A), b = ProbeFind(e.B); if (a != b) { probe[a] = b; pc--; } }
         int goal = n - pc;
-        var order = Enumerable.Range(0, g.Edges.Length).OrderBy(i => Weight(g.Edges[i])).ThenBy(i => i).ToArray();
+        var order = Enumerable.Range(0, g.Edges.Length).OrderBy(Weight).ThenBy(i => i).ToArray();
         r.Begin(GraphProcedureRun.Note.Start);
-        int taken = 0, skipped = 0; long total = 0;
+        int taken = 0, skipped = 0; double total = 0;
         foreach (int index in order)
         {
             if (taken == goal) break;
-            var e = g.Edges[index]; int w = Weight(e); int a = Find(e.A), b = Find(e.B); r.Spend(1);
+            var e = g.Edges[index]; double w = Weight(index); int a = Find(e.A), b = Find(e.B); r.Spend(1);
             if (a != b)
             {
                 parent[a] = b; taken++; total += w;
-                r.Begin(GraphProcedureRun.Note.Take, e.A, e.B, w); r.E(index, GraphProcedureRun.EdgeUsed);
+                r.Begin(GraphProcedureRun.Note.Take, e.A, e.B, 0, w); r.E(index, GraphProcedureRun.EdgeUsed);
                 r.V(e.A, GraphProcedureRun.VertexDone); r.V(e.B, GraphProcedureRun.VertexDone);
             }
-            else { skipped++; r.Begin(GraphProcedureRun.Note.Skip, e.A, e.B, w); r.E(index, GraphProcedureRun.EdgeRejected); }
+            else { skipped++; r.Begin(GraphProcedureRun.Note.Skip, e.A, e.B, 0, w); r.E(index, GraphProcedureRun.EdgeRejected); }
         }
-        r.Final = $"Взято {Count(taken, "ребро", "ребра", "рёбер")} из {g.Edges.Length}, суммарный вес {total}" + (pc > 1 ? $"; граф несвязен, получился лес из {pc} деревьев." : "; остов собран.") +
+        r.Final = $"Взято {Count(taken, "ребро", "ребра", "рёбер")} из {g.Edges.Length}, суммарный вес {GraphProcedureRun.Fmt(total)}" + (pc > 1 ? $"; граф несвязен, получился лес из {pc} деревьев." : "; остов собран.") +
             (skipped > 0 ? $" Пропущено при проверке: {skipped}." : "");
     }
 
@@ -580,5 +600,206 @@ public static class GraphProcedures
         }
         if (r.Truncated) r.Begin(GraphProcedureRun.Note.Truncated);
         r.Final = $"Мостов: {bridges}, точек сочленения: {points}, компонент связности: {components}.";
+    }
+
+    private static void Dijkstra(Recorder r)
+    {
+        var g = r.G; int n = g.Count, s = r.Source, target = r.Target; var arcs = g.Arcs;
+        var dist = Enumerable.Repeat(double.PositiveInfinity, n).ToArray(); var parent = new int[n]; var parentEdge = new int[n];
+        Array.Fill(parent, -1); Array.Fill(parentEdge, -1);
+        var settled = new bool[n]; var seen = new bool[g.Edges.Length]; var queue = new PriorityQueue<int, (double, int)>();
+        dist[s] = 0; queue.Enqueue(s, (0, s));
+        r.Begin(GraphProcedureRun.Note.Start, s); r.V(s, GraphProcedureRun.VertexWaiting);
+        int prev = -1, reached = 1, found = -1;
+        while (queue.TryDequeue(out int u, out var key))
+        {
+            if (settled[u] || key.Item1 > dist[u]) continue;
+            settled[u] = true; int improved = 0;
+            r.Begin(GraphProcedureRun.Note.DijkstraSettle, u, 0, 0, dist[u]);
+            if (prev >= 0) r.V(prev, GraphProcedureRun.VertexDone);
+            r.V(u, GraphProcedureRun.VertexCurrent); prev = u;
+            if (u == target) { found = u; break; }
+            for (int k = 0; k < arcs.To[u].Length; k++)
+            {
+                int w = arcs.To[u][k], e = arcs.Edge[u][k]; double candidate = dist[u] + arcs.Weight[u][k];
+                if (settled[w]) { if (!seen[e]) { seen[e] = true; r.E(e, GraphProcedureRun.EdgeLooked); } continue; }
+                if (candidate < dist[w])
+                {
+                    if (parentEdge[w] >= 0 && parentEdge[w] != e) r.E(parentEdge[w], GraphProcedureRun.EdgeLooked);
+                    if (double.IsPositiveInfinity(dist[w])) reached++;
+                    dist[w] = candidate; parent[w] = u; parentEdge[w] = e; seen[e] = true; improved++;
+                    queue.Enqueue(w, (candidate, w)); r.V(w, GraphProcedureRun.VertexWaiting); r.E(e, GraphProcedureRun.EdgeUsed);
+                }
+                else if (!seen[e]) { seen[e] = true; r.E(e, GraphProcedureRun.EdgeLooked); }
+            }
+            r.SetB(improved); r.Spend(arcs.To[u].Length + 1);
+            if (r.Truncated) break;
+        }
+        if (found >= 0)
+        {
+            int length = 0; for (int v = found; parent[v] >= 0; v = parent[v]) length++;
+            r.Begin(GraphProcedureRun.Note.DijkstraFound, found, length, 0, dist[found]);
+            if (prev >= 0 && prev != found) r.V(prev, GraphProcedureRun.VertexDone);
+            for (int v = found; v >= 0; v = parent[v]) { r.V(v, GraphProcedureRun.VertexResult); if (parentEdge[v] >= 0) r.E(parentEdge[v], GraphProcedureRun.EdgeSpecial); }
+            r.Final = $"Длина кратчайшего пути {GraphProcedureRun.Fmt(dist[found])}, дуг в нём {length}; вершин получили расстояние: {reached} из {n}.";
+        }
+        else
+        {
+            r.Begin(r.Truncated ? GraphProcedureRun.Note.Truncated : target >= 0 ? GraphProcedureRun.Note.BfsMissing : GraphProcedureRun.Note.Finish);
+            if (prev >= 0) r.V(prev, GraphProcedureRun.VertexDone);
+            double farthest = dist.Where(double.IsFinite).DefaultIfEmpty(0).Max();
+            r.Final = target >= 0 ? $"Цель недостижима по направлению дуг; достигнуто {reached} из {n} вершин." : $"Расстояния получили {reached} из {n} вершин, наибольшее {GraphProcedureRun.Fmt(farthest)}.";
+        }
+    }
+
+    private static void Strong(Recorder r)
+    {
+        var g = r.G; int n = g.Count; var arcs = g.Arcs; var index = new int[n]; var low = new int[n]; var next = new int[n]; var component = new int[n];
+        Array.Fill(index, -1); Array.Fill(component, -1); var onStack = new bool[n]; var stack = new Stack<int>(); var call = new Stack<int>();
+        int counter = 0, components = 0, nontrivial = 0, largest = 0; var members = new List<int>();
+        r.Begin(GraphProcedureRun.Note.Start);
+        foreach (int root in Roots(r))
+        {
+            if (index[root] >= 0) continue;
+            index[root] = low[root] = counter++; stack.Push(root); onStack[root] = true; call.Push(root);
+            while (call.Count > 0 && !r.Spend(1))
+            {
+                int v = call.Peek();
+                if (next[v] < arcs.To[v].Length)
+                {
+                    int w = arcs.To[v][next[v]++];
+                    if (index[w] < 0) { index[w] = low[w] = counter++; stack.Push(w); onStack[w] = true; call.Push(w); }
+                    else if (onStack[w]) low[v] = Math.Min(low[v], index[w]);
+                    continue;
+                }
+                call.Pop();
+                if (low[v] == index[v])
+                {
+                    members.Clear();
+                    while (true) { int m = stack.Pop(); onStack[m] = false; component[m] = components; members.Add(m); if (m == v) break; }
+                    r.Begin(GraphProcedureRun.Note.Strong, components, members.Count);
+                    foreach (int m in members)
+                    {
+                        r.V(m, GraphProcedureRun.VertexDone, components);
+                        for (int k = 0; k < arcs.To[m].Length; k++) if (component[arcs.To[m][k]] == components) r.E(arcs.Edge[m][k], GraphProcedureRun.EdgeUsed);
+                    }
+                    if (members.Count > 1) nontrivial++;
+                    largest = Math.Max(largest, members.Count); components++;
+                }
+                if (call.Count > 0) low[call.Peek()] = Math.Min(low[call.Peek()], low[v]);
+            }
+            if (r.Truncated) break;
+        }
+        if (r.Truncated) r.Begin(GraphProcedureRun.Note.Truncated);
+        r.UsesClasses = true; r.ClassCount = components;
+        r.Final = $"Найдено {Count(components, "сильно связная компонента", "сильно связные компоненты", "сильно связных компонент")}; из них больше одной вершины: {nontrivial}, наибольшая из {largest}." +
+            (components == n ? " Все компоненты одиночные: циклов нет." : "");
+    }
+
+    private static void Topological(Recorder r)
+    {
+        var g = r.G; int n = g.Count; var arcs = g.Arcs; var indegree = new int[n];
+        for (int u = 0; u < n; u++) foreach (int w in arcs.To[u]) indegree[w]++;
+        var ready = new PriorityQueue<int, int>(); var taken = new bool[n];
+        r.Begin(GraphProcedureRun.Note.Start); r.UsesClasses = true; r.ClassCount = Math.Max(1, n);
+        for (int i = 0; i < n; i++) if (indegree[i] == 0) { ready.Enqueue(i, i); r.V(i, GraphProcedureRun.VertexWaiting); }
+        int position = 0, prev = -1;
+        while (ready.TryDequeue(out int v, out _))
+        {
+            taken[v] = true;
+            r.Begin(GraphProcedureRun.Note.TopoTake, v, position);
+            if (prev >= 0) r.V(prev, GraphProcedureRun.VertexDone);
+            r.V(v, GraphProcedureRun.VertexCurrent, position); prev = v; position++;
+            for (int k = 0; k < arcs.To[v].Length; k++)
+            {
+                int w = arcs.To[v][k]; r.E(arcs.Edge[v][k], GraphProcedureRun.EdgeUsed);
+                if (--indegree[w] == 0) { ready.Enqueue(w, w); r.V(w, GraphProcedureRun.VertexWaiting); }
+            }
+            r.Spend(arcs.To[v].Length + 1);
+        }
+        if (position < n)
+        {
+            r.Begin(GraphProcedureRun.Note.TopoCycle, n - position);
+            if (prev >= 0) r.V(prev, GraphProcedureRun.VertexDone);
+            for (int i = 0; i < n; i++) if (!taken[i]) r.V(i, GraphProcedureRun.VertexResult);
+            r.Final = $"Упорядочено {position} из {n} вершин; остальные лежат на циклах или после них." + (g.Directed ? "" : " Граф неориентированный: каждая связь — цикл из двух дуг.");
+        }
+        else
+        {
+            r.Begin(GraphProcedureRun.Note.Finish); if (prev >= 0) r.V(prev, GraphProcedureRun.VertexDone);
+            r.Final = $"Порядок построен для всех {n} вершин: все дуги идут от меньшего места к большему.";
+        }
+    }
+
+    private static void Flow(Recorder r)
+    {
+        var g = r.G; int n = g.Count, source = r.Source, sink = r.Target; var arcs = g.Arcs;
+        r.Begin(GraphProcedureRun.Note.Start);
+        if (sink < 0 || sink == source || sink >= n)
+        {
+            r.Begin(GraphProcedureRun.Note.FlowNeedTarget);
+            r.Final = "Поток не посчитан: не выбран сток."; return;
+        }
+        // Остаточная сеть: прямая дуга 2i и обратная 2i+1.
+        var head = new List<int>(); var capacity = new List<double>(); var edgeOf = new List<int>(); var outgoing = Enumerable.Range(0, n).Select(_ => new List<int>()).ToArray();
+        var edgeArcs = Enumerable.Range(0, g.Edges.Length).Select(_ => new List<int>()).ToArray();
+        for (int u = 0; u < n; u++)
+            for (int k = 0; k < arcs.To[u].Length; k++)
+            {
+                int w = arcs.To[u][k], id = head.Count;
+                head.Add(w); capacity.Add(arcs.Weight[u][k]); edgeOf.Add(arcs.Edge[u][k]); outgoing[u].Add(id); edgeArcs[arcs.Edge[u][k]].Add(id);
+                head.Add(u); capacity.Add(0); edgeOf.Add(arcs.Edge[u][k]); outgoing[w].Add(id + 1);
+            }
+        var original = capacity.ToArray(); var residual = capacity.ToArray(); const double epsilon = 1e-9;
+        r.V(source, GraphProcedureRun.VertexResult); r.V(sink, GraphProcedureRun.VertexResult);
+        var parentArc = new int[n]; var reached = new bool[n]; double total = 0; int augmentations = 0;
+        bool Search()
+        {
+            Array.Clear(reached); Array.Fill(parentArc, -1); var queue = new Queue<int>(); queue.Enqueue(source); reached[source] = true;
+            while (queue.TryDequeue(out int u))
+            {
+                foreach (int a in outgoing[u])
+                {
+                    r.Spend(1);
+                    if (residual[a] > epsilon && !reached[head[a]]) { reached[head[a]] = true; parentArc[head[a]] = a; if (head[a] == sink) return true; queue.Enqueue(head[a]); }
+                }
+                if (r.Truncated) return false;
+            }
+            return reached[sink];
+        }
+        byte EdgeState(int edge)
+        {
+            bool flowing = false, saturated = false;
+            foreach (int a in edgeArcs[edge])
+            {
+                double carried = original[a] - residual[a]; // отрицательное — встречный поток по обратной дуге
+                if (carried > epsilon) { flowing = true; if (residual[a] <= epsilon) saturated = true; }
+            }
+            return saturated ? GraphProcedureRun.EdgeSpecial : flowing ? GraphProcedureRun.EdgeUsed : GraphProcedureRun.EdgeIdle;
+        }
+        while (!r.Truncated && Search())
+        {
+            double bottleneck = double.PositiveInfinity; int length = 0; var path = new List<int>();
+            for (int v = sink; v != source; v = head[parentArc[v] ^ 1]) { bottleneck = Math.Min(bottleneck, residual[parentArc[v]]); path.Add(parentArc[v]); length++; }
+            foreach (int a in path) { residual[a] -= bottleneck; residual[a ^ 1] += bottleneck; }
+            total += bottleneck; augmentations++;
+            r.Begin(GraphProcedureRun.Note.FlowAugment, length, 0, 0, bottleneck, total);
+            foreach (int a in path)
+            {
+                r.E(edgeOf[a], EdgeState(edgeOf[a]));
+                int from = head[a ^ 1], to = head[a];
+                if (from != source && from != sink) r.V(from, GraphProcedureRun.VertexDone);
+                if (to != source && to != sink) r.V(to, GraphProcedureRun.VertexDone);
+            }
+        }
+        if (r.Truncated) { r.Begin(GraphProcedureRun.Note.Truncated); r.Final = $"Поток {GraphProcedureRun.Fmt(total)} — результат неполный."; return; }
+        // Последний поиск не дошёл до стока: достигнутые вершины образуют сторону источника минимального разреза.
+        var cut = new HashSet<int>(); double cutCapacity = 0;
+        for (int a = 0; a < head.Count; a += 2) if (reached[head[a ^ 1]] && !reached[head[a]] && original[a] > 0) { cut.Add(edgeOf[a]); cutCapacity += original[a]; }
+        r.Begin(GraphProcedureRun.Note.FlowCut, cut.Count, 0, 0, total, cutCapacity);
+        for (int v = 0; v < n; v++) r.V(v, v == source || v == sink ? GraphProcedureRun.VertexResult : GraphProcedureRun.VertexDone, reached[v] ? 0 : 1);
+        foreach (int e in cut) r.E(e, GraphProcedureRun.EdgeSpecial);
+        r.UsesClasses = true; r.ClassCount = 2;
+        r.Final = $"Максимальный поток {GraphProcedureRun.Fmt(total)} найден за {augmentations} {GraphProcedureRun.Plural(augmentations, "путь", "пути", "путей")}; разрез той же пропускной способности — {cut.Count} {GraphProcedureRun.Plural(cut.Count, "связь", "связи", "связей")}.";
     }
 }

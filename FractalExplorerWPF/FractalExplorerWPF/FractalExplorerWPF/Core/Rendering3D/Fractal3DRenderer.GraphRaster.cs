@@ -24,6 +24,7 @@ public sealed partial class Fractal3DRenderer
     private ForceGraphSettings? _graphRasterKey;
     private ForceGraphVisualData? _graphRasterData;
     private int _graphVertexSize,_graphEdgeSize,_graphDepthWidth,_graphDepthHeight;
+    private uint _graphEdgeVertices=6;
     internal int GraphRasterUploads { get; private set; }
     internal static ShaderCacheEntry[] GraphRasterEntries => new[] { ("VSNodes","vs_5_0"),("VSEdges","vs_5_0"),("PSNodes","ps_5_0"),("PSEdges","ps_5_0"),("PSBackground","ps_5_0") }
         .Select(e=>new ShaderCacheEntry("force-graph-raster-"+e.Item1,ShaderSource.Load("ForceGraphRaster.hlsl"),e.Item1,e.Item2)).ToArray();
@@ -65,7 +66,7 @@ public sealed partial class Fractal3DRenderer
             }
             Upload(ref _graphVertices,ref _graphVerticesView,ref _graphVertexSize,data.Vertices);
             if(!reuse) Upload(ref _graphEdges,ref _graphEdgesView,ref _graphEdgeSize,data.Edges);
-            _graphRasterData=data;
+            _graphRasterData=data; _graphEdgeVertices=data.HasArrows ? 12u : 6u;
             _graphRasterKey=state.ForceGraph with { Checkpoint=[] }; GraphRasterUploads++;
         }
         if(state.ForceGraph.RenderStyle==GraphRenderStyle.Glow) return;
@@ -98,7 +99,7 @@ public sealed partial class Fractal3DRenderer
             context.DrawInstanced(6,(uint)(_graphVertexSize/2),0,0);
             context.OMSetDepthStencilState(_graphDepthRead!); context.OMSetBlendState(_graphBlend!);
             context.VSSetShader(_graphEdgeShader!); context.PSSetShader(_graphEdgePixel!);
-            context.DrawInstanced(6,(uint)_graphEdgeSize,0,0);
+            context.DrawInstanced(_graphEdgeVertices,(uint)_graphEdgeSize,0,0);
         }
         finally
         {

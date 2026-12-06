@@ -15,7 +15,9 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
         var pathEdges=new HashSet<GraphEdge>();
         for(int i=1;i<path.Length;i++) pathEdges.Add(new(Math.Min(path[i-1],path[i]),Math.Max(path[i-1],path[i])));
         const int pinSegments=16;
-        var capsules=new Vector4[(graph.Count+graph.Edges.Length+s.Particles.Count(p=>p.Pinned)*pinSegments)*3];
+        const int barbs=3;
+        int arrows=Enumerable.Range(0,graph.Edges.Length).Sum(i=>(graph.Direction(i)&1)+(graph.Direction(i)>>1&1));
+        var capsules=new Vector4[(graph.Count+graph.Edges.Length+s.Particles.Count(p=>p.Pinned)*pinSegments+arrows*barbs)*3];
         int maxDegree=graph.Neighbors.Max(n=>n.Length);
         int maxGroup=graph.Groups.Length==0 ? 1 : Math.Max(1,graph.Groups.Max());
         var procedure=GraphProcedures.View(s,graph,token);
@@ -24,16 +26,20 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
         float Group(int i)=>graph.Groups.Length==0 ? 0 : graph.Groups[i]/(float)maxGroup;
         float Id(int i)=>i/(float)Math.Max(graph.Count-1,1);
         float Emphasis(int i)=>procedure is not null ? procedure.VertexEmphasis[i] : s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distances[i]>=0 && distances[i]<=s.Neighborhood ? 1 : .16f;
-        void Set(int i, Vector3 a, Vector3 b, float radius, float degree, float id, float emphasis,float group=0)
+float EdgeEmphasis(int i)
+        {
+            var e=graph.Edges[i];
+            return procedure is not null ? procedure.EdgeEmphasis[i] : s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f :
+                distances[e.A]>=0 && distances[e.B]>=0 && Math.Max(distances[e.A],distances[e.B])<=s.Neighborhood ? 1 : .16f;
+        }
+                void Set(int i, Vector3 a, Vector3 b, float radius, float degree, float id, float emphasis,float group=0)
         { capsules[i*3]=new(a,radius); capsules[i*3+1]=new(b,0); capsules[i*3+2]=new(degree,id,group,emphasis); }
         for(int i=0;i<graph.Count;i++)
             Set(i,s.Particles[i].Position,s.Particles[i].Position,ForceGraphVisualData.Radius(s,i,scales),Degree(i),Id(i),Emphasis(i),Group(i));
         for(int i=0;i<graph.Edges.Length;i++)
         {
-            var e=graph.Edges[i];
-            float highlight=procedure is not null ? procedure.EdgeEmphasis[i] : s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f :
-                distances[e.A]>=0 && distances[e.B]>=0 && Math.Max(distances[e.A],distances[e.B])<=s.Neighborhood ? 1 : .16f;
-            Set(graph.Count+i,s.Particles[e.A].Position,s.Particles[e.B].Position,(float)s.EdgeRadius,
+            var e=graph.Edges[i]; float highlight=EdgeEmphasis(i);
+            Set(graph.Count+i,s.Particles[e.A].Position,s.Particles[e.B].Position,(float)s.EdgeRadius*GraphEdgeStyle.WidthScale(graph,i),
                 (Degree(e.A)+Degree(e.B))*.5f,(Id(e.A)+Id(e.B))*.5f,highlight,(Group(e.A)+Group(e.B))*.5f);
         }
         int marker=graph.Count+graph.Edges.Length;
@@ -46,6 +52,29 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
                 Vector3 start=center+new Vector3(MathF.Cos(a),MathF.Sin(a),0)*ForceGraphVisualData.Radius(s,i,scales)*1.6f;
                 Vector3 end=center+new Vector3(MathF.Cos(b),MathF.Sin(b),0)*ForceGraphVisualData.Radius(s,i,scales)*1.6f;
                 Set(marker++,start,end,(float)s.EdgeRadius*.65f,Degree(i),Id(i),Math.Max(.6f,Emphasis(i)),Group(i));
+            }
+        }
+        // Стрелки: три тонких «усика» от острия к кольцу позади него. Острие стоит на поверхности вершины-приёмника.
+        for(int i=0;i<graph.Edges.Length;i++) if(graph.Direction(i)!=0)
+        {
+            var e=graph.Edges[i];
+            for(int end=0;end<2;end++) if((graph.Direction(i)>>end&1)!=0)
+            {
+                int head=end==0 ? e.B : e.A, tail=end==0 ? e.A : e.B;
+                Vector3 direction=s.Particles[head].Position-s.Particles[tail].Position;
+                if(direction.LengthSquared()<1e-12f) { marker+=barbs; continue; }
+                direction=Vector3.Normalize(direction);
+                float nodeRadius=ForceGraphVisualData.Radius(s,head,scales),length=Math.Max(nodeRadius*1.7f,(float)s.EdgeRadius*8),spread=length*.38f;
+                Vector3 tip=s.Particles[head].Position-direction*(nodeRadius*1.05f),center=tip-direction*length;
+                Vector3 reference=MathF.Abs(direction.Y)<.9f ? Vector3.UnitY : Vector3.UnitX;
+                Vector3 u=Vector3.Normalize(Vector3.Cross(direction,reference)),v=Vector3.Cross(direction,u);
+                for(int j=0;j<barbs;j++)
+                {
+                    float angle=j*MathF.Tau/barbs;
+                    Vector3 rim=center+(u*MathF.Cos(angle)+v*MathF.Sin(angle))*spread;
+                    Set(marker++,tip,rim,(float)s.EdgeRadius*1.3f*GraphEdgeStyle.WidthScale(graph,i),
+                        (Degree(e.A)+Degree(e.B))*.5f,(Id(e.A)+Id(e.B))*.5f,Math.Max(.5f,EdgeEmphasis(i)),(Group(e.A)+Group(e.B))*.5f);
+                }
             }
         }
         int[] indices=Enumerable.Range(0,capsules.Length/3).ToArray();

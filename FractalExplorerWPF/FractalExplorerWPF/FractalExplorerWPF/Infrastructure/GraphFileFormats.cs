@@ -14,8 +14,8 @@ public enum GraphFileFormat { EdgeList, GraphMl }
 public sealed record GraphImport(CustomGraphDocument Document, Vector3[]? Positions, bool HasDepth, string Report);
 
 /// <summary>
-/// Reads and writes undirected simple graphs: an edge list (TXT/CSV/TSV) and GraphML.
-/// Loops, repeated or reverse edges, weights and directions are dropped and counted in the report.
+/// Reads and writes simple graphs, undirected or directed, with optional positive edge weights: an edge list (TXT/CSV/TSV) and GraphML.
+/// Loops and repeated links are dropped and counted in the report; invalid weights become 1.
 /// </summary>
 public static class GraphFileFormats
 {
@@ -44,15 +44,14 @@ public static class GraphFileFormats
     private sealed class Builder(string fileName)
     {
         private readonly Dictionary<string, int> _index = new(StringComparer.Ordinal);
-        private readonly HashSet<(int, int)> _edges = [];
         public readonly List<string> Keys = [];
         public readonly List<string?> Labels = [];
         public readonly List<int> Groups = [];
         public readonly List<Vector3?> Positions = [];
-        public readonly List<(int A, int B)> Edges = [];
+        public readonly List<(int A, int B, double Weight, bool Directed)> Edges = [];
         public string? GraphName;
-        public int Loops, Repeats, Weighted, Directed, ClampedGroups, LongLabels;
-        public bool SawDepth;
+        public int Loops, Repeats, Weighted, BadWeights, ClampedGroups, LongLabels;
+        public bool SawDepth, DirectedFile;
 
         public int Vertex(string key)
         {
@@ -65,13 +64,23 @@ public static class GraphFileFormats
             Keys.Add(key); Labels.Add(null); Groups.Add(0); Positions.Add(null);
             return i;
         }
-        public void Edge(int a, int b)
+        /// <summary>Запоминает связь; возвращает её номер или −1 для петли. Повторы и направление разбираются в <see cref="Build"/>.</summary>
+        public int Edge(int a, int b, bool directed = false)
         {
-            if (a == b) { Loops++; return; }
-            if (!_edges.Add((Math.Min(a, b), Math.Max(a, b)))) { Repeats++; return; }
-            if (Edges.Count >= CustomGraphDocument.MaximumEdges)
-                throw new InvalidDataException($"В файле больше {CustomGraphDocument.MaximumEdges:N0} рёбер — это предел своего графа.");
-            Edges.Add((a, b));
+            if (a == b) { Loops++; return -1; }
+            if (Edges.Count >= 4 * CustomGraphDocument.MaximumEdges)
+                throw new InvalidDataException($"В файле больше {4 * CustomGraphDocument.MaximumEdges:N0} строк связей — предел своего графа {CustomGraphDocument.MaximumEdges:N0} рёбер.");
+            Edges.Add((a, b, 1, directed));
+            return Edges.Count - 1;
+        }
+        public void SetWeight(int edge, string text)
+        {
+            text = text.Trim();
+            if (edge < 0 || text.Length == 0) return;
+            if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double weight) && double.IsFinite(weight) &&
+                weight >= CustomGraphDocument.MinimumWeight && weight <= CustomGraphDocument.MaximumWeight)
+            { Edges[edge] = Edges[edge] with { Weight = weight }; if (weight != 1) Weighted++; }
+            else BadWeights++;
         }
         public void Group(int vertex, string text)
         {
@@ -98,22 +107,44 @@ public static class GraphFileFormats
                 vertices[i] = new(ids[i], label is null ? $"Вершина {ids[i]}" : CleanName(label, 80, $"Вершина {ids[i]}", ref LongLabels), Groups[i]);
             }
             int ignored = 0;
+            // Граф ориентированный, если так сказано в файле или хотя бы одна связь ориентирована; обычные связи тогда идут в обе стороны.
+            bool directed = DirectedFile || Edges.Any(e => e.Directed);
+            var seen = new Dictionary<(int, int), int>(); var connections = new List<GraphConnection>();
+            foreach (var e in Edges)
+            {
+                bool one = DirectedFile || e.Directed;
+                foreach (var (from, to) in directed && !one ? new[] { (e.A, e.B), (e.B, e.A) } : new[] { (e.A, e.B) })
+                {
+                    var key = directed ? (from, to) : (Math.Min(from, to), Math.Max(from, to));
+                    if (seen.TryGetValue(key, out int existing))
+                    {
+                        Repeats++;
+                        if (e.Weight < connections[existing].Weight) connections[existing] = connections[existing] with { Weight = e.Weight };
+                        continue;
+                    }
+                    if (connections.Count >= CustomGraphDocument.MaximumEdges)
+                        throw new InvalidDataException($"В файле больше {CustomGraphDocument.MaximumEdges:N0} рёбер — это предел своего графа.");
+                    seen[key] = connections.Count;
+                    connections.Add(directed ? new(ids[from], ids[to], e.Weight) : new(ids[key.Item1], ids[key.Item2], e.Weight));
+                }
+            }
             var document = new CustomGraphDocument {
                 Name = CleanName(GraphName ?? fileName, 120, "Импортированный граф", ref ignored),
-                NextId = ids.Max() + 1, Vertices = vertices,
-                Edges = Edges.Select(e => new GraphConnection(ids[e.A], ids[e.B])).ToArray() };
+                NextId = ids.Max() + 1, Vertices = vertices, Directed = directed, Edges = [.. connections] };
             document.Validate();
 
             int located = Positions.Count(p => p.HasValue);
             Vector3[]? positions = located == Keys.Count ? Positions.Select(p => p!.Value).ToArray() : null;
             var report = new StringBuilder($"Импортировано: {Count(vertices.Length, "вершина", "вершины", "вершин")}, {Count(document.Edges.Length, "ребро", "ребра", "рёбер")}");
-            report.Append(positions is null ? "." : SawDepth ? ", координаты x/y/z из файла." : ", координаты x/y из файла.");
+            report.Append(positions is null ? "" : SawDepth ? ", координаты x/y/z из файла" : ", координаты x/y из файла");
+            if (directed) report.Append(", ориентированный граф");
+            if (Weighted > 0) report.Append($", веса: {Weighted:N0}");
+            report.Append('.');
             var notes = new List<string>();
             if (located > 0 && positions is null) notes.Add($"координаты есть только у {Count(located, "вершины", "вершин", "вершин")} — расположение построено заново");
             if (Loops > 0) notes.Add($"петель пропущено: {Loops:N0}");
             if (Repeats > 0) notes.Add($"повторных и обратных связей пропущено: {Repeats:N0}");
-            if (Directed > 0) notes.Add("направление рёбер не учитывается");
-            if (Weighted > 0) notes.Add($"веса рёбер не учитываются ({Weighted:N0})");
+            if (BadWeights > 0) notes.Add($"недопустимых весов заменено единицей: {BadWeights:N0} (допустимо от {CustomGraphDocument.MinimumWeight:G} до {CustomGraphDocument.MaximumWeight:G})");
             if (ClampedGroups > 0) notes.Add($"групп округлено или ограничено 0–255: {ClampedGroups:N0}");
             if (LongLabels > 0) notes.Add($"названий сокращено или очищено: {LongLabels:N0}");
             if (notes.Count > 0) report.Append(' ').Append(char.ToUpper(notes[0][0])).Append(notes[0][1..]).Append(string.Concat(notes.Skip(1).Select(n => "; " + n))).Append('.');
@@ -140,23 +171,37 @@ public static class GraphFileFormats
     private static GraphImport ReadEdgeList(TextReader reader, string fileName)
     {
         var builder = new Builder(fileName);
-        int lineNumber = 0;
+        int lineNumber = 0, weightColumn = 2, typeColumn = -1;
         bool header = false;
         while (reader.ReadLine() is { } raw)
         {
             lineNumber++;
             string line = raw.Trim();
+            // Строка «# directed» делает все связи ориентированными (так пишет экспорт).
+            if (line.Length > 0 && line[0] == '#' && line[1..].Trim().Equals("directed", StringComparison.OrdinalIgnoreCase)) builder.DirectedFile = true;
             if (line.Length == 0 || line[0] is '#' or '%' || line.StartsWith("//", StringComparison.Ordinal)) continue;
             string[] parts = Split(line);
             if (parts.Length == 0) continue;
             // A first line like "source,target" or "Source;Target;Weight" is a header, not two vertices.
-            if (!header && builder.Keys.Count == 0 && parts.Length >= 2 && IsHeader(parts[0]) && IsHeader(parts[1])) { header = true; continue; }
+            if (!header && builder.Keys.Count == 0 && parts.Length >= 2 && IsHeader(parts[0]) && IsHeader(parts[1]))
+            {
+                header = true;
+                for (int i = 2; i < parts.Length; i++)
+                {
+                    string name = parts[i].Trim().ToLowerInvariant();
+                    if (name is "weight" or "value" or "w" or "cost" or "length") weightColumn = i;
+                    else if (name == "type") typeColumn = i;
+                }
+                continue;
+            }
             header = true;
             int a = builder.Vertex(parts[0]);
             if (parts.Length == 1) continue; // isolated vertex
             int b = builder.Vertex(parts[1]);
-            if (parts.Length > 2 && parts[2].Length > 0) builder.Weighted++;
-            builder.Edge(a, b);
+            // Gephi: колонка Type = Directed/Undirected у каждой связи.
+            bool directed = typeColumn >= 0 && typeColumn < parts.Length && parts[typeColumn].Trim().Equals("directed", StringComparison.OrdinalIgnoreCase);
+            int edge = builder.Edge(a, b, directed);
+            if (weightColumn < parts.Length && parts[weightColumn].Length > 0) builder.SetWeight(edge, parts[weightColumn]);
         }
         return builder.Build();
 
@@ -181,7 +226,7 @@ public static class GraphFileFormats
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true, IgnoreWhitespace = true };
         using var xml = XmlReader.Create(text, settings);
         bool sawGraph = false, defaultDirected = false;
-        int vertex = -1; bool inEdge = false; int depth = 0;
+        int vertex = -1, lastEdge = -1; bool inEdge = false; int depth = 0;
         var coordinates = new float?[3];
         bool advanced = false;
         while (advanced || xml.Read())
@@ -216,8 +261,7 @@ public static class GraphFileFormats
                     int a = builder.Vertex(xml.GetAttribute("source") ?? throw new InvalidDataException("У ребра GraphML нет source."));
                     int b = builder.Vertex(xml.GetAttribute("target") ?? throw new InvalidDataException("У ребра GraphML нет target."));
                     string? directed = xml.GetAttribute("directed");
-                    if (directed is null ? defaultDirected : directed.Equals("true", StringComparison.OrdinalIgnoreCase)) builder.Directed++;
-                    builder.Edge(a, b);
+                    lastEdge = builder.Edge(a, b, directed is null ? defaultDirected : directed.Equals("true", StringComparison.OrdinalIgnoreCase));
                     inEdge = !xml.IsEmptyElement;
                     break;
                 case "data":
@@ -225,7 +269,7 @@ public static class GraphFileFormats
                     if (xml.GetAttribute("key") is not { } key || !keys.TryGetValue(key, out var dataRole)) break;
                     string value = xml.ReadElementContentAsString();
                     advanced = true;
-                    if (inEdge) { if (dataRole == "weight" && value.Trim().Length > 0) builder.Weighted++; break; }
+                    if (inEdge) { if (dataRole == "weight") builder.SetWeight(lastEdge, value); break; }
                     if (vertex < 0) { if (dataRole == "label" && depth == 1) builder.GraphName = value; break; }
                     switch (dataRole)
                     {
@@ -308,9 +352,16 @@ public static class GraphFileFormats
     private static void WriteEdgeList(TextWriter writer, KnownGraph graph, int[] ids, char separator)
     {
         writer.WriteLine($"# {graph.Name.Replace('\n', ' ')}");
-        writer.WriteLine($"# Неориентированный граф: {graph.Count} вершин, {graph.Edges.Length} рёбер. Одиночный номер в строке — изолированная вершина.");
-        writer.WriteLine(separator == ',' ? "source,target" : "# source target");
-        foreach (var edge in graph.Edges) writer.WriteLine($"{ids[edge.A]}{separator}{ids[edge.B]}");
+        writer.WriteLine(graph.Directed ? "# directed" : "# undirected");
+        int links = graph.Arcs.To.Sum(t => t.Length); if (!graph.Directed) links /= 2;
+        writer.WriteLine($"# {(graph.Directed ? "Ориентированный" : "Неориентированный")} граф{(graph.Weighted ? " с весами" : "")}: {graph.Count} вершин, {links} связей. Одиночный номер в строке — изолированная вершина.");
+        writer.WriteLine(separator == ',' ? (graph.Weighted ? "source,target,weight" : "source,target") : (graph.Weighted ? "# source target weight" : "# source target"));
+        for (int u = 0; u < graph.Count; u++)
+            for (int k = 0; k < graph.Arcs.To[u].Length; k++)
+            {
+                int w = graph.Arcs.To[u][k]; if (!graph.Directed && u > w) continue;
+                writer.WriteLine($"{ids[u]}{separator}{ids[w]}" + (graph.Weighted ? separator + graph.Arcs.Weight[u][k].ToString("R", CultureInfo.InvariantCulture) : ""));
+            }
         for (int i = 0; i < graph.Count; i++)
             if (graph.Neighbors[i].Length == 0) writer.WriteLine(ids[i].ToString(CultureInfo.InvariantCulture));
     }
@@ -322,8 +373,9 @@ public static class GraphFileFormats
         xml.WriteStartElement("graphml", "http://graphml.graphdrawing.org/xmlns");
         Key("label", "graph", "string"); Key("label", "node", "string"); Key("group", "node", "int");
         Key("x", "node", "double"); Key("y", "node", "double"); Key("z", "node", "double");
+        if (graph.Weighted) Key("weight", "edge", "double");
         xml.WriteStartElement("graph");
-        xml.WriteAttributeString("id", "G"); xml.WriteAttributeString("edgedefault", "undirected");
+        xml.WriteAttributeString("id", "G"); xml.WriteAttributeString("edgedefault", graph.Directed ? "directed" : "undirected");
         Data("graph_label", graph.Name);
         var particles = settings.Particles.Length == graph.Count ? settings.Particles : null;
         for (int i = 0; i < graph.Count; i++)
@@ -339,13 +391,16 @@ public static class GraphFileFormats
             }
             xml.WriteEndElement();
         }
-        foreach (var edge in graph.Edges)
-        {
-            xml.WriteStartElement("edge");
-            xml.WriteAttributeString("source", ids[edge.A].ToString(CultureInfo.InvariantCulture));
-            xml.WriteAttributeString("target", ids[edge.B].ToString(CultureInfo.InvariantCulture));
-            xml.WriteEndElement();
-        }
+        for (int u = 0; u < graph.Count; u++)
+            for (int k = 0; k < graph.Arcs.To[u].Length; k++)
+            {
+                int w = graph.Arcs.To[u][k]; if (!graph.Directed && u > w) continue;
+                xml.WriteStartElement("edge");
+                xml.WriteAttributeString("source", ids[u].ToString(CultureInfo.InvariantCulture));
+                xml.WriteAttributeString("target", ids[w].ToString(CultureInfo.InvariantCulture));
+                if (graph.Weighted) Data("edge_weight", graph.Arcs.Weight[u][k].ToString("R", CultureInfo.InvariantCulture));
+                xml.WriteEndElement();
+            }
         xml.WriteEndElement(); xml.WriteEndElement(); xml.WriteEndDocument();
         xml.Flush();
 

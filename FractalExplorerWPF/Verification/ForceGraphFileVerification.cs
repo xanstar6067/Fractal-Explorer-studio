@@ -26,7 +26,7 @@ internal static partial class Program
         Check(d.Vertices.Select(v => v.Id).SequenceEqual([1, 2, 3, 4, 5, 7, 9]) && d.NextId == 10, "Numeric edge-list keys keep their vertex numbers.");
         Check(EdgeSet(d).SetEquals([(1, 2), (3, 4), (3, 7)]), "Edge list drops loops, repeats and reverse duplicates.");
         Check(list.Positions is null && Says(list,"7 вершин, 3 ребра") && Says(list,"петель пропущено: 1") && Says(list,"повторных и обратных связей пропущено: 2") &&
-            Says(list,"веса рёбер не учитываются (1)"), $"Edge-list report counts ignored data: {list.Report}");
+            Says(list,"веса: 1") && !d.Directed && d.Edges.Single(e => Math.Min(e.Source, e.Target) == 1).Weight == .5, $"Edge-list report counts ignored data and keeps the weight: {list.Report}");
         var named = Parse("Алиса Боб\nБоб Ева\nЕва Алиса\n").Document;
         Check(named.Vertices.Select(v => (v.Id, v.Name)).SequenceEqual([(0, "Алиса"), (1, "Боб"), (2, "Ева")]) && named.Edges.Length == 3,
             "Text keys become names with IDs in file order.");
@@ -82,9 +82,10 @@ internal static partial class Program
             """;
         var foreign = Parse(yEd, GraphFileFormat.GraphMl);
         Check(foreign.Document.Vertices.SequenceEqual([new GraphVertex(0, "Первый", 4), new GraphVertex(1, "Второй", 0)]) &&
-            foreign.Document.Edges.Length == 1 && foreign.Positions is [var p0, var p1] && p0 == new Vector3(10, 20, 0) && p1 == new Vector3(110, 20, 0) && !foreign.HasDepth,
-            "yEd GraphML: labels, groups and geometry are read; repeated reverse edge is dropped.");
-        Check(Says(foreign,"направление рёбер не учитывается") && Says(foreign,"веса рёбер не учитываются"), $"Foreign GraphML report: {foreign.Report}");
+            foreign.Document.Edges.Length == 2 && foreign.Document.Directed && foreign.Positions is [var p0, var p1] && p0 == new Vector3(10, 20, 0) && p1 == new Vector3(110, 20, 0) && !foreign.HasDepth,
+            "yEd GraphML: labels, groups and geometry are read; opposite directed edges both stay.");
+        Check(foreign.Document.Edges.Single(e => e.Source == 0).Weight == 2.5 && foreign.Document.Edges.Single(e => e.Source == 1).Weight == 1 &&
+            Says(foreign,"ориентированный граф") && Says(foreign,"веса: 1"), $"Foreign GraphML report: {foreign.Report}");
         const string partial = """<graphml><key id="x" for="node" attr.name="x"/><key id="y" for="node" attr.name="y"/><graph><node id="1"><data key="x">1</data><data key="y">2</data></node><node id="2"/><edge source="1" target="2"/></graph></graphml>""";
         var half = Parse(partial, GraphFileFormat.GraphMl);
         Check(half.Positions is null && Says(half,"только у 1"), "Partial coordinates fall back to a seeded layout.");

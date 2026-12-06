@@ -8,6 +8,22 @@ namespace FractalExplorerWPF.Core.Graphs;
 
 public readonly record struct GraphEdge(int A, int B);
 
+/// <summary>Исходящие дуги: для неориентированного графа каждая связь даёт две дуги. Edge — номер в <see cref="KnownGraph.Edges"/>.</summary>
+public sealed class GraphArcs
+{
+    public required int[][] To { get; init; }
+    public required double[][] Weight { get; init; }
+    public required int[][] Edge { get; init; }
+    public static GraphArcs FromUndirected(KnownGraph graph)
+    {
+        var index = new Dictionary<long, int>(graph.Edges.Length);
+        for (int i = 0; i < graph.Edges.Length; i++) index[(long)graph.Edges[i].A * graph.Count + graph.Edges[i].B] = i;
+        return new() {
+            To = graph.Neighbors, Weight = graph.Neighbors.Select(n => Enumerable.Repeat(1.0, n.Length).ToArray()).ToArray(),
+            Edge = graph.Neighbors.Select((n, u) => n.Select(w => index[(long)Math.Min(u, w) * graph.Count + Math.Max(u, w)]).ToArray()).ToArray() };
+    }
+}
+
 /// <summary>Undirected simple graphs, with stable zero-based vertex IDs.</summary>
 public sealed class KnownGraph
 {
@@ -18,6 +34,20 @@ public sealed class KnownGraph
     public int[] Groups { get; init; } = [];
     public string[] Labels { get; init; } = [];
     public int[] Ids { get; init; } = [];
+    /// <summary>Ориентированный ли граф. <see cref="Neighbors"/> и <see cref="Edges"/> при этом остаются неориентированным остовом (для укладки и анализа).</summary>
+    public bool Directed { get; init; }
+    /// <summary>Есть ли веса, отличные от 1.</summary>
+    public bool Weighted { get; init; }
+    /// <summary>По одному значению на связь из <see cref="Edges"/>: 0 — без направления, 1 — A→B, 2 — B→A, 3 — обе стороны. Пусто — ни одной стрелки.</summary>
+    public byte[] EdgeDirection { get; init; } = [];
+    /// <summary>Вес связи (при двух встречных дугах — меньший). Пусто — все веса 1.</summary>
+    public double[] EdgeWeight { get; init; } = [];
+    public double WeightMinimum { get; init; } = 1;
+    public double WeightMaximum { get; init; } = 1;
+    private GraphArcs? _arcs;
+    public GraphArcs Arcs { get => _arcs ??= GraphArcs.FromUndirected(this); init => _arcs = value; }
+    public byte Direction(int edge) => EdgeDirection.Length == 0 ? (byte)0 : EdgeDirection[edge];
+    public double Weight(int edge) => EdgeWeight.Length == 0 ? 1 : EdgeWeight[edge];
     public int Count => Neighbors.Length;
     public string VertexLabel(int index) => Labels.Length == 0 ? index.ToString(System.Globalization.CultureInfo.InvariantCulture) : $"{Ids[index]} · {Labels[index]}";
     public int[] Distances(int source)
@@ -60,12 +90,37 @@ public static class KnownGraphs
     {
         document.Validate();
         var indices = document.Vertices.Select((v,i)=>(v.Id,i)).ToDictionary(v=>v.Id,v=>v.i);
-        var edges = document.Edges.Select(e=>new GraphEdge(Math.Min(indices[e.Source],indices[e.Target]),Math.Max(indices[e.Source],indices[e.Target])))
-            .OrderBy(e=>e.A).ThenBy(e=>e.B).ToArray();
-        var neighbors = document.Vertices.Select(_=>new List<int>()).ToArray();
+        int count = document.Vertices.Length;
+        // Встречные дуги a→b и b→a сливаются в одну связь остова с направлением «обе стороны».
+        var pairs = document.Edges.Select(e=>(From:indices[e.Source],To:indices[e.Target],e.Weight))
+            .Select(e=>(A:Math.Min(e.From,e.To),B:Math.Max(e.From,e.To),Forward:e.From<e.To,e.Weight)).ToArray();
+        var edges = pairs.Select(p=>new GraphEdge(p.A,p.B)).Distinct().OrderBy(e=>e.A).ThenBy(e=>e.B).ToArray();
+        var edgeIndex = new Dictionary<long,int>(edges.Length);
+        for (int i=0;i<edges.Length;i++) edgeIndex[(long)edges[i].A*count+edges[i].B]=i;
+        var direction = new byte[edges.Length]; var weight = Enumerable.Repeat(double.PositiveInfinity,edges.Length).ToArray();
+        var out_ = Enumerable.Range(0,count).Select(_=>new List<(int To,double Weight,int Edge)>()).ToArray();
+        foreach (var p in pairs)
+        {
+            int e=edgeIndex[(long)p.A*count+p.B]; weight[e]=Math.Min(weight[e],p.Weight);
+            if (document.Directed)
+            {
+                direction[e]|=(byte)(p.Forward ? 1 : 2);
+                int from=p.Forward ? p.A : p.B, to=p.Forward ? p.B : p.A; out_[from].Add((to,p.Weight,e));
+            }
+            else { out_[p.A].Add((p.B,p.Weight,e)); out_[p.B].Add((p.A,p.Weight,e)); }
+        }
+        var neighbors = Enumerable.Range(0,count).Select(_=>new List<int>()).ToArray();
         foreach (var edge in edges) { neighbors[edge.A].Add(edge.B); neighbors[edge.B].Add(edge.A); }
-        return new() { Name=document.Name, Description="Собственный неориентированный граф. Вершины, связи и названия редактируются в панели; допускаются отдельные компоненты и изолированные вершины.",
-            Edges=edges, Neighbors=neighbors.Select(n=>n.Order().ToArray()).ToArray(),
+        bool weighted = weight.Length>0 && weight.Any(w=>w!=1);
+        var arcs = new GraphArcs {
+            To=out_.Select(l=>l.OrderBy(x=>x.To).Select(x=>x.To).ToArray()).ToArray(),
+            Weight=out_.Select(l=>l.OrderBy(x=>x.To).Select(x=>x.Weight).ToArray()).ToArray(),
+            Edge=out_.Select(l=>l.OrderBy(x=>x.To).Select(x=>x.Edge).ToArray()).ToArray() };
+        string kind=(document.Directed ? "ориентированный" : "неориентированный")+(weighted ? " взвешенный" : "");
+        return new() { Name=document.Name, Description=$"Собственный {kind} граф. Вершины, связи, направления, веса и названия редактируются в панели; допускаются отдельные компоненты и изолированные вершины. Укладка и показатели анализа не учитывают направления.",
+            Edges=edges, Neighbors=neighbors.Select(n=>n.Order().ToArray()).ToArray(), Arcs=arcs, Directed=document.Directed, Weighted=weighted,
+            EdgeDirection=document.Directed ? direction : [], EdgeWeight=weighted ? weight : [],
+            WeightMinimum=weighted ? weight.Min() : 1, WeightMaximum=weighted ? weight.Max() : 1,
             Ids=document.Vertices.Select(v=>v.Id).ToArray(), Labels=document.Vertices.Select(v=>v.Name).ToArray(), Groups=document.Vertices.Select(v=>v.Group).ToArray() };
     }
     private static KnownGraph LoadFacebook()
