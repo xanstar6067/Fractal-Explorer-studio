@@ -12,12 +12,13 @@ internal sealed record ForceGraphVisualData(Vector4[] Vertices,Vector4[] Edges)
         var pathVertices=path.ToHashSet(); var pathEdges=new HashSet<GraphEdge>();
         for(int i=1;i<path.Length;i++) pathEdges.Add(new(Math.Min(path[i-1],path[i]),Math.Max(path[i-1],path[i])));
         int maxDegree=graph.Neighbors.Max(n=>n.Length),maxGroup=graph.Groups.Length==0 ? 1 : Math.Max(1,graph.Groups.Max());
-        var channel=GraphAnalysis.ColorChannel(s,graph,token); var scales=GraphAnalysis.SizeScales(s,graph,token);
+        var procedure=GraphProcedures.View(s,graph,token);
+        var channel=procedure?.Channel ?? GraphAnalysis.ColorChannel(s,graph,token); var scales=GraphAnalysis.SizeScales(s,graph,token);
         var vertices=new Vector4[graph.Count*2];
         for(int i=0;i<graph.Count;i++)
         {
             if((i&255)==0) token.ThrowIfCancellationRequested();
-            float emphasis=s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distance[i]>=0 && distance[i]<=s.Neighborhood ? 1 : .16f;
+            float emphasis=procedure is not null ? procedure.VertexEmphasis[i] : s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distance[i]>=0 && distance[i]<=s.Neighborhood ? 1 : .16f;
             vertices[i*2]=new(s.Particles[i].Position,Radius(s,i,scales));
             vertices[i*2+1]=new(channel is null ? graph.Neighbors[i].Length/(float)Math.Max(1,maxDegree) : channel[i],i/(float)Math.Max(1,graph.Count-1),
                 graph.Groups.Length==0 ? 0 : graph.Groups[i]/(float)maxGroup,s.Particles[i].Pinned ? -emphasis : emphasis);
@@ -27,7 +28,7 @@ internal sealed record ForceGraphVisualData(Vector4[] Vertices,Vector4[] Edges)
         {
             if((i&511)==0) token.ThrowIfCancellationRequested();
             var e=graph.Edges[i];
-            float emphasis=s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f : distance[e.A]>=0 && distance[e.B]>=0 && Math.Max(distance[e.A],distance[e.B])<=s.Neighborhood ? 1 : .16f;
+            float emphasis=procedure is not null ? procedure.EdgeEmphasis[i] : s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f : distance[e.A]>=0 && distance[e.B]>=0 && Math.Max(distance[e.A],distance[e.B])<=s.Neighborhood ? 1 : .16f;
             edges[i]=new(e.A,e.B,emphasis,0);
         }
         return new(vertices,edges);

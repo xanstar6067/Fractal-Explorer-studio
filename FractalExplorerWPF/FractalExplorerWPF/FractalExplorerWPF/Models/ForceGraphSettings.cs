@@ -12,6 +12,8 @@ public enum GraphLayoutAlgorithm { Springs, ForceAtlas2 }
 /// <summary>Способ начального расположения вершин (первый кадр, «Новые позиции»).</summary>
 public enum GraphInitialLayout { Random, Spectral, Circular }
 /// <summary>Показатель вершины для окраски и размера. Значения перечисления хранятся в JSON — порядок менять нельзя.</summary>
+/// <summary>Пошаговый алгоритм на графе. Значения хранятся в JSON — порядок менять нельзя.</summary>
+public enum GraphProcedureKind { None, Bfs, Dfs, Components, SpanningTree, Coloring, Bipartite, Matching, Bridges }
 public enum GraphMetric { Degree, Coreness, Clustering, PageRank, Closeness, Betweenness, Community, Component }
 
 public readonly record struct GraphParticle(float X, float Y, float Z, float VX = 0, float VY = 0, float VZ = 0, bool Pinned = false)
@@ -65,6 +67,9 @@ public sealed record ForceGraphSettings
     public int Selected { get; init; } = -1;
     public int PathTarget { get; init; } = -1;
     public int Neighborhood { get; init; } = 1;
+    /// <summary>Выбранный алгоритм; источник — выбранная вершина, цель поиска в ширину — вторая вершина.</summary>
+    public GraphProcedureKind Procedure { get; init; }
+    public int ProcedureStep { get; init; }
     public long Step { get; init; }
     public GraphParticle[] Particles { get; init; } = [];
     public GraphParticle[] Checkpoint { get; init; } = [];
@@ -85,7 +90,7 @@ public sealed record ForceGraphSettings
         Check(Centering, 0, 5, "Притяжение к центру"); Check(Damping, .1, 15, "Затухание");
         Check(Length, .05, 2, "Длина связи"); Check(VertexRadius, .01, .12, "Размер вершины");
         Check(EdgeRadius, .002, .04, "Толщина ребра");
-        if (Step < 0 || CheckpointStep < 0 || Neighborhood is < 0 or > 10)
+        if (!Enum.IsDefined(Procedure) || ProcedureStep < 0 || Step < 0 || CheckpointStep < 0 || Neighborhood is < 0 or > 10)
             throw new ArgumentException("Недопустимый шаг или радиус окружения.");
         int count = Core.Graphs.KnownGraphs.Get(this).Count;
         if (Selected < -1 || Selected >= count || PathTarget < -1 || PathTarget >= count)

@@ -61,7 +61,7 @@ public partial class ForceGraphEditor : UserControl
         NumericInput.Integer(this,SeedBox,"Seed",int.MinValue,int.MaxValue);
         NumericInput.Integer(this,NeighborhoodBox,"Окружение",0,10);
         NumericInput.Integer(this,VertexGroupBox,"Группа вершины",0,255,active:()=>_state.Graph==KnownGraphKind.Custom && VertexBox.SelectedIndex>0);
-        InitializeGenerators();
+        InitializeGenerators(); InitializeProcedures();
         _timer.Tick+=async (_,_)=>
         {
             double elapsed=_clock.Elapsed.TotalSeconds; _clock.Restart();
@@ -171,7 +171,7 @@ public partial class ForceGraphEditor : UserControl
         int[] path=graph.ShortestPath(selected,target);
         PathInfo.Text=selected<0 || target<0 ? "Выберите две вершины для поиска пути." : path.Length==0 ? "Путь отсутствует." : $"Длина: {path.Length-1}\n{string.Join(" → ",path.Take(64).Select(i=>graph.Ids.Length==0 ? i : graph.Ids[i]))+(path.Length>64 ? "…" : "")}";
         RestoreButton.IsEnabled=_state.Checkpoint.Length>0;
-        RefreshAnalysis(graph,selected);
+        RefreshAnalysis(graph,selected); RefreshProcedure(graph);
     }
     private void Changed(object sender,RoutedEventArgs e)
     {
@@ -215,7 +215,7 @@ public partial class ForceGraphEditor : UserControl
     }
     public void StopAll()
     {
-        Stop();
+        Stop(); StopProcedure();
         _loading=true;
         try { AnimateGlowCheck.IsChecked=false; }
         finally { _loading=false; }

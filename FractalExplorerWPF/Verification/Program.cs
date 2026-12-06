@@ -73,6 +73,7 @@ internal static partial class Program
                 if (group == "force-graph-analysis") { await VerifyGraphAnalysisAsync(args); return; }
                 if (group == "force-graph-layouts") { await VerifyGraphLayoutsAsync(args); return; }
                 if (group == "force-graph-generators") { VerifyGraphGenerators(); return; }
+                if (group == "force-graph-algorithms") { VerifyGraphProcedures(); return; }
                 if (group == "force-graph-navigation")
                 {
                     AppPaths.OverrideDataRoot(Path.Combine(AppContext.BaseDirectory,"GraphNavigationVerification",Guid.NewGuid().ToString("N")));

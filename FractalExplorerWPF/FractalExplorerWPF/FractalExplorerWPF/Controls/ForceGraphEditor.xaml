@@ -67,6 +67,28 @@
    <Button x:Name="GenerateButton" Content="Создать граф" Click="GenerateClicked" Margin="0,6,0,0" ToolTip="Заменить граф сгенерированным своим графом. Силы и оформление сохраняются; создание можно отменить."/>
    <TextBlock x:Name="GenInfo" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,0"/>
   </StackPanel></Expander>
+  <Expander x:Name="ProcedureExpander" Header="Алгоритмы на графе"><StackPanel>
+   <TextBlock Text="Алгоритм"/>
+   <ComboBox x:Name="ProcedureBox" SelectionChanged="ProcedureChanged"/>
+   <TextBlock x:Name="ProcedureDescription" TextWrapping="Wrap" Margin="0,4" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+   <StackPanel x:Name="ProcedurePanel" Visibility="Collapsed">
+    <UniformGrid Columns="5">
+     <Button x:Name="ProcStartButton" Content="⏮" Click="ProcStartClicked" ToolTip="В начало"/>
+     <Button x:Name="ProcBackButton" Content="◀" Click="ProcBackClicked" ToolTip="Шаг назад"/>
+     <Button x:Name="ProcPlayButton" Content="▶▶" Click="ProcPlayClicked" ToolTip="Воспроизвести или остановить"/>
+     <Button x:Name="ProcForwardButton" Content="▶" Click="ProcForwardClicked" ToolTip="Шаг вперёд"/>
+     <Button x:Name="ProcEndButton" Content="⏭" Click="ProcEndClicked" ToolTip="В конец"/>
+    </UniformGrid>
+    <TextBlock x:Name="ProcStepLabel" Text="Шаг" Margin="0,4,0,0"/>
+    <TextBox x:Name="ProcStepBox" Text="0" numeric:NumericSpinner.IsEnabled="True"/>
+    <TextBlock Text="Скорость воспроизведения · шагов в секунду"/>
+    <TextBox x:Name="ProcSpeedBox" Text="5" numeric:NumericSpinner.IsEnabled="True"/>
+    <TextBlock x:Name="ProcMessage" TextWrapping="Wrap" Margin="0,6,0,0" FontWeight="SemiBold"/>
+    <TextBlock x:Name="ProcStats" TextWrapping="Wrap" Margin="0,2,0,0"/>
+    <Button x:Name="ProcStopButton" Content="Выключить алгоритм" Click="ProcStopClicked" Margin="0,6,0,0" ToolTip="Вернуть обычную окраску и подсветку."/>
+   </StackPanel>
+   <TextBlock Text="Источник — выбранная вершина (если не выбрана, первая); цель поиска в ширину — вторая вершина из «Исследование». Шаги можно проходить назад; кадр, шаг и алгоритм сохраняются вместе с графом." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  </StackPanel></Expander>
   <UniformGrid Columns="2" Margin="0,6">
    <Button x:Name="PlayButton" Content="▶ Запустить" Click="PlayClicked"/>
    <Button x:Name="StepButton" Content="Один шаг" Click="StepClicked"/>

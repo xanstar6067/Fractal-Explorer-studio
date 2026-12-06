@@ -18,11 +18,12 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
         var capsules=new Vector4[(graph.Count+graph.Edges.Length+s.Particles.Count(p=>p.Pinned)*pinSegments)*3];
         int maxDegree=graph.Neighbors.Max(n=>n.Length);
         int maxGroup=graph.Groups.Length==0 ? 1 : Math.Max(1,graph.Groups.Max());
-        var channel=GraphAnalysis.ColorChannel(s,graph,token); var scales=GraphAnalysis.SizeScales(s,graph,token);
+        var procedure=GraphProcedures.View(s,graph,token);
+        var channel=procedure?.Channel ?? GraphAnalysis.ColorChannel(s,graph,token); var scales=GraphAnalysis.SizeScales(s,graph,token);
         float Degree(int i)=>channel is null ? graph.Neighbors[i].Length/(float)Math.Max(maxDegree,1) : channel[i];
         float Group(int i)=>graph.Groups.Length==0 ? 0 : graph.Groups[i]/(float)maxGroup;
         float Id(int i)=>i/(float)Math.Max(graph.Count-1,1);
-        float Emphasis(int i)=>s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distances[i]>=0 && distances[i]<=s.Neighborhood ? 1 : .16f;
+        float Emphasis(int i)=>procedure is not null ? procedure.VertexEmphasis[i] : s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distances[i]>=0 && distances[i]<=s.Neighborhood ? 1 : .16f;
         void Set(int i, Vector3 a, Vector3 b, float radius, float degree, float id, float emphasis,float group=0)
         { capsules[i*3]=new(a,radius); capsules[i*3+1]=new(b,0); capsules[i*3+2]=new(degree,id,group,emphasis); }
         for(int i=0;i<graph.Count;i++)
@@ -30,7 +31,7 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
         for(int i=0;i<graph.Edges.Length;i++)
         {
             var e=graph.Edges[i];
-            float highlight=s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f :
+            float highlight=procedure is not null ? procedure.EdgeEmphasis[i] : s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f :
                 distances[e.A]>=0 && distances[e.B]>=0 && Math.Max(distances[e.A],distances[e.B])<=s.Neighborhood ? 1 : .16f;
             Set(graph.Count+i,s.Particles[e.A].Position,s.Particles[e.B].Position,(float)s.EdgeRadius,
                 (Degree(e.A)+Degree(e.B))*.5f,(Id(e.A)+Id(e.B))*.5f,highlight,(Group(e.A)+Group(e.B))*.5f);
