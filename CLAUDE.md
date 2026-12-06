@@ -103,7 +103,7 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 | `TranscendentalJuliaWindow` | Экспоненциальное и синусоидальное Жюлиа: динамические лучи, точки-прообразы, карта λ и орбит, палитры и сохранения (`TRANSCENDENTAL_JULIA.md`). |
 | `TuringWindow` | Узоры Тьюринга 2D на ЦП/ГП (`TURING_PATTERNS.md`); объёмный вариант — режим `Fractal3DWindow`. |
 
-Силовая укладка графов — `Fractal3DKind.ForceGraph`, панель `ForceGraphEditor`: единый выбор примера/своего графа, импорт/экспорт списка рёбер и GraphML (`Infrastructure/GraphFileFormats.cs`), сети до 10 000 вершин, SNAP Facebook; орбитальная камера, Barnes–Hut, «Сияющая сеть», готовые композиции в сохранениях (`FORCE_GRAPH.md`, проверки `force-graph`, `force-graph-files`, `force-graph-navigation`, `force-graph-glow`, `force-graph-presets`, `force-graph-perf` в Release).
+Силовая укладка графов — `Fractal3DKind.ForceGraph`, панель `ForceGraphEditor`: единый выбор примера/своего графа, импорт/экспорт списка рёбер и GraphML (`Infrastructure/GraphFileFormats.cs`), анализ графа и окраска/размер по показателю (`Core/Graphs/GraphAnalysis.cs`), сети до 10 000 вершин, SNAP Facebook; орбитальная камера, Barnes–Hut, «Сияющая сеть», готовые композиции в сохранениях (`FORCE_GRAPH.md`, проверки `force-graph`, `force-graph-files`, `force-graph-analysis`, `force-graph-navigation`, `force-graph-glow`, `force-graph-presets`, `force-graph-perf` в Release).
 
 ### Редакторы параметров и палитр
 

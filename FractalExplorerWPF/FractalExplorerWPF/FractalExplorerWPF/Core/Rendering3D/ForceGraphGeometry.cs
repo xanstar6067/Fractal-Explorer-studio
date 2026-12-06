@@ -18,14 +18,15 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
         var capsules=new Vector4[(graph.Count+graph.Edges.Length+s.Particles.Count(p=>p.Pinned)*pinSegments)*3];
         int maxDegree=graph.Neighbors.Max(n=>n.Length);
         int maxGroup=graph.Groups.Length==0 ? 1 : Math.Max(1,graph.Groups.Max());
-        float Degree(int i)=>graph.Neighbors[i].Length/(float)Math.Max(maxDegree,1);
+        var channel=GraphAnalysis.ColorChannel(s,graph,token); var scales=GraphAnalysis.SizeScales(s,graph,token);
+        float Degree(int i)=>channel is null ? graph.Neighbors[i].Length/(float)Math.Max(maxDegree,1) : channel[i];
         float Group(int i)=>graph.Groups.Length==0 ? 0 : graph.Groups[i]/(float)maxGroup;
         float Id(int i)=>i/(float)Math.Max(graph.Count-1,1);
         float Emphasis(int i)=>s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distances[i]>=0 && distances[i]<=s.Neighborhood ? 1 : .16f;
         void Set(int i, Vector3 a, Vector3 b, float radius, float degree, float id, float emphasis,float group=0)
         { capsules[i*3]=new(a,radius); capsules[i*3+1]=new(b,0); capsules[i*3+2]=new(degree,id,group,emphasis); }
         for(int i=0;i<graph.Count;i++)
-            Set(i,s.Particles[i].Position,s.Particles[i].Position,(float)s.VertexRadius*(i==s.Selected ? 1.3f : 1),Degree(i),Id(i),Emphasis(i),Group(i));
+            Set(i,s.Particles[i].Position,s.Particles[i].Position,ForceGraphVisualData.Radius(s,i,scales),Degree(i),Id(i),Emphasis(i),Group(i));
         for(int i=0;i<graph.Edges.Length;i++)
         {
             var e=graph.Edges[i];
@@ -41,8 +42,8 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
             for(int j=0;j<pinSegments;j++)
             {
                 float a=j*MathF.Tau/pinSegments,b=(j+1)*MathF.Tau/pinSegments;
-                Vector3 start=center+new Vector3(MathF.Cos(a),MathF.Sin(a),0)*(float)s.VertexRadius*1.6f;
-                Vector3 end=center+new Vector3(MathF.Cos(b),MathF.Sin(b),0)*(float)s.VertexRadius*1.6f;
+                Vector3 start=center+new Vector3(MathF.Cos(a),MathF.Sin(a),0)*ForceGraphVisualData.Radius(s,i,scales)*1.6f;
+                Vector3 end=center+new Vector3(MathF.Cos(b),MathF.Sin(b),0)*ForceGraphVisualData.Radius(s,i,scales)*1.6f;
                 Set(marker++,start,end,(float)s.EdgeRadius*.65f,Degree(i),Id(i),Math.Max(.6f,Emphasis(i)),Group(i));
             }
         }

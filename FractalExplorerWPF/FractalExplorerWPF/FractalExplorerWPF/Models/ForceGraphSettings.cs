@@ -7,6 +7,8 @@ public enum KnownGraphKind { Petersen, Dodecahedron, Cube, Tesseract, Cycle, Whe
 public enum GraphRenderStyle { Fast, Solid, Glow }
 public enum GraphEdgeRouting { Straight, Curves, HubBundles, SpatialBundles }
 public enum GraphForceSolver { Auto, Exact, BarnesHut }
+/// <summary>Показатель вершины для окраски и размера. Значения перечисления хранятся в JSON — порядок менять нельзя.</summary>
+public enum GraphMetric { Degree, Coreness, Clustering, PageRank, Closeness, Betweenness, Community, Component }
 
 public readonly record struct GraphParticle(float X, float Y, float Z, float VX = 0, float VY = 0, float VZ = 0, bool Pinned = false)
 {
@@ -27,6 +29,9 @@ public sealed record ForceGraphSettings
     public int NodeCount { get; init; } = 1000;
     public GraphRenderStyle RenderStyle { get; init; }
     public GraphForceSolver Solver { get; init; }
+    public GraphMetric ColorMetric { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GraphMetric? SizeMetric { get; init; }
     public double Theta { get; init; } = .65;
     public double EdgeOpacity { get; init; } = .3;
     public double LineWidth { get; init; } = 1;
@@ -61,7 +66,7 @@ public sealed record ForceGraphSettings
     public void Validate()
     {
         if (!Enum.IsDefined(Graph)) throw new ArgumentException("Неизвестный граф.");
-        if (!Enum.IsDefined(RenderStyle) || !Enum.IsDefined(Solver) || NodeCount is < 100 or > 10000)
+        if (!Enum.IsDefined(RenderStyle) || !Enum.IsDefined(Solver) || !Enum.IsDefined(ColorMetric) || (SizeMetric is { } size && !Enum.IsDefined(size)) || NodeCount is < 100 or > 10000)
             throw new ArgumentException("Недопустимый размер сети или способ расчёта/отображения.");
         Check(Theta,.1,1.2,"Приближение Barnes–Hut"); Check(EdgeOpacity,0,1,"Непрозрачность связей"); Check(LineWidth,.5,4,"Толщина линии");
         if (!Enum.IsDefined(EdgeRouting)) throw new ArgumentException("Неизвестный способ группировки связей.");

@@ -83,6 +83,19 @@ public static class GraphEditing
         return document.Name==graphName && ReferenceEquals(vertices,document.Vertices) ? settings :
             settings with { CustomGraph=document with { Name=graphName,Vertices=vertices } };
     }
+    /// <summary>
+    /// Записывает метки (по одной на вершину) в группы 0–255; метки от 255 и выше сливаются в группу 255.
+    /// Пример предварительно становится своим графом с теми же положениями, структура и укладка не меняются.
+    /// </summary>
+    public static ForceGraphSettings ApplyGroups(ForceGraphSettings settings, int[] labels)
+    {
+        settings=Copy(settings);
+        var document=Document(settings);
+        if (labels.Length!=document.Vertices.Length) throw new ArgumentException("Метки не соответствуют текущему графу.");
+        var vertices=document.Vertices.Select((v,i)=>v with { Group=Math.Clamp(labels[i],0,255) }).ToArray();
+        return vertices.SequenceEqual(document.Vertices) ? settings : settings with { CustomGraph=document with { Vertices=vertices } };
+    }
+
     private static CustomGraphDocument Document(ForceGraphSettings settings)
     {
         settings.Validate();

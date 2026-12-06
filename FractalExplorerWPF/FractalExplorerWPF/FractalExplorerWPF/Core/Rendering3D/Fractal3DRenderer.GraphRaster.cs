@@ -53,12 +53,14 @@ public sealed partial class Fractal3DRenderer
             var s=ForceGraphSimulation.Ready(state.ForceGraph,token);
             bool reuse=_graphRasterData is not null && _graphRasterKey is { } key && key.Graph==s.Graph && key.NodeCount==s.NodeCount &&
                 SameGraphDocument(key.CustomGraph,s.CustomGraph) &&
-                key.Selected==s.Selected && key.PathTarget==s.PathTarget && key.Neighborhood==s.Neighborhood;
+                key.Selected==s.Selected && key.PathTarget==s.PathTarget && key.Neighborhood==s.Neighborhood &&
+                key.ColorMetric==s.ColorMetric && key.SizeMetric==s.SizeMetric;
             var data=reuse ? _graphRasterData! : ForceGraphVisualData.Build(s,token);
+            var scales=reuse ? GraphAnalysis.SizeScales(s,KnownGraphs.Get(s),token) : null;
             if(reuse) for(int i=0;i<s.Particles.Length;i++)
             {
                 if((i&511)==0) token.ThrowIfCancellationRequested();
-                data.Vertices[i*2]=new(s.Particles[i].Position,(float)s.VertexRadius*(i==s.Selected ? 1.3f : 1));
+                data.Vertices[i*2]=new(s.Particles[i].Position,ForceGraphVisualData.Radius(s,i,scales));
                 data.Vertices[i*2+1].W=Math.Abs(data.Vertices[i*2+1].W)*(s.Particles[i].Pinned ? -1 : 1);
             }
             Upload(ref _graphVertices,ref _graphVerticesView,ref _graphVertexSize,data.Vertices);

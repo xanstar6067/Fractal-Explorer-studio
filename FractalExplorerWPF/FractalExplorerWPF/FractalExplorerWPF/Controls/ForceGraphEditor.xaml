@@ -109,6 +109,28 @@
   <Button Content="Снять выделение" Click="ClearSelectionClicked"/>
   <TextBlock Text="ЛКМ по сфере: выбрать и переместить. Shift + ЛКМ: конец пути. По фону или с Alt — вращение вокруг центра без крена. ПКМ / средняя: перенос. Колесо: зум к центру. Двойной щелчок по вершине / F: фокус, по фону / Home: вписать граф." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
  </StackPanel></Expander>
+ <Expander x:Name="AnalysisExpander" Header="Анализ графа" IsExpanded="False" Expanded="AnalysisExpanderChanged"><StackPanel>
+  <TextBlock Text="Цвет вершин по" Margin="0,6,0,0"/>
+  <ComboBox x:Name="ColorMetricBox" SelectionChanged="Changed"/>
+  <TextBlock Text="Размер вершин по" Margin="0,6,0,0"/>
+  <ComboBox x:Name="SizeMetricBox" SelectionChanged="Changed"/>
+  <TextBlock x:Name="MetricLegend" TextWrapping="Wrap" Margin="0,4"/>
+  <TextBlock Text="Цвет берёт палитру из блока «Цвет» окна; источник цвета переключается на «Показатель вершины» автоматически." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <Button x:Name="AnalyzeButton" Content="Рассчитать статистику" Click="AnalyzeClicked" Margin="0,8,0,0"/>
+  <TextBlock x:Name="AnalysisInfo" TextWrapping="Wrap" Margin="0,4"/>
+  <ItemsControl x:Name="DegreeHistogram" Height="52" Visibility="Collapsed" Margin="0,2">
+   <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+   <ItemsControl.ItemTemplate><DataTemplate>
+    <Border Height="{Binding Height}" VerticalAlignment="Bottom" Margin="1,0" Background="{DynamicResource Theme.AccentPrimaryBrush}" ToolTip="{Binding Tip}"/>
+   </DataTemplate></ItemsControl.ItemTemplate>
+  </ItemsControl>
+  <TextBlock x:Name="HistogramCaption" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <Button x:Name="CommunityButton" Content="Найти сообщества" Click="CommunitiesClicked" Margin="0,8,0,0" ToolTip="Алгоритм Louvain: вершины объединяются так, чтобы связей внутри групп было больше случайного."/>
+  <TextBlock x:Name="CommunityInfo" TextWrapping="Wrap" Margin="0,4"/>
+  <Button x:Name="ApplyGroupsButton" Content="Записать сообщества в группы" Click="ApplyGroupsClicked" IsEnabled="False" ToolTip="Пример становится своим графом; номер группы — по убыванию размера сообщества, начиная с 0 (от 255 — общая группа 255). Действие можно отменить."/>
+  <TextBlock x:Name="SelectedMetrics" TextWrapping="Wrap" Margin="0,8,0,0"/>
+  <TextBlock Text="Центральности и сообщества не зависят от положения вершин. Для сетей больше 1 000 вершин близость, посредничество и пути считаются от фиксированной выборки источников — это приближение." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+ </StackPanel></Expander>
  <Expander x:Name="DisplayExpander" Header="Отображение" IsExpanded="True"><StackPanel>
   <ComboBox x:Name="RenderStyleBox" SelectionChanged="Changed"/>
   <TextBlock Text="Быстрый: сферы и линии. Объёмный: трубки и освещение. Сияющая сеть: тонкие светящиеся волокна, пучки и импульсы." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
@@ -146,7 +168,7 @@
  <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
  <Slider x:Name="EdgeRadiusSlider" Minimum="0.002" Maximum="0.04" Margin="0,0,8,0"/>
  <TextBox x:Name="EdgeRadiusBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
-<TextBlock Text="Цвет: степень, номер или заданная группа. Ярко — выбор и путь. Радиусы заданы в координатах графа; толщина быстрых линий — в пикселях." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+<TextBlock Text="Цвет: показатель вершины (по умолчанию степень), номер или заданная группа; показатели и размер — в разделе «Анализ графа». Ярко — выбор и путь. Радиусы заданы в координатах графа; толщина быстрых линий — в пикселях." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
  </StackPanel></Expander>
  <Expander Header="Контрольная точка" IsExpanded="True"><StackPanel>
  <Button Content="Запомнить эксперимент" Click="CheckpointClicked"/>

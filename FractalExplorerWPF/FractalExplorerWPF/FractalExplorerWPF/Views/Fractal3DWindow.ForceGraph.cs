@@ -33,6 +33,12 @@ public partial class Fractal3DWindow
     {
         if(!_updatingUi && Kind==Fractal3DKind.ForceGraph) ScheduleRender(immediate:GraphIsMoving);
     }
+    private void GraphColorMetric_OnChanged(object? sender,EventArgs e)
+    {
+        // Показатель вершины живёт в канале «Степень вершины» общего источника цвета; по умолчанию он совпадает со степенью.
+        if(_updatingUi || Kind!=Fractal3DKind.ForceGraph) return;
+        ColoringModeBox.SelectedIndex=(int)Fractal3DColoringMode.OrbitTrap;
+    }
     private void GraphFit_OnRequested(object? sender,EventArgs e)
     {
         var s=GraphEditor.DisplayedOrCurrent;
@@ -97,10 +103,11 @@ public partial class Fractal3DWindow
         var (x,y,w,h)=ToFramePixel(point);
         Vector3 origin=Fractal3DCamera.Position(state),ray=Fractal3DCamera.PixelRay(state,x,y,w,h);
         int hit=-1; float best=float.MaxValue;
+        var scales=GraphAnalysis.SizeScales(state.ForceGraph,KnownGraphs.Get(state.ForceGraph));
         for(int i=0;i<state.ForceGraph.Particles.Length;i++)
         {
             Vector3 offset=origin-state.ForceGraph.Particles[i].Position;
-            float radius=(float)state.ForceGraph.VertexRadius*(i==state.ForceGraph.Selected ? 1.3f : 1);
+            float radius=ForceGraphVisualData.Radius(state.ForceGraph,i,scales);
             float b=Vector3.Dot(offset,ray),c=offset.LengthSquared()-radius*radius,disc=b*b-c;
             if(disc<0) continue;
             float t=-b-MathF.Sqrt(disc); if(t<0) t=-b+MathF.Sqrt(disc);

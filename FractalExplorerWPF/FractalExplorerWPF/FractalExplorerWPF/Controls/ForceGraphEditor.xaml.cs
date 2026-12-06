@@ -25,6 +25,8 @@ public partial class ForceGraphEditor : UserControl
     public event EventHandler? SettingsChanged;
     public event EventHandler? FitRequested;
     public event EventHandler? FocusRequested;
+    /// <summary>Пользователь выбрал показатель цвета: окно переключает источник цвета на «Показатель вершины».</summary>
+    public event EventHandler? ColorMetricChanged;
     public bool IsPlaying => _timer.IsEnabled;
     public bool IsBusy => _busy;
     public int DraggedVertex { get; set; } = -1;
@@ -40,6 +42,8 @@ public partial class ForceGraphEditor : UserControl
         SolverBox.ItemsSource=new[]{"Автоматически (Barnes–Hut от 257 вершин)","Точный перебор пар","Barnes–Hut"};
         RenderStyleBox.ItemsSource=new[]{"Быстрый · сферы и линии","Объёмный · сферы и трубки","Сияющая сеть · волокна и импульсы"};
         RoutingBox.ItemsSource=new[]{"Прямые связи","Плавные дуги","Пучки у узлов","Пространственные пучки"};
+        ColorMetricBox.ItemsSource=Enum.GetValues<GraphMetric>().Select(GraphMetricNames.Name).ToArray();
+        SizeMetricBox.ItemsSource=new[]{"Одинаковый"}.Concat(Enum.GetValues<GraphMetric>().Where(m=>m is not (GraphMetric.Community or GraphMetric.Component)).Select(GraphMetricNames.Name)).ToArray();
         Load(new());
         string[] names=["Притяжение","Отталкивание","Притяжение к центру","Затухание","Длина связи","Радиус вершины","Радиус ребра","Точность Barnes–Hut","Непрозрачность связей","Толщина линии","Изгиб связей","Стягивание в пучки","Яркость сети","Мягкое свечение","Приглушение по глубине","Скорость импульсов","Яркость импульсов"];
         var boxes=Boxes; var sliders=Sliders;
@@ -68,6 +72,7 @@ public partial class ForceGraphEditor : UserControl
         NumericInput.Prepare(this);
         var a=Sliders.Select(s=>s.Value).ToArray();
         var s=_state with { Revision=_revision, Solver=(GraphForceSolver)Math.Max(0,SolverBox.SelectedIndex), RenderStyle=(GraphRenderStyle)Math.Max(0,RenderStyleBox.SelectedIndex),
+            ColorMetric=(GraphMetric)Math.Max(0,ColorMetricBox.SelectedIndex),SizeMetric=SizeMetricBox.SelectedIndex>0 ? (GraphMetric)(SizeMetricBox.SelectedIndex-1) : null,
             Theta=a[7],EdgeOpacity=a[8],LineWidth=a[9],Seed=int.Parse(SeedBox.Text,CultureInfo.InvariantCulture),
             EdgeRouting=(GraphEdgeRouting)Math.Max(0,RoutingBox.SelectedIndex),CurveStrength=a[10],BundleStrength=a[11],
             GlowExposure=a[12],GlowBloom=a[13],DepthFade=a[14],PulseSpeed=a[15],PulseStrength=a[16],
@@ -94,6 +99,7 @@ public partial class ForceGraphEditor : UserControl
             GraphBox.SelectedIndex=(int)s.Graph;
             SizeBox.Text=s.NodeCount.ToString(CultureInfo.InvariantCulture);
             SolverBox.SelectedIndex=(int)s.Solver; RenderStyleBox.SelectedIndex=(int)s.RenderStyle;
+            ColorMetricBox.SelectedIndex=(int)s.ColorMetric; SizeMetricBox.SelectedIndex=s.SizeMetric is { } size ? (int)size+1 : 0;
             RoutingBox.SelectedIndex=(int)s.EdgeRouting; GlowPaletteCheck.IsChecked=s.GlowUsePalette; AutoExposureCheck.IsChecked=s.GlowAutoExposure; AnimateGlowCheck.IsChecked=s.AnimateGlow;
             SeedBox.Text=s.Seed.ToString(CultureInfo.InvariantCulture); NeighborhoodBox.Text=s.Neighborhood.ToString(CultureInfo.InvariantCulture);
             double[] values=[s.Attraction,s.Repulsion,s.Centering,s.Damping,s.Length,s.VertexRadius,s.EdgeRadius,s.Theta,s.EdgeOpacity,s.LineWidth,s.CurveStrength,s.BundleStrength,s.GlowExposure,s.GlowBloom,s.DepthFade,s.PulseSpeed,s.PulseStrength];
@@ -152,12 +158,18 @@ public partial class ForceGraphEditor : UserControl
         int[] path=graph.ShortestPath(selected,target);
         PathInfo.Text=selected<0 || target<0 ? "Выберите две вершины для поиска пути." : path.Length==0 ? "Путь отсутствует." : $"Длина: {path.Length-1}\n{string.Join(" → ",path.Take(64).Select(i=>graph.Ids.Length==0 ? i : graph.Ids[i]))+(path.Length>64 ? "…" : "")}";
         RestoreButton.IsEnabled=_state.Checkpoint.Length>0;
+        RefreshAnalysis(graph,selected);
     }
     private void Changed(object sender,RoutedEventArgs e)
     {
         if(_loading) return;
         _revision++; _workCancellation?.Cancel();
-        try { _state=Capture(); ErrorText.Text=""; Refresh(); SettingsChanged?.Invoke(this,EventArgs.Empty); }
+        try
+        {
+            var previous=_state.ColorMetric; _state=Capture(); ErrorText.Text=""; Refresh();
+            if(previous!=_state.ColorMetric) ColorMetricChanged?.Invoke(this,EventArgs.Empty);
+            SettingsChanged?.Invoke(this,EventArgs.Empty);
+        }
         catch(Exception ex) when(ex is ArgumentException or FormatException or InvalidOperationException) { ErrorText.Text=ex.Message; }
     }
     private void SelectionChanged(object sender,SelectionChangedEventArgs e)=>Changed(sender,e);

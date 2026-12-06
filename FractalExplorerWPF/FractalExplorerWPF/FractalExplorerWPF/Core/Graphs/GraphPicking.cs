@@ -9,10 +9,11 @@ internal static class GraphPicking
     public static double Distance(ForceGraphSettings s,Vector3 origin,Vector3 ray,double fieldOfView,int height,CancellationToken token)
     {
         float best=float.PositiveInfinity;
+        var scales=GraphAnalysis.SizeScales(s,KnownGraphs.Get(s),token);
         for(int i=0;i<s.Particles.Length;i++)
         {
             if((i&255)==0) token.ThrowIfCancellationRequested();
-            best=Math.Min(best,Sphere(origin,ray,s.Particles[i].Position,(float)s.VertexRadius*(s.Selected==i ? 1.3f : 1)));
+            best=Math.Min(best,Sphere(origin,ray,s.Particles[i].Position,(float)s.VertexRadius*(s.Selected==i ? 1.3f : 1)*(scales is null ? 1 : scales[i])));
         }
         if(s.EdgeOpacity>0) foreach(var e in KnownGraphs.Get(s).Edges)
         {

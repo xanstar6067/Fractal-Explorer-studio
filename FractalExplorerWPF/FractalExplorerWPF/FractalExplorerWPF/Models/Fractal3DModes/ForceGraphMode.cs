@@ -18,7 +18,7 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
     public override int? GetStripPixelBudget(Fractal3DState s) => s.ForceGraph.RenderStyle!=GraphRenderStyle.Solid ? 4_000_000 : 80_000;
     protected override IReadOnlyDictionary<Fractal3DColoringMode,string> ReassignedColoring { get; } =
         new Dictionary<Fractal3DColoringMode,string> {
-            [Fractal3DColoringMode.OrbitTrap] = "Степень вершины",
+            [Fractal3DColoringMode.OrbitTrap] = "Показатель вершины",
             [Fractal3DColoringMode.CrossTrap] = "Заданная группа",
             [Fractal3DColoringMode.IterationIndex] = "Номер вершины" };
     protected override void ConfigureDefault(Fractal3DState s)
@@ -50,7 +50,7 @@ internal sealed class ForceGraphMode() : Fractal3DMode(Fractal3DKind.ForceGraph,
     public override void Validate(Fractal3DState s) => s.ForceGraph.Validate();
     public override Fractal3DShapeConstants ShapeConstants(Fractal3DState s)
     {
-        float radius = s.ForceGraph.Particles.Length==0 ? 8 : s.ForceGraph.Particles.Max(p=>p.Position.Length())+(float)s.ForceGraph.VertexRadius*1.8f+(float)s.ForceGraph.EdgeRadius;
+        float radius = s.ForceGraph.Particles.Length==0 ? 8 : s.ForceGraph.Particles.Max(p=>p.Position.Length())+(float)s.ForceGraph.VertexRadius*1.8f*(s.ForceGraph.SizeMetric is null ? 1 : GraphAnalysis.MaximumScale)+(float)s.ForceGraph.EdgeRadius;
         return new(new Vector3(radius,0,0), Vector4.Zero,0,Vector4.Zero);
     }
     public override string Describe(Fractal3DState s, string prefix) =>

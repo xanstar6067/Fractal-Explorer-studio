@@ -125,6 +125,7 @@ internal static partial class Program
         await VerifyLargeForceGraphsAsync(renderer,output);
         await VerifyGraphEditingAsync(renderer,output);
         VerifyGraphFiles();
+        await VerifyGraphAnalysisAsync(args);
         await VerifyGraphGlowAsync(args);
         await VerifyGraphPresetsAsync(args);
         Console.WriteLine("PASS (force-graph): topology, deterministic dynamics, pins, paths, exact continuation, UI, numeric input, GPU and cache.");
