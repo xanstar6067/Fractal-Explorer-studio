@@ -42,6 +42,8 @@ public partial class ForceGraphEditor : UserControl
         SolverBox.ItemsSource=new[]{"Автоматически (Barnes–Hut от 257 вершин)","Точный перебор пар","Barnes–Hut"};
         RenderStyleBox.ItemsSource=new[]{"Быстрый · сферы и линии","Объёмный · сферы и трубки","Сияющая сеть · волокна и импульсы"};
         RoutingBox.ItemsSource=new[]{"Прямые связи","Плавные дуги","Пучки у узлов","Пространственные пучки"};
+        AlgorithmBox.ItemsSource=new[]{"Пружины и отталкивание","ForceAtlas2"};
+        LayoutBox.ItemsSource=new[]{"Случайное (seed)","Спектральное","Круговое"};
         ColorMetricBox.ItemsSource=Enum.GetValues<GraphMetric>().Select(GraphMetricNames.Name).ToArray();
         SizeMetricBox.ItemsSource=new[]{"Одинаковый"}.Concat(Enum.GetValues<GraphMetric>().Where(m=>m is not (GraphMetric.Community or GraphMetric.Component)).Select(GraphMetricNames.Name)).ToArray();
         Load(new());
@@ -72,6 +74,8 @@ public partial class ForceGraphEditor : UserControl
         NumericInput.Prepare(this);
         var a=Sliders.Select(s=>s.Value).ToArray();
         var s=_state with { Revision=_revision, Solver=(GraphForceSolver)Math.Max(0,SolverBox.SelectedIndex), RenderStyle=(GraphRenderStyle)Math.Max(0,RenderStyleBox.SelectedIndex),
+            Algorithm=(GraphLayoutAlgorithm)Math.Max(0,AlgorithmBox.SelectedIndex),InitialLayout=(GraphInitialLayout)Math.Max(0,LayoutBox.SelectedIndex),
+            LinLog=LinLogCheck.IsChecked==true,DissuadeHubs=DissuadeCheck.IsChecked==true,
             ColorMetric=(GraphMetric)Math.Max(0,ColorMetricBox.SelectedIndex),SizeMetric=SizeMetricBox.SelectedIndex>0 ? (GraphMetric)(SizeMetricBox.SelectedIndex-1) : null,
             Theta=a[7],EdgeOpacity=a[8],LineWidth=a[9],Seed=int.Parse(SeedBox.Text,CultureInfo.InvariantCulture),
             EdgeRouting=(GraphEdgeRouting)Math.Max(0,RoutingBox.SelectedIndex),CurveStrength=a[10],BundleStrength=a[11],
@@ -99,6 +103,7 @@ public partial class ForceGraphEditor : UserControl
             GraphBox.SelectedIndex=(int)s.Graph;
             SizeBox.Text=s.NodeCount.ToString(CultureInfo.InvariantCulture);
             SolverBox.SelectedIndex=(int)s.Solver; RenderStyleBox.SelectedIndex=(int)s.RenderStyle;
+            AlgorithmBox.SelectedIndex=(int)s.Algorithm; LayoutBox.SelectedIndex=(int)s.InitialLayout; LinLogCheck.IsChecked=s.LinLog; DissuadeCheck.IsChecked=s.DissuadeHubs;
             ColorMetricBox.SelectedIndex=(int)s.ColorMetric; SizeMetricBox.SelectedIndex=s.SizeMetric is { } size ? (int)size+1 : 0;
             RoutingBox.SelectedIndex=(int)s.EdgeRouting; GlowPaletteCheck.IsChecked=s.GlowUsePalette; AutoExposureCheck.IsChecked=s.GlowAutoExposure; AnimateGlowCheck.IsChecked=s.AnimateGlow;
             SeedBox.Text=s.Seed.ToString(CultureInfo.InvariantCulture); NeighborhoodBox.Text=s.Neighborhood.ToString(CultureInfo.InvariantCulture);
@@ -140,6 +145,13 @@ public partial class ForceGraphEditor : UserControl
         EdgeRadiusBox.IsEnabled=EdgeRadiusSlider.IsEnabled=!fast;
         EdgeOpacityBox.IsEnabled=EdgeOpacitySlider.IsEnabled=LineWidthBox.IsEnabled=LineWidthSlider.IsEnabled=fast;
         ThetaBox.IsEnabled=ThetaSlider.IsEnabled=_state.Solver!=GraphForceSolver.Exact;
+        bool atlas=_state.Algorithm==GraphLayoutAlgorithm.ForceAtlas2;
+        AtlasPanel.Visibility=atlas ? Visibility.Visible : Visibility.Collapsed;
+                AlgorithmInfo.Text=atlas ? "ForceAtlas2: отталкивание ∝ (степень+1)·(степень+1) / d, притяжение ∝ d, постоянная гравитация, масса вершины — степень+1. Силы нормированы на размер сети; «Желаемая длина связи» задаёт масштаб." : "Пружины длины L, отталкивание ∝ 1/d², линейное притяжение к центру.";
+        LayoutInfo.Text=_state.InitialLayout switch {
+            GraphInitialLayout.Spectral=>"Собственные векторы лапласиана: симметричные графы получают симметричную форму. Для крупных сетей — приближённо.",
+            GraphInitialLayout.Circular=>"Вершины по окружности в порядке номеров.",
+            _=>"Случайные точки по seed; малые графы сначала укладываются подготовительными шагами." };
         PlayButton.Content=IsPlaying ? "⏸ Пауза" : "▶ Продолжить";
         StepButton.IsEnabled=!IsPlaying && !_busy;
         SimulationInfo.Text=$"{(IsPlaying ? "Укладка" : "Пауза")} · шаг {_state.Step} · макс. скорость {ForceGraphSimulation.MaximumSpeed(_state):G3}\nЗакреплено: {_state.Particles.Count(p=>p.Pinned)}";
@@ -173,6 +185,21 @@ public partial class ForceGraphEditor : UserControl
         catch(Exception ex) when(ex is ArgumentException or FormatException or InvalidOperationException) { ErrorText.Text=ex.Message; }
     }
     private void SelectionChanged(object sender,SelectionChangedEventArgs e)=>Changed(sender,e);
+    private void AlgorithmChanged(object sender,SelectionChangedEventArgs e)
+    {
+        if(_loading) return;
+        Stop(); NumericInput.CommitAll(this);
+        try
+        {
+            // Силы двух моделей несоизмеримы: смена алгоритма ставит рекомендуемые значения, положения остаются.
+            var preset=GraphLayouts.Recommended((GraphLayoutAlgorithm)Math.Max(0,AlgorithmBox.SelectedIndex));
+            var s=Capture() with { Attraction=preset.Attraction,Repulsion=preset.Repulsion,Centering=preset.Centering,Damping=preset.Damping,Length=preset.Length };
+            LoadCore(s,true); SettingsChanged?.Invoke(this,EventArgs.Empty);
+        }
+        catch(Exception ex) when(ex is ArgumentException or FormatException or InvalidOperationException) { ErrorText.Text=ex.Message; }
+    }
+    private void LayoutChanged(object sender,SelectionChangedEventArgs e)
+    { if(!_loading) ResetClicked(sender,e); }
     private void GlowClicked(object sender,RoutedEventArgs e)
     {
         RenderStyleBox.SelectedIndex=(int)GraphRenderStyle.Glow;

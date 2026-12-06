@@ -7,6 +7,10 @@ public enum KnownGraphKind { Petersen, Dodecahedron, Cube, Tesseract, Cycle, Whe
 public enum GraphRenderStyle { Fast, Solid, Glow }
 public enum GraphEdgeRouting { Straight, Curves, HubBundles, SpatialBundles }
 public enum GraphForceSolver { Auto, Exact, BarnesHut }
+/// <summary>Динамическая модель укладки. Значения хранятся в JSON — порядок менять нельзя.</summary>
+public enum GraphLayoutAlgorithm { Springs, ForceAtlas2 }
+/// <summary>Способ начального расположения вершин (первый кадр, «Новые позиции»).</summary>
+public enum GraphInitialLayout { Random, Spectral, Circular }
 /// <summary>Показатель вершины для окраски и размера. Значения перечисления хранятся в JSON — порядок менять нельзя.</summary>
 public enum GraphMetric { Degree, Coreness, Clustering, PageRank, Closeness, Betweenness, Community, Component }
 
@@ -29,6 +33,10 @@ public sealed record ForceGraphSettings
     public int NodeCount { get; init; } = 1000;
     public GraphRenderStyle RenderStyle { get; init; }
     public GraphForceSolver Solver { get; init; }
+    public GraphLayoutAlgorithm Algorithm { get; init; }
+    public GraphInitialLayout InitialLayout { get; init; }
+    public bool LinLog { get; init; }
+    public bool DissuadeHubs { get; init; }
     public GraphMetric ColorMetric { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GraphMetric? SizeMetric { get; init; }
@@ -66,7 +74,7 @@ public sealed record ForceGraphSettings
     public void Validate()
     {
         if (!Enum.IsDefined(Graph)) throw new ArgumentException("Неизвестный граф.");
-        if (!Enum.IsDefined(RenderStyle) || !Enum.IsDefined(Solver) || !Enum.IsDefined(ColorMetric) || (SizeMetric is { } size && !Enum.IsDefined(size)) || NodeCount is < 100 or > 10000)
+        if (!Enum.IsDefined(RenderStyle) || !Enum.IsDefined(Solver) || !Enum.IsDefined(ColorMetric) || !Enum.IsDefined(Algorithm) || !Enum.IsDefined(InitialLayout) || (SizeMetric is { } size && !Enum.IsDefined(size)) || NodeCount is < 100 or > 10000)
             throw new ArgumentException("Недопустимый размер сети или способ расчёта/отображения.");
         Check(Theta,.1,1.2,"Приближение Barnes–Hut"); Check(EdgeOpacity,0,1,"Непрозрачность связей"); Check(LineWidth,.5,4,"Толщина линии");
         if (!Enum.IsDefined(EdgeRouting)) throw new ArgumentException("Неизвестный способ группировки связей.");

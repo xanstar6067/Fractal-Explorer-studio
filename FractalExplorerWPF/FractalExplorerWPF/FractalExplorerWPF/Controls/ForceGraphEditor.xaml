@@ -57,16 +57,26 @@
   </UniformGrid>
   <TextBlock x:Name="SimulationInfo" TextWrapping="Wrap"/>
   <UniformGrid Columns="2">
-   <Button Content="Новые позиции" Click="ResetClicked" ToolTip="Тот же граф, начальное расположение по указанному seed"/>
+   <Button Content="Новые позиции" Click="ResetClicked" ToolTip="Тот же граф, расположение заново по выбранному способу (случайное — по seed)"/>
    <Button Content="Вписать граф" Click="FitClicked"/>
   </UniformGrid>
   <TextBlock Text="Seed начального расположения"/>
   <TextBox x:Name="SeedBox" numeric:NumericSpinner.IsEnabled="True" Text="42" TextChanged="Changed"/>
-  <TextBlock Text="Seed применяется кнопкой «Новые позиции». Связи графа не меняются." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <TextBlock Text="Seed применяется кнопкой «Новые позиции» и слегка разводит совпавшие вершины в спектральной раскладке. Связи графа не меняются." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
   <Button x:Name="DimensionButton" Content="Спроецировать на плоскость" Click="DimensionClicked"/>
   <TextBlock x:Name="DimensionInfo" TextWrapping="Wrap"/>
   <Expander Header="Силы и движение" IsExpanded="True"><StackPanel>
-  <TextBlock Text="Расчёт отталкивания"/>
+  <TextBlock Text="Алгоритм укладки"/>
+  <ComboBox x:Name="AlgorithmBox" SelectionChanged="AlgorithmChanged"/>
+  <TextBlock x:Name="AlgorithmInfo" TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <StackPanel x:Name="AtlasPanel" Visibility="Collapsed">
+   <CheckBox x:Name="LinLogCheck" Content="Логарифмическое притяжение (LinLog)" Checked="Changed" Unchecked="Changed" ToolTip="Притяжение растёт как ln(1 + d): сообщества сжимаются плотнее и отделяются друг от друга."/>
+   <CheckBox x:Name="DissuadeCheck" Content="Рассредоточить хабы" Checked="Changed" Unchecked="Changed" ToolTip="Притяжение делится на массу вершины: хабы не стягивают к себе всю сеть, периферия раскрывается."/>
+  </StackPanel>
+  <TextBlock Text="Начальное расположение · применяется сразу" Margin="0,6,0,0"/>
+  <ComboBox x:Name="LayoutBox" SelectionChanged="LayoutChanged"/>
+  <TextBlock x:Name="LayoutInfo" TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <TextBlock Text="Расчёт отталкивания" Margin="0,6,0,0"/>
   <ComboBox x:Name="SolverBox" SelectionChanged="Changed"/>
   <TextBlock Text="θ Barnes–Hut · меньше — точнее"/>
   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
