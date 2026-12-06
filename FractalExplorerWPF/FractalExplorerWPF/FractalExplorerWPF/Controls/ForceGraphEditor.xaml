@@ -51,6 +51,22 @@
    <TextBlock x:Name="GraphFileInfo" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,0"/>
    <TextBlock Text="Свой граф сохраняется вместе с укладкой через общий менеджер сохранений. Импорт: до 10 000 вершин и 200 000 рёбер; петли, повторы, направления и веса отбрасываются." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
   </StackPanel></Expander>
+  <Expander x:Name="GeneratorExpander" Header="Генератор графов"><StackPanel>
+   <TextBlock Text="Семейство"/>
+   <ComboBox x:Name="GenFamilyBox" SelectionChanged="GeneratorFamilyChanged"/>
+   <TextBlock x:Name="GenDescription" TextWrapping="Wrap" Margin="0,4" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+   <TextBlock x:Name="GenLabel0"/><TextBox x:Name="GenInt0" Text="1" numeric:NumericSpinner.IsEnabled="True"/>
+   <TextBlock x:Name="GenLabel1"/><TextBox x:Name="GenInt1" Text="1" numeric:NumericSpinner.IsEnabled="True"/>
+   <TextBlock x:Name="GenLabel2"/><TextBox x:Name="GenInt2" Text="1" numeric:NumericSpinner.IsEnabled="True"/>
+   <TextBlock x:Name="GenRealLabel0"/><TextBox x:Name="GenReal0" Text="0"/>
+   <TextBlock x:Name="GenRealLabel1"/><TextBox x:Name="GenReal1" Text="0"/>
+   <StackPanel x:Name="GenSeedPanel">
+    <TextBlock Text="Seed случайного графа"/>
+    <TextBox x:Name="GenSeedBox" Text="1" numeric:NumericSpinner.IsEnabled="True"/>
+   </StackPanel>
+   <Button x:Name="GenerateButton" Content="Создать граф" Click="GenerateClicked" Margin="0,6,0,0" ToolTip="Заменить граф сгенерированным своим графом. Силы и оформление сохраняются; создание можно отменить."/>
+   <TextBlock x:Name="GenInfo" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,0"/>
+  </StackPanel></Expander>
   <UniformGrid Columns="2" Margin="0,6">
    <Button x:Name="PlayButton" Content="▶ Запустить" Click="PlayClicked"/>
    <Button x:Name="StepButton" Content="Один шаг" Click="StepClicked"/>

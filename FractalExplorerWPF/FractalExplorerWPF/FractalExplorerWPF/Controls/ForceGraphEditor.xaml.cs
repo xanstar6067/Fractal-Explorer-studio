@@ -61,6 +61,7 @@ public partial class ForceGraphEditor : UserControl
         NumericInput.Integer(this,SeedBox,"Seed",int.MinValue,int.MaxValue);
         NumericInput.Integer(this,NeighborhoodBox,"Окружение",0,10);
         NumericInput.Integer(this,VertexGroupBox,"Группа вершины",0,255,active:()=>_state.Graph==KnownGraphKind.Custom && VertexBox.SelectedIndex>0);
+        InitializeGenerators();
         _timer.Tick+=async (_,_)=>
         {
             double elapsed=_clock.Elapsed.TotalSeconds; _clock.Restart();
