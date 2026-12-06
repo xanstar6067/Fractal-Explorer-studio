@@ -20,17 +20,17 @@ internal sealed record ForceGraphGeometry(Vector4[] Nodes, Vector4[] Capsules)
         var capsules=new Vector4[(graph.Count+graph.Edges.Length+s.Particles.Count(p=>p.Pinned)*pinSegments+arrows*barbs)*3];
         int maxDegree=graph.Neighbors.Max(n=>n.Length);
         int maxGroup=graph.Groups.Length==0 ? 1 : Math.Max(1,graph.Groups.Max());
-        var procedure=GraphProcedures.View(s,graph,token);
+        var procedure=GraphProcedures.View(s,graph,token); var marks=GraphMarking.Mask(s);
         var channel=procedure?.Channel ?? GraphAnalysis.ColorChannel(s,graph,token); var scales=GraphAnalysis.SizeScales(s,graph,token);
         float Degree(int i)=>channel is null ? graph.Neighbors[i].Length/(float)Math.Max(maxDegree,1) : channel[i];
         float Group(int i)=>graph.Groups.Length==0 ? 0 : graph.Groups[i]/(float)maxGroup;
         float Id(int i)=>i/(float)Math.Max(graph.Count-1,1);
-        float Emphasis(int i)=>procedure is not null ? procedure.VertexEmphasis[i] : s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distances[i]>=0 && distances[i]<=s.Neighborhood ? 1 : .16f;
+        float Emphasis(int i)=>procedure is not null ? procedure.VertexEmphasis[i] : GraphMarking.Vertex(s,marks,i,s.Selected<0 ? 1 : i==s.Selected || pathVertices.Contains(i) ? 1.5f : distances[i]>=0 && distances[i]<=s.Neighborhood ? 1 : .16f);
 float EdgeEmphasis(int i)
         {
             var e=graph.Edges[i];
-            return procedure is not null ? procedure.EdgeEmphasis[i] : s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f :
-                distances[e.A]>=0 && distances[e.B]>=0 && Math.Max(distances[e.A],distances[e.B])<=s.Neighborhood ? 1 : .16f;
+            return procedure is not null ? procedure.EdgeEmphasis[i] : GraphMarking.Edge(s,marks,e,s.Selected<0 ? 1 : pathEdges.Contains(e) ? 1.5f :
+                distances[e.A]>=0 && distances[e.B]>=0 && Math.Max(distances[e.A],distances[e.B])<=s.Neighborhood ? 1 : .16f);
         }
                 void Set(int i, Vector3 a, Vector3 b, float radius, float degree, float id, float emphasis,float group=0)
         { capsules[i*3]=new(a,radius); capsules[i*3+1]=new(b,0); capsules[i*3+2]=new(degree,id,group,emphasis); }

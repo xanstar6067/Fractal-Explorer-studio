@@ -67,6 +67,8 @@ public sealed record ForceGraphSettings
     public int Selected { get; init; } = -1;
     public int PathTarget { get; init; } = -1;
     public int Neighborhood { get; init; } = 1;
+    /// <summary>Группа отмеченных вершин (индексы по возрастанию, без повторов); отдельна от одной выбранной вершины.</summary>
+    public int[] Marked { get; init; } = [];
     /// <summary>Выбранный алгоритм; источник — выбранная вершина, цель поиска в ширину — вторая вершина.</summary>
     public GraphProcedureKind Procedure { get; init; }
     public int ProcedureStep { get; init; }
@@ -75,7 +77,7 @@ public sealed record ForceGraphSettings
     public GraphParticle[] Checkpoint { get; init; } = [];
     public long CheckpointStep { get; init; }
 
-    public ForceGraphSettings DeepClone() => this with { Particles = [.. Particles], Checkpoint = [.. Checkpoint], CustomGraph = CustomGraph?.DeepClone() };
+    public ForceGraphSettings DeepClone() => this with { Particles = [.. Particles], Checkpoint = [.. Checkpoint], CustomGraph = CustomGraph?.DeepClone(), Marked = [.. Marked] };
     public void Validate()
     {
         if (!Enum.IsDefined(Graph)) throw new ArgumentException("Неизвестный граф.");
@@ -95,6 +97,8 @@ public sealed record ForceGraphSettings
         int count = Core.Graphs.KnownGraphs.Get(this).Count;
         if (Selected < -1 || Selected >= count || PathTarget < -1 || PathTarget >= count)
             throw new ArgumentException("Выбрана отсутствующая вершина.");
+        for (int i = 0; i < Marked.Length; i++)
+            if (Marked[i] < 0 || Marked[i] >= count || (i > 0 && Marked[i] <= Marked[i - 1])) throw new ArgumentException("Отмечены отсутствующие или повторяющиеся вершины.");
         ValidateParticles(Particles); ValidateParticles(Checkpoint);
         void ValidateParticles(GraphParticle[] points)
         {

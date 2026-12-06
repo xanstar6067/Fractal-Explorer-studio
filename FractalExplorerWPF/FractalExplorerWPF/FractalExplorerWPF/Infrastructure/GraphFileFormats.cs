@@ -422,7 +422,7 @@ public static class GraphFileFormats
     /// <summary>Replaces the graph in <paramref name="settings"/>; forces and appearance stay, the layout and checkpoint are new.</summary>
     public static ForceGraphSettings Apply(ForceGraphSettings settings, GraphImport import)
     {
-        var next = settings with { Graph = KnownGraphKind.Custom, CustomGraph = import.Document, Particles = [], Selected = -1, PathTarget = -1,
+        var next = settings with { Graph = KnownGraphKind.Custom, CustomGraph = import.Document, Particles = [], Selected = -1, PathTarget = -1, Marked = [],
             Step = 0, Checkpoint = [], CheckpointStep = 0 };
         if (import.Positions is not { } points) return ForceGraphSimulation.Ready(next);
 

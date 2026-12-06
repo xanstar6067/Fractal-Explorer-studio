@@ -918,6 +918,8 @@
                 <Grid x:Name="SavePreviewLayer" ClipToBounds="True">
                     <Image x:Name="CanvasImage" Stretch="Fill" SnapsToDevicePixels="True"
                            RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Border x:Name="GraphMarquee" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
+                            BorderThickness="1" BorderBrush="{DynamicResource Theme.AccentPrimaryBrush}" Background="#2238A0FF"/>
                     <Border x:Name="GraphSelectionLabel" Visibility="Collapsed" IsHitTestVisible="False"
                             HorizontalAlignment="Left" VerticalAlignment="Top" Padding="5,2" CornerRadius="3"
                             Background="{DynamicResource Theme.PanelBackgroundBrush}">

@@ -569,6 +569,10 @@ public partial class Fractal3DWindow
 
     private void CanvasHost_OnLostMouseCapture(object sender, MouseEventArgs e)
     {
+        if (Kind == Fractal3DKind.ForceGraph && _graphMarqueeActive)
+        {
+            _graphMarqueeActive = false; GraphMarquee.Visibility = Visibility.Collapsed; Mouse.OverrideCursor = null;
+        }
         if (Kind == Fractal3DKind.ForceGraph && GraphEditor.DraggedVertex >= 0)
         {
             GraphEditor.DraggedVertex = -1;

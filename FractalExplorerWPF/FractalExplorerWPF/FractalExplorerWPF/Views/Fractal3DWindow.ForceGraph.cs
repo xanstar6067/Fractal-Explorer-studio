@@ -12,7 +12,9 @@ public partial class Fractal3DWindow
 {
     private Vector3 _graphGrab, _graphDragNormal, _graphDragOffset;
     private Point _graphDragStart;
-    private bool _graphVertexMoved;
+    private bool _graphVertexMoved,_graphGroupDrag,_graphMarqueeActive,_graphMarqueeAdd;
+    private Vector3 _graphLastTarget;
+    private Point _graphMarqueeStart;
     private bool GraphOrbitActive => Kind==Fractal3DKind.ForceGraph && SelectedNavigationMode==Fractal3DNavigationMode.Cad;
     private bool GraphIsMoving => Kind==Fractal3DKind.ForceGraph && (GraphEditor.IsPlaying || GraphEditor.IsVisualPlaying || GraphEditor.DraggedVertex>=0);
     private void OnGraphFrameDisplayed(Fractal3DState state)
@@ -77,7 +79,8 @@ public partial class Fractal3DWindow
     private bool HandleGraphKeyDown(KeyEventArgs e)
     {
         if(!GraphOrbitActive || !CanvasHost.IsKeyboardFocusWithin || Keyboard.Modifiers!=ModifierKeys.None || GraphEditor.DraggedVertex>=0) return false;
-        if(e.Key==Key.Home) GraphFit_OnRequested(this,e);
+        if(e.Key==Key.Escape) GraphEditor.ClearMarked();
+        else if(e.Key==Key.Home) GraphFit_OnRequested(this,e);
         else if(e.Key==Key.F)
         {
             if(GraphEditor.Capture().Selected>=0) GraphFocus_OnRequested(this,e); else GraphCenter_OnRequested(this,e);
@@ -115,6 +118,13 @@ public partial class Fractal3DWindow
         }
         if(hit<0)
         {
+            if((modifiers & ModifierKeys.Shift)!=0 && clickCount<2)
+            {
+                StopCameraMotion(); CanvasHost.Focus();
+                _graphMarqueeActive=true; _graphMarqueeAdd=(modifiers & ModifierKeys.Control)!=0; _graphMarqueeStart=point;
+                UpdateGraphMarquee(point); CanvasHost.CaptureMouse(); Mouse.OverrideCursor=Cursors.Cross;
+                return true;
+            }
             if(!GraphEditor.CanEditTopology || (modifiers & ModifierKeys.Control)==0)
             {
                 if(clickCount>=2) GraphFit_OnRequested(this,EventArgs.Empty);
@@ -132,6 +142,7 @@ public partial class Fractal3DWindow
             return true;
         }
         StopCameraMotion(); CanvasHost.Focus();
+        if((modifiers & ModifierKeys.Control)!=0 && (modifiers & ModifierKeys.Shift)==0) { GraphEditor.ToggleMarked(hit); return true; }
         bool target=(modifiers & ModifierKeys.Shift)!=0;
         GraphEditor.SelectVertex(hit,target);
         if(!target && clickCount>=2) GraphFocus_OnRequested(this,EventArgs.Empty);
@@ -140,7 +151,7 @@ public partial class Fractal3DWindow
             _graphDragStart=point; _graphVertexMoved=false;
             _graphGrab=state.ForceGraph.Particles[hit].Position;
             _graphDragNormal=state.ForceGraph.Flat ? Vector3.UnitZ : Pose.Forward;
-            _graphDragOffset=Vector3.Zero;
+            _graphDragOffset=Vector3.Zero; _graphLastTarget=_graphGrab; _graphGroupDrag=Array.BinarySearch(state.ForceGraph.Marked,hit)>=0;
             if(GraphDragPoint(origin,ray,out var grabbed)) _graphDragOffset=_graphGrab-grabbed;
             GraphEditor.DraggedVertex=hit;
             CanvasHost.CaptureMouse(); Mouse.OverrideCursor=Cursors.Hand;
@@ -162,6 +173,11 @@ public partial class Fractal3DWindow
     }
     internal bool HandleGraphPointerMove(Point cursor,bool leftPressed)
     {
+        if(Kind==Fractal3DKind.ForceGraph && _graphMarqueeActive)
+        {
+            if(!leftPressed) { EndGraphMarquee(cursor,apply:false); return false; }
+            UpdateGraphMarquee(cursor); return true;
+        }
         if(Kind!=Fractal3DKind.ForceGraph || GraphEditor.DraggedVertex<0) return false;
         if(!leftPressed) { EndGraphDrag(); return false; }
         if(!_graphVertexMoved)
@@ -175,18 +191,47 @@ public partial class Fractal3DWindow
         {
             var (x,y,w,h)=ToFramePixel(cursor);
             if(GraphDragPoint(Fractal3DCamera.Position(state),Fractal3DCamera.PixelRay(state,x,y,w,h),out var point))
-                GraphEditor.MoveVertex(GraphEditor.DraggedVertex,point+_graphDragOffset);
+            {
+                var target=point+_graphDragOffset;
+                if(!_graphGroupDrag) GraphEditor.MoveVertex(GraphEditor.DraggedVertex,target);
+                else if(GraphEditor.MoveMarked(target-_graphLastTarget)) _graphLastTarget=target;
+            }
         }
         return true;
     }
     private bool TryGraphMouseUp(MouseButtonEventArgs e)
     {
+        if(Kind==Fractal3DKind.ForceGraph && _graphMarqueeActive && e.ChangedButton==MouseButton.Left)
+        { EndGraphMarquee(e.GetPosition(SavePreviewLayer),apply:true); e.Handled=true; return true; }
         if(Kind!=Fractal3DKind.ForceGraph || GraphEditor.DraggedVertex<0 || e.ChangedButton!=MouseButton.Left) return false;
         EndGraphDrag(); e.Handled=true; return true;
     }
+    private void UpdateGraphMarquee(Point cursor)
+    {
+        double w=SavePreviewLayer.ActualWidth,h=SavePreviewLayer.ActualHeight;
+        double x0=Math.Clamp(Math.Min(_graphMarqueeStart.X,cursor.X),0,w),x1=Math.Clamp(Math.Max(_graphMarqueeStart.X,cursor.X),0,w);
+        double y0=Math.Clamp(Math.Min(_graphMarqueeStart.Y,cursor.Y),0,h),y1=Math.Clamp(Math.Max(_graphMarqueeStart.Y,cursor.Y),0,h);
+        GraphMarquee.Margin=new Thickness(x0,y0,0,0); GraphMarquee.Width=x1-x0; GraphMarquee.Height=y1-y0; GraphMarquee.Visibility=Visibility.Visible;
+    }
+    /// <summary>Завершает рамку: вершины, проекция которых внутри, становятся группой (Ctrl — добавляются к ней). Заслонение не учитывается.</summary>
+    internal void EndGraphMarquee(Point cursor,bool apply)
+    {
+        _graphMarqueeActive=false; GraphMarquee.Visibility=Visibility.Collapsed; CanvasHost.ReleaseMouseCapture(); Mouse.OverrideCursor=null;
+        if(!apply || !TryCaptureState(out var state)) return;
+        state.ForceGraph=GraphEditor.DisplayedOrCurrent;
+        double w=SavePreviewLayer.ActualWidth,h=SavePreviewLayer.ActualHeight; var pose=Fractal3DCamera.Pose(state);
+        bool click=Math.Abs(cursor.X-_graphMarqueeStart.X)<SystemParameters.MinimumHorizontalDragDistance && Math.Abs(cursor.Y-_graphMarqueeStart.Y)<SystemParameters.MinimumVerticalDragDistance;
+        if(click) { if(!_graphMarqueeAdd) GraphEditor.ClearMarked(); return; }
+        var inside=GraphMarking.InRectangle(state.ForceGraph,p=>
+        {
+            if(Vector3.Dot(p-pose.Position,pose.Forward)<=0) return null;
+            var (x,y)=Fractal3DCamera.Project(pose,state.FieldOfView,p,w,h); return (x,y);
+        },_graphMarqueeStart.X,_graphMarqueeStart.Y,cursor.X,cursor.Y);
+        GraphEditor.MarkVertices(inside,_graphMarqueeAdd);
+    }
     private void EndGraphDrag()
     {
-        GraphEditor.DraggedVertex=-1; CanvasHost.ReleaseMouseCapture(); Mouse.OverrideCursor=null;
+        _graphGroupDrag=false; GraphEditor.DraggedVertex=-1; CanvasHost.ReleaseMouseCapture(); Mouse.OverrideCursor=null;
         ScheduleRender(immediate:true);
     }
 }

@@ -94,7 +94,7 @@ public partial class ForceGraphEditor
         // Keep current forces and appearance. Restore the edited graph and its exact layout.
         LoadCore(current with { Graph=previous.Graph,CustomGraph=previous.CustomGraph,NodeCount=previous.NodeCount,Flat=previous.Flat,
             Particles=previous.Particles,Checkpoint=previous.Checkpoint,CheckpointStep=previous.CheckpointStep,Step=previous.Step,
-            Selected=previous.Selected,PathTarget=previous.PathTarget },true);
+            Selected=previous.Selected,PathTarget=previous.PathTarget,Marked=previous.Marked },true);
         SettingsChanged?.Invoke(this,EventArgs.Empty);
     }
     private void NewGraphClicked(object sender,RoutedEventArgs e)=>EditGraph(GraphEditing.New,fit:true);

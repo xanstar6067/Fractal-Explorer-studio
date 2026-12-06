@@ -164,7 +164,28 @@
   <ComboBox VirtualizingStackPanel.IsVirtualizing="True" ScrollViewer.CanContentScroll="True" x:Name="TargetBox" SelectionChanged="SelectionChanged"/>
   <TextBlock x:Name="PathInfo" TextWrapping="Wrap"/>
   <Button Content="Снять выделение" Click="ClearSelectionClicked"/>
-  <TextBlock Text="ЛКМ по сфере: выбрать и переместить. Shift + ЛКМ: конец пути. По фону или с Alt — вращение вокруг центра без крена. ПКМ / средняя: перенос. Колесо: зум к центру. Двойной щелчок по вершине / F: фокус, по фону / Home: вписать граф." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  <TextBlock Text="ЛКМ по сфере: выбрать и переместить. Shift + ЛКМ по вершине: конец пути. По фону или с Alt — вращение вокруг центра без крена. ПКМ / средняя: перенос. Колесо: зум к центру. Двойной щелчок по вершине / F: фокус, по фону / Home: вписать граф." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+ </StackPanel></Expander>
+ <Expander x:Name="GroupExpander" Header="Группа вершин" IsExpanded="True"><StackPanel>
+  <TextBlock x:Name="MarkInfo" TextWrapping="Wrap"/>
+  <UniformGrid Columns="2">
+   <Button x:Name="MarkAllButton" Content="Все" Click="MarkAllClicked"/>
+   <Button x:Name="MarkClearButton" Content="Очистить" Click="MarkClearClicked"/>
+   <Button x:Name="MarkInvertButton" Content="Инвертировать" Click="MarkInvertClicked"/>
+   <Button x:Name="MarkToggleButton" Content="Вершина ± в группе" Click="MarkToggleClicked" ToolTip="Добавить выбранную вершину в группу или убрать её."/>
+   <Button x:Name="MarkGrowButton" Content="+ Соседи" Click="MarkGrowClicked" ToolTip="Добавить всех соседей отмеченных вершин."/>
+   <Button x:Name="MarkBorderButton" Content="Только граница" Click="MarkBorderClicked" ToolTip="Оставить отмеченные вершины, у которых есть сосед вне группы."/>
+   <Button x:Name="MarkComponentButton" Content="Компонента выбранной" Click="MarkComponentClicked" ToolTip="Отметить все вершины, достижимые из выбранной."/>
+   <Button x:Name="MarkPinButton" Content="Закрепить" Click="MarkPinClicked"/>
+  </UniformGrid>
+  <TextBlock Text="Группа цвета 0–255 для отмеченных" Margin="0,6,0,0"/>
+  <TextBox x:Name="MarkGroupBox" Text="0" numeric:NumericSpinner.IsEnabled="True"/>
+  <UniformGrid Columns="1">
+   <Button x:Name="MarkGroupButton" Content="Назначить группу цвета" Click="MarkGroupClicked"/>
+   <Button x:Name="MarkKeepButton" Content="Оставить только отмеченные" Click="MarkKeepClicked" ToolTip="Удалить остальные вершины; сохраняются связи внутри группы."/>
+   <Button x:Name="MarkDeleteButton" Content="Удалить отмеченные" Click="MarkDeleteClicked"/>
+  </UniformGrid>
+  <TextBlock Text="Shift + рамка по фону: выбрать вершины внутри (Ctrl — добавить к группе). Ctrl + ЛКМ по вершине: добавить в группу или убрать. Перетаскивание отмеченной вершины двигает всю группу. Esc очищает группу." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
  </StackPanel></Expander>
  <Expander x:Name="AnalysisExpander" Header="Анализ графа" IsExpanded="False" Expanded="AnalysisExpanderChanged"><StackPanel>
   <TextBlock Text="Цвет вершин по" Margin="0,6,0,0"/>

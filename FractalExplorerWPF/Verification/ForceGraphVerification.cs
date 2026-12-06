@@ -130,6 +130,7 @@ internal static partial class Program
         VerifyGraphGenerators();
         VerifyGraphProcedures();
         await VerifyGraphDirectedAsync(args);
+        await VerifyGraphSelectionAsync(args);
         await VerifyGraphGlowAsync(args);
         await VerifyGraphPresetsAsync(args);
         Console.WriteLine("PASS (force-graph): topology, deterministic dynamics, pins, paths, exact continuation, UI, numeric input, GPU and cache.");

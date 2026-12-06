@@ -62,7 +62,7 @@ public partial class ForceGraphEditor : UserControl
         NumericInput.Integer(this,SeedBox,"Seed",int.MinValue,int.MaxValue);
         NumericInput.Integer(this,NeighborhoodBox,"Окружение",0,10);
         NumericInput.Integer(this,VertexGroupBox,"Группа вершины",0,255,active:()=>_state.Graph==KnownGraphKind.Custom && VertexBox.SelectedIndex>0);
-        InitializeGenerators(); InitializeProcedures();
+        InitializeGenerators(); InitializeProcedures(); InitializeMarking();
         _timer.Tick+=async (_,_)=>
         {
             double elapsed=_clock.Elapsed.TotalSeconds; _clock.Restart();
@@ -173,7 +173,7 @@ public partial class ForceGraphEditor : UserControl
         int[] path=graph.ShortestPath(selected,target);
         PathInfo.Text=selected<0 || target<0 ? "Выберите две вершины для поиска пути." : path.Length==0 ? "Путь отсутствует." : $"Длина: {path.Length-1}\n{string.Join(" → ",path.Take(64).Select(i=>graph.Ids.Length==0 ? i : graph.Ids[i]))+(path.Length>64 ? "…" : "")}";
         RestoreButton.IsEnabled=_state.Checkpoint.Length>0;
-        RefreshAnalysis(graph,selected); RefreshProcedure(graph);
+        RefreshAnalysis(graph,selected); RefreshProcedure(graph); RefreshMarking(graph,selected);
     }
     private void Changed(object sender,RoutedEventArgs e)
     {
@@ -232,7 +232,7 @@ public partial class ForceGraphEditor : UserControl
         int kind=GraphBox.SelectedIndex;
         EditGraph(s=>(KnownGraphKind)kind==KnownGraphKind.Custom ? GraphEditing.New(s) : ForceGraphSimulation.Initialize(s with {
             Graph=(KnownGraphKind)kind,CustomGraph=null,NodeCount=KnownGraphs.IsScalable((KnownGraphKind)kind) ? int.Parse(SizeBox.Text,CultureInfo.InvariantCulture) : s.NodeCount,
-            Particles=[],Checkpoint=[],Selected=-1,PathTarget=-1,Step=0,CheckpointStep=0 }),fit:true);
+            Particles=[],Checkpoint=[],Selected=-1,PathTarget=-1,Marked=[],Step=0,CheckpointStep=0 }),fit:true);
     }
     private void SizeClicked(object sender,RoutedEventArgs e)=>RebuildGraph();
     internal async Task AdvanceElapsedAsync(double elapsed)
@@ -273,20 +273,18 @@ public partial class ForceGraphEditor : UserControl
         {
             var s=Capture(); int dragged=DraggedVertex;
             var input=s;
-            if(dragged>=0)
+            // Перетаскивая вершину группы, держим всю группу: она неподвижна для сил, как одна вершина.
+            int[] held=dragged<0 ? [] : Array.BinarySearch(s.Marked,dragged)>=0 ? s.Marked : [dragged];
+            if(held.Length>0)
             {
                 var particles=(GraphParticle[])s.Particles.Clone();
-                particles[dragged]=particles[dragged] with { Pinned=true,VX=0,VY=0,VZ=0 };
+                foreach(int i in held) particles[i]=particles[i] with { Pinned=true,VX=0,VY=0,VZ=0 };
                 input=s with { Particles=particles };
             }
             var watch=Stopwatch.StartNew();
             var next=await Task.Run(()=>ForceGraphSimulation.Advance(input,steps,cancellation.Token));
             _stepMilliseconds=watch.Elapsed.TotalMilliseconds/Math.Max(1,steps);
-            if(dragged>=0)
-            {
-                var particles=next.Particles;
-                particles[dragged]=particles[dragged] with { Pinned=s.Particles[dragged].Pinned };
-            }
+            foreach(int i in held) next.Particles[i]=next.Particles[i] with { Pinned=s.Particles[i].Pinned };
             if(revision!=_revision) return;
             _state=next with { GlowTime=_state.GlowTime };
             if(!IsPlaying || Environment.TickCount64-_lastUiRefresh>=120) { Refresh(); _lastUiRefresh=Environment.TickCount64; }

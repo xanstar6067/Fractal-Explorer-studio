@@ -8,7 +8,7 @@ public static class GraphEditing
 {
     public static ForceGraphSettings New(ForceGraphSettings settings) => settings with {
         Graph=KnownGraphKind.Custom, CustomGraph=new(), Particles=[GraphParticle.At(Vector3.Zero)],
-        Selected=0, PathTarget=-1, Step=0, Checkpoint=[], CheckpointStep=0 };
+        Selected=0, PathTarget=-1, Marked=[], Step=0, Checkpoint=[], CheckpointStep=0 };
 
     public static ForceGraphSettings Copy(ForceGraphSettings settings)
     {
@@ -52,6 +52,7 @@ public static class GraphEditing
             Vertices=document.Vertices.Where((_,i)=>i!=index).ToArray(),
             Edges=document.Edges.Where(e=>e.Source!=id && e.Target!=id).ToArray() },
             Particles=settings.Particles.Where((_,i)=>i!=index).ToArray(), Selected=Remap(settings.Selected), PathTarget=Remap(settings.PathTarget),
+            Marked=settings.Marked.Where(m=>m!=index).Select(m=>m>index ? m-1 : m).ToArray(),
             Checkpoint=[], CheckpointStep=0 };
     }
 
