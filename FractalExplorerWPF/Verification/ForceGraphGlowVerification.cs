@@ -44,7 +44,7 @@ internal static partial class Program
         var legacy=JsonSerializer.Deserialize<ForceGraphSettings>("{}")!; legacy.Validate();
         Check(legacy.RenderStyle==GraphRenderStyle.Fast,"Old saves keep their original render style.");
         Check(Fractal3DCatalog.GetPresets(Fractal3DKind.ForceGraph).Count(p=>p.ForceGraph.RenderStyle==GraphRenderStyle.Glow)==3,"Three prepared glow compositions.");
-        var previewEditor=new ForceGraphEditor(); previewEditor.Load(settings);
+        var previewEditor=new ForceGraphEditor(); previewEditor.Load(settings); previewEditor.ShowTab(3);
         previewEditor.Measure(new Size(370,double.PositiveInfinity)); previewEditor.Arrange(new Rect(0,0,370,previewEditor.DesiredSize.Height)); previewEditor.UpdateLayout();
         var panel=(FrameworkElement)previewEditor.FindName("GlowPanel");
         var drawing=new System.Windows.Media.DrawingVisual();

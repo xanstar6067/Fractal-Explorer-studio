@@ -164,6 +164,21 @@ internal static partial class Program
             Check(advanced[0].Position == held[0].Position && advanced[1].Position == held[1].Position && advanced[0].Pinned == held[0].Pinned && advanced[1].Pinned == held[1].Pinned &&
                 Enumerable.Range(2, 8).Any(i => advanced[i].Position != held[i].Position), "While a member is held the forces keep the whole group in place and restore its pins.");
 
+            // Вкладки панели: один раздел виден, остальные остаются в дереве; кнопки запуска доступны всегда.
+            FrameworkElement Part(string name) => (FrameworkElement)editor.FindName(name);
+            string[] panels = ["TabGraphPanel", "TabLayoutPanel", "TabSelectPanel", "TabViewPanel"];
+            for (int tab = 0; tab < ForceGraphEditor.TabCount; tab++)
+            {
+                editor.ShowTab(tab);
+                Check(editor.ActiveTab == tab && panels.Select((n, i) => (Part(n).Visibility == Visibility.Visible) == (i == tab)).All(v => v), $"Only tab {tab} is visible.");
+                Check(((RadioButton)Part(new[] { "TabGraphButton", "TabLayoutButton", "TabSelectButton", "TabViewButton" }[tab])).IsChecked == true && Part("PlayButton").Visibility == Visibility.Visible && Part("PlayButton").Parent is not null, $"Tab {tab}: button checked, play controls always shown.");
+            }
+            Check(new[] { ("TabGraphPanel", "TopologyExpander"), ("TabGraphPanel", "GeneratorExpander"), ("TabSelectPanel", "GroupExpander"), ("TabSelectPanel", "AnalysisExpander"), ("TabSelectPanel", "ProcedureExpander"), ("TabViewPanel", "DisplayExpander") }
+                .All(pair => Part(pair.Item2).Parent == Part(pair.Item1)), "Each section sits in its tab.");
+            ((RadioButton)Part("TabSelectButton")).IsChecked = true; Check(editor.ActiveTab == 2 && Part("TabSelectPanel").Visibility == Visibility.Visible, "Clicking a tab button switches the tab.");
+            editor.ShowTab(99); Check(editor.ActiveTab == ForceGraphEditor.TabCount - 1, "A wrong tab number is clamped.");
+            editor.ShowTab(0);
+
             // Кнопки панели.
             editor.MarkVertices([1], add: false); Click("MarkGrowButton");
             Check(editor.MarkedVertices.Length == 1 + KnownGraphs.Get(editor.Capture()).Neighbors[1].Length, "The panel grows the group by neighbors.");

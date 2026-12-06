@@ -14,6 +14,18 @@
   <TextBlock x:Name="GraphInfo" TextWrapping="Wrap" Margin="0,4"/>
   <TextBlock x:Name="Description" TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
   <Button x:Name="GlowStyleButton" Content="✦ Сияющая сеть" Click="GlowClicked" ToolTip="Включить светящиеся связи, пучки и импульсы. Настройки — в разделе «Отображение»."/>
+  <UniformGrid Columns="2" Margin="0,6">
+   <Button x:Name="PlayButton" Content="▶ Запустить" Click="PlayClicked"/>
+   <Button x:Name="StepButton" Content="Один шаг" Click="StepClicked"/>
+  </UniformGrid>
+  <TextBlock x:Name="SimulationInfo" TextWrapping="Wrap"/>
+  <UniformGrid x:Name="TabStrip" Columns="4" Margin="0,6">
+   <RadioButton x:Name="TabGraphButton" GroupName="ForceGraphTabs" Content="Граф" IsChecked="True" Checked="TabChecked" Style="{StaticResource ThemeToggleButtonStyle}" Padding="4,3" MinHeight="26" ToolTip="Редактор и генератор графов"/>
+   <RadioButton x:Name="TabLayoutButton" GroupName="ForceGraphTabs" Content="Укладка" Checked="TabChecked" Style="{StaticResource ThemeToggleButtonStyle}" Padding="4,3" MinHeight="26" ToolTip="Силы, проекция и контрольная точка"/>
+   <RadioButton x:Name="TabSelectButton" GroupName="ForceGraphTabs" Content="Выбор" Checked="TabChecked" Style="{StaticResource ThemeToggleButtonStyle}" Padding="4,3" MinHeight="26" ToolTip="Вершина, группа, анализ и алгоритмы"/>
+   <RadioButton x:Name="TabViewButton" GroupName="ForceGraphTabs" Content="Вид" Checked="TabChecked" Style="{StaticResource ThemeToggleButtonStyle}" Padding="4,3" MinHeight="26" ToolTip="Отображение, цвет и сияющая сеть"/>
+  </UniformGrid>
+  <StackPanel x:Name="TabGraphPanel">
   <Expander x:Name="TopologyExpander" Header="Редактор графа" IsExpanded="True"><StackPanel>
    <UniformGrid Columns="2">
     <Button x:Name="NewGraphButton" Content="Новый граф" Click="NewGraphClicked" ToolTip="Начать с одной вершины. Текущий граф можно вернуть отменой."/>
@@ -76,33 +88,8 @@
    <Button x:Name="GenerateButton" Content="Создать граф" Click="GenerateClicked" Margin="0,6,0,0" ToolTip="Заменить граф сгенерированным своим графом. Силы и оформление сохраняются; создание можно отменить."/>
    <TextBlock x:Name="GenInfo" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,0"/>
   </StackPanel></Expander>
-  <Expander x:Name="ProcedureExpander" Header="Алгоритмы на графе"><StackPanel>
-   <TextBlock Text="Алгоритм"/>
-   <ComboBox x:Name="ProcedureBox" SelectionChanged="ProcedureChanged"/>
-   <TextBlock x:Name="ProcedureDescription" TextWrapping="Wrap" Margin="0,4" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
-   <StackPanel x:Name="ProcedurePanel" Visibility="Collapsed">
-    <UniformGrid Columns="5">
-     <Button x:Name="ProcStartButton" Content="⏮" Click="ProcStartClicked" ToolTip="В начало"/>
-     <Button x:Name="ProcBackButton" Content="◀" Click="ProcBackClicked" ToolTip="Шаг назад"/>
-     <Button x:Name="ProcPlayButton" Content="▶▶" Click="ProcPlayClicked" ToolTip="Воспроизвести или остановить"/>
-     <Button x:Name="ProcForwardButton" Content="▶" Click="ProcForwardClicked" ToolTip="Шаг вперёд"/>
-     <Button x:Name="ProcEndButton" Content="⏭" Click="ProcEndClicked" ToolTip="В конец"/>
-    </UniformGrid>
-    <TextBlock x:Name="ProcStepLabel" Text="Шаг" Margin="0,4,0,0"/>
-    <TextBox x:Name="ProcStepBox" Text="0" numeric:NumericSpinner.IsEnabled="True"/>
-    <TextBlock Text="Скорость воспроизведения · шагов в секунду"/>
-    <TextBox x:Name="ProcSpeedBox" Text="5" numeric:NumericSpinner.IsEnabled="True"/>
-    <TextBlock x:Name="ProcMessage" TextWrapping="Wrap" Margin="0,6,0,0" FontWeight="SemiBold"/>
-    <TextBlock x:Name="ProcStats" TextWrapping="Wrap" Margin="0,2,0,0"/>
-    <Button x:Name="ProcStopButton" Content="Выключить алгоритм" Click="ProcStopClicked" Margin="0,6,0,0" ToolTip="Вернуть обычную окраску и подсветку."/>
-   </StackPanel>
-   <TextBlock Text="Источник — выбранная вершина (если не выбрана, первая); цель поиска в ширину — вторая вершина из «Исследование». Шаги можно проходить назад; кадр, шаг и алгоритм сохраняются вместе с графом." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
-  </StackPanel></Expander>
-  <UniformGrid Columns="2" Margin="0,6">
-   <Button x:Name="PlayButton" Content="▶ Запустить" Click="PlayClicked"/>
-   <Button x:Name="StepButton" Content="Один шаг" Click="StepClicked"/>
-  </UniformGrid>
-  <TextBlock x:Name="SimulationInfo" TextWrapping="Wrap"/>
+  </StackPanel>
+  <StackPanel x:Name="TabLayoutPanel" Visibility="Collapsed">
   <UniformGrid Columns="2">
    <Button Content="Новые позиции" Click="ResetClicked" ToolTip="Тот же граф, расположение заново по выбранному способу (случайное — по seed)"/>
    <Button Content="Вписать граф" Click="FitClicked"/>
@@ -150,6 +137,13 @@
  <Slider x:Name="LengthSlider" Minimum="0.05" Maximum="2" Margin="0,0,8,0"/>
  <TextBox x:Name="LengthBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
 </StackPanel></Expander>
+ <Expander Header="Контрольная точка" IsExpanded="True"><StackPanel>
+ <Button Content="Запомнить эксперимент" Click="CheckpointClicked"/>
+ <Button x:Name="RestoreButton" Content="Вернуться к контрольной точке" Click="RestoreClicked"/>
+ <TextBlock Text="Позиции, скорости, закрепления и шаг. Параметры сил и камера остаются текущими. Полное состояние сохраняется общим менеджером сохранений." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+ </StackPanel></Expander>
+  </StackPanel>
+  <StackPanel x:Name="TabSelectPanel" Visibility="Collapsed">
  <Expander Header="Исследование" IsExpanded="True"><StackPanel>
   <TextBlock Text="Вершина · ввод номера для поиска" Margin="0,6,0,0"/>
   <ComboBox VirtualizingStackPanel.IsVirtualizing="True" ScrollViewer.CanContentScroll="True" x:Name="VertexBox" IsEditable="True" IsTextSearchEnabled="True" SelectionChanged="SelectionChanged"/>
@@ -209,6 +203,30 @@
   <TextBlock x:Name="SelectedMetrics" TextWrapping="Wrap" Margin="0,8,0,0"/>
   <TextBlock Text="Центральности и сообщества не зависят от положения вершин. Для сетей больше 1 000 вершин близость, посредничество и пути считаются от фиксированной выборки источников — это приближение." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
  </StackPanel></Expander>
+  <Expander x:Name="ProcedureExpander" Header="Алгоритмы на графе"><StackPanel>
+   <TextBlock Text="Алгоритм"/>
+   <ComboBox x:Name="ProcedureBox" SelectionChanged="ProcedureChanged"/>
+   <TextBlock x:Name="ProcedureDescription" TextWrapping="Wrap" Margin="0,4" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+   <StackPanel x:Name="ProcedurePanel" Visibility="Collapsed">
+    <UniformGrid Columns="5">
+     <Button x:Name="ProcStartButton" Content="⏮" Click="ProcStartClicked" ToolTip="В начало"/>
+     <Button x:Name="ProcBackButton" Content="◀" Click="ProcBackClicked" ToolTip="Шаг назад"/>
+     <Button x:Name="ProcPlayButton" Content="▶▶" Click="ProcPlayClicked" ToolTip="Воспроизвести или остановить"/>
+     <Button x:Name="ProcForwardButton" Content="▶" Click="ProcForwardClicked" ToolTip="Шаг вперёд"/>
+     <Button x:Name="ProcEndButton" Content="⏭" Click="ProcEndClicked" ToolTip="В конец"/>
+    </UniformGrid>
+    <TextBlock x:Name="ProcStepLabel" Text="Шаг" Margin="0,4,0,0"/>
+    <TextBox x:Name="ProcStepBox" Text="0" numeric:NumericSpinner.IsEnabled="True"/>
+    <TextBlock Text="Скорость воспроизведения · шагов в секунду"/>
+    <TextBox x:Name="ProcSpeedBox" Text="5" numeric:NumericSpinner.IsEnabled="True"/>
+    <TextBlock x:Name="ProcMessage" TextWrapping="Wrap" Margin="0,6,0,0" FontWeight="SemiBold"/>
+    <TextBlock x:Name="ProcStats" TextWrapping="Wrap" Margin="0,2,0,0"/>
+    <Button x:Name="ProcStopButton" Content="Выключить алгоритм" Click="ProcStopClicked" Margin="0,6,0,0" ToolTip="Вернуть обычную окраску и подсветку."/>
+   </StackPanel>
+   <TextBlock Text="Источник — выбранная вершина (если не выбрана, первая); цель поиска в ширину — вторая вершина из «Исследование». Шаги можно проходить назад; кадр, шаг и алгоритм сохраняются вместе с графом." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+  </StackPanel></Expander>
+  </StackPanel>
+  <StackPanel x:Name="TabViewPanel" Visibility="Collapsed">
  <Expander x:Name="DisplayExpander" Header="Отображение" IsExpanded="True"><StackPanel>
   <ComboBox x:Name="RenderStyleBox" SelectionChanged="Changed"/>
   <TextBlock Text="Быстрый: сферы и линии. Объёмный: трубки и освещение. Сияющая сеть: тонкие светящиеся волокна, пучки и импульсы." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
@@ -248,11 +266,7 @@
  <TextBox x:Name="EdgeRadiusBox" Grid.Column="1" numeric:NumericSpinner.IsEnabled="True" TextChanged="Changed"/></Grid>
 <TextBlock Text="Цвет: показатель вершины (по умолчанию степень), номер или заданная группа; показатели и размер — в разделе «Анализ графа». Ярко — выбор и путь. Радиусы заданы в координатах графа; толщина быстрых линий — в пикселях." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
  </StackPanel></Expander>
- <Expander Header="Контрольная точка" IsExpanded="True"><StackPanel>
- <Button Content="Запомнить эксперимент" Click="CheckpointClicked"/>
- <Button x:Name="RestoreButton" Content="Вернуться к контрольной точке" Click="RestoreClicked"/>
- <TextBlock Text="Позиции, скорости, закрепления и шаг. Параметры сил и камера остаются текущими. Полное состояние сохраняется общим менеджером сохранений." TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
- </StackPanel></Expander>
+  </StackPanel>
  <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="{DynamicResource Theme.ErrorBrush}" Margin="0,6"/>
  </StackPanel>
 </UserControl>
