@@ -119,6 +119,8 @@ internal static partial class Program
                 if (group == "mcmullen") return;
                 if (group is "all" or "rauzy") await VerifyRauzyAsync(args);
                 if (group == "rauzy") return;
+                if (group is "all" or "spidron") await VerifySpidronAsync(args);
+                if (group == "spidron") return;
                 if (group is "all" or "percolation") await VerifyPercolationAsync(args);
                 if (group == "percolation") return;
                 if (group == "transcendental-rays")

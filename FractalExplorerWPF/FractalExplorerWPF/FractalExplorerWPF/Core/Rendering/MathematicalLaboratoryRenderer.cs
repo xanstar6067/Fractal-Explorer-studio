@@ -46,7 +46,14 @@ public static class MathematicalLaboratoryRenderer
             MathematicalLaboratoryKind.StochasticMotion or MathematicalLaboratoryKind.KleinianSchottky
             ? LineSampling.Fine
             : LineSampling.Standard;
-        var canvas = new LaboratoryCanvas(width, height, state, lines);
+        // Spidrons apply rotation to the mesh before orthographic projection.
+        var canvasState = state;
+        if (state.Kind == MathematicalLaboratoryKind.Spidron)
+        {
+            canvasState = state.Clone();
+            canvasState.Rotation = 0;
+        }
+        var canvas = new LaboratoryCanvas(width, height, canvasState, lines);
         canvas.Clear(state.BackgroundColor);
         progress?.Report(6);
         switch (state.Kind)
@@ -101,6 +108,9 @@ public static class MathematicalLaboratoryRenderer
                 break;
             case MathematicalLaboratoryKind.Rauzy:
                 RauzyLaboratory.Render(canvas, state, token, progress);
+                break;
+            case MathematicalLaboratoryKind.Spidron:
+                SpidronLaboratory.Render(canvas, state, token);
                 break;
         }
         progress?.Report(98);

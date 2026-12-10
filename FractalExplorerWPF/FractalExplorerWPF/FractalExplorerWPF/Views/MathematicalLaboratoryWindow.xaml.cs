@@ -110,6 +110,8 @@ public partial class MathematicalLaboratoryWindow : Window
 
         if (LaboratoryKind == MathematicalLaboratoryKind.Percolation)
             return $"{state.PrimaryValue} × {state.PrimaryValue} · p: {state.Parameter:G7} · Seed: {state.TertiaryValue}";
+        if (IsSpidron)
+            return $"Поясов: {state.PrimaryValue} · Складка: {state.Parameter:G5} % · Наклон: {state.TertiaryValue}°";
 
         return $"{_definition.PrimaryLabel}: {state.PrimaryValue:N0} · " +
                $"{_definition.SecondaryLabel}: {state.SecondaryValue:N0} · " +
@@ -125,8 +127,11 @@ public partial class MathematicalLaboratoryWindow : Window
                 $"«{_definition.PrimaryLabel}»: допустимы значения {_definition.PrimaryMinimum:N0}–{_definition.PrimaryMaximum:N0}.");
         if (!int.TryParse(SecondaryBox.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int secondary) ||
             secondary < _definition.SecondaryMinimum || secondary > _definition.SecondaryMaximum)
-            throw new InvalidOperationException(
+        {
+            if (IsSpidron && ModeBox.SelectedIndex == 1) secondary = _definition.SecondaryMinimum;
+            else throw new InvalidOperationException(
                 $"«{_definition.SecondaryLabel}»: допустимы значения {_definition.SecondaryMinimum:N0}–{_definition.SecondaryMaximum:N0}.");
+        }
         if (!int.TryParse(TertiaryBox.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int tertiary) ||
             tertiary < _definition.TertiaryMinimum || tertiary > _definition.TertiaryMaximum)
             throw new InvalidOperationException(
@@ -235,6 +240,7 @@ public partial class MathematicalLaboratoryWindow : Window
             ((FrameworkElement)SecondaryBox.Parent).Visibility = Visibility.Collapsed;
             AnimateCheck.Content = "Анимация заполнения p";
         }
+        if (IsSpidron) ConfigureSpidronControls();
         ClearInputButton.Visibility = LaboratoryKind is MathematicalLaboratoryKind.CircleInversion
             or MathematicalLaboratoryKind.FourierEpicycles
             or MathematicalLaboratoryKind.VoronoiLloyd ? Visibility.Visible : Visibility.Collapsed;
@@ -253,12 +259,14 @@ public partial class MathematicalLaboratoryWindow : Window
             or MathematicalLaboratoryKind.KnotStudio
             or MathematicalLaboratoryKind.StochasticMotion
             or MathematicalLaboratoryKind.Rauzy
+            or MathematicalLaboratoryKind.Spidron
             or MathematicalLaboratoryKind.KleinianSchottky ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Parameter_OnChanged(object sender, EventArgs e)
     {
         if (_syncing) return;
+        if (IsSpidron && ReferenceEquals(sender, ParameterBox)) PauseSpidron();
         if (ReferenceEquals(sender, ModeBox)) ApplyModeDefaults();
         UpdateModeUi();
         if (LaboratoryKind == MathematicalLaboratoryKind.Percolation) PercolationPanel.ClearStatistics();
@@ -321,6 +329,7 @@ public partial class MathematicalLaboratoryWindow : Window
             or MathematicalLaboratoryKind.VoronoiLloyd
             or MathematicalLaboratoryKind.KnotStudio
             or MathematicalLaboratoryKind.Rauzy
+            or MathematicalLaboratoryKind.Spidron
             or MathematicalLaboratoryKind.KleinianSchottky;
         if (LaboratoryKind == MathematicalLaboratoryKind.Percolation &&
             ReadDouble(ParameterBox.Text, out double probability) && double.IsFinite(probability) &&
@@ -328,7 +337,9 @@ public partial class MathematicalLaboratoryWindow : Window
             PercolationPanel.SetParameters(ModeBox.SelectedIndex, probability, coloring);
         if (LaboratoryKind == MathematicalLaboratoryKind.Rauzy)
             TertiaryBox.IsEnabled = ModeBox.SelectedIndex == 4;
-        if (LaboratoryKind == MathematicalLaboratoryKind.Percolation)
+        if (IsSpidron)
+            UpdateSpidronControls();
+        else if (LaboratoryKind == MathematicalLaboratoryKind.Percolation)
         {
             ShowGuidesCheck.Content = "Границы ячеек при увеличении";
             FilledCheck.Content = "Показывать кратчайший сквозной путь";
@@ -457,6 +468,9 @@ public partial class MathematicalLaboratoryWindow : Window
                 case MathematicalLaboratoryKind.Rauzy:
                     _phase = (_phase + 0.025) % 1;
                     break;
+                case MathematicalLaboratoryKind.Spidron:
+                    AdvanceSpidron();
+                    break;
                 case MathematicalLaboratoryKind.KnotStudio:
                 case MathematicalLaboratoryKind.KleinianSchottky:
                     _phase = (_phase + 0.012) % 1;
@@ -515,19 +529,23 @@ public partial class MathematicalLaboratoryWindow : Window
         CancellationToken token = _renderCts.Token;
         _rendering = true;
         CancelButton.IsEnabled = true;
-        RenderBadge.Visibility = Visibility.Visible;
-        ProgressBar.Value = 0;
-        ProgressText.Text = "Подготовка…";
+        bool showProgress = !IsSpidron || !state.Animate;
+        if (showProgress)
+        {
+            RenderBadge.Visibility = Visibility.Visible;
+            ProgressBar.Value = 0;
+            ProgressText.Text = "Подготовка…";
+        }
         var stopwatch = Stopwatch.StartNew();
         try
         {
             RenderSurfaceMetrics surface = RenderSurfaceMetrics.Measure(CanvasHost);
-            var progress = new Progress<int>(value =>
+            var progress = showProgress ? new Progress<int>(value =>
             {
                 ProgressBar.Value = value;
                 ProgressText.Text = $"Построение: {value}%";
                 RenderBadgeText.Text = $"{value}%";
-            });
+            }) : null;
             var statistics = new Progress<PercolationStatistics>(value =>
             {
                 if (!token.IsCancellationRequested) PercolationPanel.SetStatistics(value, state.PrimaryValue);
@@ -539,7 +557,7 @@ public partial class MathematicalLaboratoryWindow : Window
             _renderedCenterX = state.ViewCenterX;
             _renderedCenterY = state.ViewCenterY;
             _renderedZoom = state.Zoom;
-            _renderedRotation = state.Rotation;
+            _renderedRotation = IsSpidron ? 0 : state.Rotation;
             _hasRenderedFrame = true;
             UpdatePreviewTransform();
             ProgressBar.Value = 100;
@@ -602,10 +620,16 @@ public partial class MathematicalLaboratoryWindow : Window
         ScheduleRender();
     }
 
-    private void Saves_OnClick(object sender, RoutedEventArgs e) { NumericInput.CommitAll(this); SaveManagerWindow.Open(this, SaveManagerConfigurations.ForMathematicalLaboratory(this, _saveStore)); }
+    private void Saves_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (IsSpidron) PauseSpidron();
+        NumericInput.CommitAll(this);
+        SaveManagerWindow.Open(this, SaveManagerConfigurations.ForMathematicalLaboratory(this, _saveStore));
+    }
 
     private void Export_OnClick(object sender, RoutedEventArgs e)
     {
+        if (IsSpidron) PauseSpidron();
         NumericInput.CommitAll(this);
         MathematicalLaboratoryState state;
         try
@@ -727,7 +751,7 @@ public partial class MathematicalLaboratoryWindow : Window
         double scale = Math.Min(width, height) * 0.5;
         double rotatedX = (point.X - width / 2) / scale;
         double rotatedY = -(point.Y - height / 2) / scale;
-        double rotation = ReadDouble(RotationBox.Text, out double degrees) ? degrees * Math.PI / 180 : 0;
+        double rotation = !IsSpidron && ReadDouble(RotationBox.Text, out double degrees) ? degrees * Math.PI / 180 : 0;
         double cosine = Math.Cos(rotation), sine = Math.Sin(rotation);
         double dx = rotatedX * cosine + rotatedY * sine;
         double dy = -rotatedX * sine + rotatedY * cosine;
@@ -739,6 +763,7 @@ public partial class MathematicalLaboratoryWindow : Window
         if (!_hasRenderedFrame || _renderedZoom <= 0 || _zoom <= 0 ||
             CanvasHost.ActualWidth <= 0 || CanvasHost.ActualHeight <= 0 ||
             !ReadDouble(RotationBox.Text, out double currentRotation)) return;
+        if (IsSpidron) currentRotation = 0;
 
         double width = CanvasHost.ActualWidth;
         double height = CanvasHost.ActualHeight;

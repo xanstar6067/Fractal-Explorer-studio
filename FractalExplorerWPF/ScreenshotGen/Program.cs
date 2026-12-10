@@ -499,7 +499,7 @@ internal static class Program
         {
             if (MathematicalLaboratoryCatalog.TryParseLaunchKey(key, out MathematicalLaboratoryKind labKind))
             {
-                // Включая MathLab:Rauzy и MathLab:Percolation → lab-*.png; список берётся из каталога.
+                // Включая MathLab:Spidron → lab-spidron.png. Список берётся из каталога.
                 await CaptureAsync(() => new MathematicalLaboratoryWindow(labKind), "lab-" + Kebab(labKind.ToString()), 1600);
                 return;
             }

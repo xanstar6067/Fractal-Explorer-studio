@@ -66,6 +66,16 @@ GPU — `Shaders/Antoine.hlsl`. Модель, ограничения и пров
 Математика — `Polytope4DGeometry.cs`, GPU — `Fractal3DRenderer.Polytope4D.cs`
 и `Shaders/Polytope4D.hlsl`. Подробности — [POLYTOPES4D.md](POLYTOPES4D.md).
 
+### Спидроны · складная мозаика
+
+Отдельный пункт каталога `MathematicalLaboratoryKind.Spidron` в окне
+`MathematicalLaboratoryWindow`. Поле и ползунок складки синхронизированы.
+Воспроизведение проходит диапазон в обе стороны, ручная установка ставит
+его на паузу. Одинарное гнездо и мозаика используют общую геометрию
+`SpidronGeometry` и растровое рисование с буфером глубины в `SpidronLaboratory`.
+Управление складкой — `MathematicalLaboratoryWindow.Spidron.cs`.
+Подробности — [SPIDRONS.md](SPIDRONS.md).
+
 ### Серпинский 4D
 
 Режим `Fractal3DKind.Sierpinski4D` общего `Fractal3DWindow`. На каждом уровне

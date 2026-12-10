@@ -54,9 +54,12 @@
                         <TextBlock x:Name="ParameterLabel" VerticalAlignment="Center" TextWrapping="Wrap"/>
                         <TextBox numeric:NumericSpinner.IsEnabled="True" x:Name="ParameterBox" Grid.Column="1" TextChanged="Parameter_OnChanged"/>
                     </Grid>
+                    <Slider x:Name="SpidronFoldSlider" Visibility="Collapsed" Minimum="0" Maximum="100"
+                            SmallChange="1" LargeChange="10" Margin="0,3,0,8"
+                            AutomationProperties.Name="Складка, в процентах" ValueChanged="SpidronFoldSlider_OnValueChanged"/>
                     <Grid Margin="0,3">
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="116"/></Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Center" Text="Поворот, °"/>
+                        <TextBlock x:Name="RotationLabel" VerticalAlignment="Center" Text="Поворот, °"/>
                         <TextBox numeric:NumericSpinner.IsEnabled="True" x:Name="RotationBox" Grid.Column="1" TextChanged="Parameter_OnChanged"/>
                     </Grid>
 

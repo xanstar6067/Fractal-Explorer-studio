@@ -21,7 +21,8 @@ public enum MathematicalLaboratoryKind
     StochasticMotion,
     KleinianSchottky,
     Rauzy,
-    Percolation
+    Percolation,
+    Spidron
 }
 
 public readonly record struct LaboratoryPoint(double X, double Y);
@@ -235,6 +236,13 @@ public static class MathematicalLaboratoryCatalog
             "Размер N × N", "Окраска", "Seed", "Вероятность p",
             "Ползунок p сохраняет случайные пороги узлов: увеличение p только добавляет узлы. Светлый путь — кратчайший сверху вниз, а при его отсутствии — слева направо. Колесо: масштаб. ЛКМ: перемещение.",
             16, 768, 0, 3, int.MinValue, int.MaxValue, 0, 1),
+        MathematicalLaboratoryKind.Spidron => new(
+            "Спидроны · складная мозаика",
+            "Шестиугольная мозаика Даниэля Эрдея складывается по рёбрам треугольников. Каждое гнездо состоит из шести спиралей.",
+            ["Мозаика", "Одно гнездо"],
+            "Поясов в гнезде", "Кольца мозаики", "Наклон вида, °", "Складка, %",
+            "0 % — плоскость, 100 % — рельеф. Наклон 0° даёт вид сверху. Колесо меняет масштаб, ЛКМ перемещает вид.",
+            1, 8, 1, 3, 0, 75, 0, 100),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -301,6 +309,17 @@ public static class MathematicalLaboratoryCatalog
             case MathematicalLaboratoryKind.Rauzy:
                 state.PrimaryValue = 450_000; state.SecondaryValue = 1; state.TertiaryValue = 1; state.Parameter = 0.85;
                 state.ShowGuides = false;
+                break;
+            case MathematicalLaboratoryKind.Spidron:
+                state.PrimaryValue = 5;
+                state.SecondaryValue = 1;
+                state.TertiaryValue = 39;
+                state.Parameter = 76;
+                state.Rotation = 18;
+                state.BackgroundColor = Color.FromRgb(14, 23, 36);
+                state.PrimaryColor = Color.FromRgb(89, 160, 212);
+                state.SecondaryColor = Color.FromRgb(87, 206, 178);
+                state.AccentColor = Color.FromRgb(248, 178, 101);
                 break;
         }
         return state;
