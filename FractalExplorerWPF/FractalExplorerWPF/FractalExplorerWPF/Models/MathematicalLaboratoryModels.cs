@@ -22,7 +22,8 @@ public enum MathematicalLaboratoryKind
     KleinianSchottky,
     Rauzy,
     Percolation,
-    Spidron
+    Spidron,
+    Hofstadter
 }
 
 public readonly record struct LaboratoryPoint(double X, double Y);
@@ -243,6 +244,13 @@ public static class MathematicalLaboratoryCatalog
             "Поясов в гнезде", "Кольца мозаики", "Наклон вида, °", "Складка, %",
             "0 % — плоскость, 100 % — рельеф. Наклон 0° даёт вид сверху. Колесо меняет масштаб, ЛКМ перемещает вид.",
             1, 8, 1, 3, 0, 75, 0, 100),
+        MathematicalLaboratoryKind.Hofstadter => new(
+            "Бабочка Хофштадтера",
+            "Квантовый фрактал: энергетический спектр электрона в квадратной решётке в магнитном поле. Для рационального потока p/q спектр распадается на q зон; самоподобные крылья содержат меньшие бабочки. Подсветка выделяет спектр выбранного потока.",
+            ["Свечение плотности", "Окраска по знаменателю", "Окраска по номеру зоны", "Окраска по потоку"],
+            "Макс. знаменатель q", "Подсветка: знаменатель", "Подсветка: числитель", "Свечение",
+            "Колесо: масштаб. ЛКМ: перемещение. Подсветка рисует спектр потока p/q поверх бабочки. Поворот отключён. Большие q считают дольше.",
+            8, 160, 0, 160, 0, 160, 0.2, 3),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -320,6 +328,18 @@ public static class MathematicalLaboratoryCatalog
                 state.PrimaryColor = Color.FromRgb(89, 160, 212);
                 state.SecondaryColor = Color.FromRgb(87, 206, 178);
                 state.AccentColor = Color.FromRgb(248, 178, 101);
+                break;
+            case MathematicalLaboratoryKind.Hofstadter:
+                state.PrimaryValue = 60;
+                state.SecondaryValue = 0;
+                state.TertiaryValue = 0;
+                state.Parameter = 1;
+                state.ShowGuides = true;
+                state.Filled = true;
+                state.BackgroundColor = Color.FromRgb(5, 8, 16);
+                state.PrimaryColor = Color.FromRgb(56, 189, 248);
+                state.SecondaryColor = Color.FromRgb(232, 121, 249);
+                state.AccentColor = Color.FromRgb(250, 204, 21);
                 break;
         }
         return state;

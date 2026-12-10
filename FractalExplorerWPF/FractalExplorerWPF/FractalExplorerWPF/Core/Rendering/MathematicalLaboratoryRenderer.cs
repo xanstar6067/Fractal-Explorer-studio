@@ -46,9 +46,10 @@ public static class MathematicalLaboratoryRenderer
             MathematicalLaboratoryKind.StochasticMotion or MathematicalLaboratoryKind.KleinianSchottky
             ? LineSampling.Fine
             : LineSampling.Standard;
-        // Spidrons apply rotation to the mesh before orthographic projection.
+        // Spidrons apply rotation to the mesh before orthographic projection;
+        // the Hofstadter butterfly is axis-aligned (flux × energy).
         var canvasState = state;
-        if (state.Kind == MathematicalLaboratoryKind.Spidron)
+        if (state.Kind is MathematicalLaboratoryKind.Spidron or MathematicalLaboratoryKind.Hofstadter)
         {
             canvasState = state.Clone();
             canvasState.Rotation = 0;
@@ -111,6 +112,9 @@ public static class MathematicalLaboratoryRenderer
                 break;
             case MathematicalLaboratoryKind.Spidron:
                 SpidronLaboratory.Render(canvas, state, token);
+                break;
+            case MathematicalLaboratoryKind.Hofstadter:
+                HofstadterLaboratory.Render(canvas, state, token, progress);
                 break;
         }
         progress?.Report(98);

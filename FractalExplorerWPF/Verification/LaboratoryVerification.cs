@@ -17,6 +17,8 @@ internal static partial class Program
     {
         string? record = ReadOption(args, "--record");
         string? compare = ReadOption(args, "--compare");
+        string? outDir = ReadOption(args, "--out");
+        if (outDir is not null) Directory.CreateDirectory(outDir);
         const int w = 160, h = 120;
         var lines = new List<string>();
         foreach ((string name, MathematicalLaboratoryState state) in LaboratoryCases())
@@ -25,8 +27,17 @@ internal static partial class Program
             var pixels = new byte[w * h * 4];
             bitmap.CopyPixels(pixels, w * 4, 0);
             if (name.EndsWith("/base"))
+            {
                 Check(Enumerable.Range(0, w * h).Select(pixel => BitConverter.ToInt32(pixels, pixel * 4)).Distinct().Count() > 1,
                     $"laboratory {name}: кадр однотонный.");
+                if (outDir is not null)
+                {
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    using var file = File.Create(Path.Combine(outDir, name.Replace('/', '_') + ".png"));
+                    encoder.Save(file);
+                }
+            }
             lines.Add($"{name} {w}x{h}:{Convert.ToHexString(SHA256.HashData(pixels))}");
         }
 

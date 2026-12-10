@@ -112,6 +112,8 @@ public partial class MathematicalLaboratoryWindow : Window
             return $"{state.PrimaryValue} × {state.PrimaryValue} · p: {state.Parameter:G7} · Seed: {state.TertiaryValue}";
         if (IsSpidron)
             return $"Поясов: {state.PrimaryValue} · Складка: {state.Parameter:G5} % · Наклон: {state.TertiaryValue}°";
+        if (LaboratoryKind == MathematicalLaboratoryKind.Hofstadter)
+            return $"q ≤ {state.PrimaryValue} · подсветка: {state.TertiaryValue}/{state.SecondaryValue} · свечение: {state.Parameter:G3}";
 
         return $"{_definition.PrimaryLabel}: {state.PrimaryValue:N0} · " +
                $"{_definition.SecondaryLabel}: {state.SecondaryValue:N0} · " +
@@ -146,6 +148,8 @@ public partial class MathematicalLaboratoryWindow : Window
         if (LaboratoryKind == MathematicalLaboratoryKind.HyperbolicGeometry &&
             ModeBox.SelectedIndex == 3 && (secondary - 2) * (tertiary - 2) <= 4)
             throw new InvalidOperationException("Для гиперболической мозаики должно выполняться (p−2)(q−2) > 4.");
+        if (LaboratoryKind == MathematicalLaboratoryKind.Hofstadter && secondary > 0 && tertiary > secondary)
+            throw new InvalidOperationException("Числитель подсветки не может превышать знаменатель.");
 
         return new MathematicalLaboratoryState
         {
@@ -241,6 +245,11 @@ public partial class MathematicalLaboratoryWindow : Window
             AnimateCheck.Content = "Анимация заполнения p";
         }
         if (IsSpidron) ConfigureSpidronControls();
+        if (LaboratoryKind == MathematicalLaboratoryKind.Hofstadter)
+        {
+            RotationBox.IsEnabled = false;
+            RotationLabel.Text = "Поворот (отключён)";
+        }
         ClearInputButton.Visibility = LaboratoryKind is MathematicalLaboratoryKind.CircleInversion
             or MathematicalLaboratoryKind.FourierEpicycles
             or MathematicalLaboratoryKind.VoronoiLloyd ? Visibility.Visible : Visibility.Collapsed;
@@ -330,6 +339,7 @@ public partial class MathematicalLaboratoryWindow : Window
             or MathematicalLaboratoryKind.KnotStudio
             or MathematicalLaboratoryKind.Rauzy
             or MathematicalLaboratoryKind.Spidron
+            or MathematicalLaboratoryKind.Hofstadter
             or MathematicalLaboratoryKind.KleinianSchottky;
         if (LaboratoryKind == MathematicalLaboratoryKind.Percolation &&
             ReadDouble(ParameterBox.Text, out double probability) && double.IsFinite(probability) &&
@@ -408,6 +418,11 @@ public partial class MathematicalLaboratoryWindow : Window
         {
             ShowGuidesCheck.Content = "Показывать окружности генераторов";
             FilledCheck.Content = "Плотностное свечение";
+        }
+        else if (LaboratoryKind == MathematicalLaboratoryKind.Hofstadter)
+        {
+            ShowGuidesCheck.Content = "Оси и рациональные потоки";
+            FilledCheck.Content = "Заливка зон";
         }
         else
             ShowGuidesCheck.Content = "Направляющие / связи";
