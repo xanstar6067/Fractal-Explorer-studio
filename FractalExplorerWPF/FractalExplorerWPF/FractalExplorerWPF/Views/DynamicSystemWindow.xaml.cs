@@ -82,10 +82,17 @@ public partial class DynamicSystemWindow : Window
         Loaded += (_, _) => Schedule();
     }
 
+    private bool IsHamiltonian => _kind is DynamicSystemKind.ChirikovStandardMap or DynamicSystemKind.ZaslavskyWebMap;
+
     private void BuildParameterPanel()
     {
         if (_kind == DynamicSystemKind.Popcorn) BuildPopcornPanel();
         if (_kind == DynamicSystemKind.Hopalong) BuildHopalongPanel();
+        if (IsHamiltonian) Heading.Text = DisplayName(_kind);
+        if (_kind == DynamicSystemKind.ZaslavskyWebMap)
+            AddChoice("Пресет симметрии q", nameof(DynamicSystemState.WebSymmetryOrder),
+                HamiltonianWebPresets.All.Select(p => new ChoiceOption(
+                    p.Name, p.Order.ToString(CultureInfo.InvariantCulture))).ToArray());
         if (_kind == DynamicSystemKind.Attractors2D)
         {
             AddChoice("Формула", "Attractor2DMode",
@@ -112,9 +119,9 @@ public partial class DynamicSystemWindow : Window
         if (_kind is DynamicSystemKind.Lorenz or DynamicSystemKind.Rossler) AddChoice("Проекция", "ProjectionMode", ["XY", "XZ", "YZ"]);
         if (_kind == DynamicSystemKind.LogisticMap) AddChoice("Режим", "VisualizationMode", ["Orbit", "Bifurcation", "Cobweb"]);
         if (_kind is DynamicSystemKind.Lyapunov or DynamicSystemKind.Attractors2D or DynamicSystemKind.Popcorn or DynamicSystemKind.Hopalong) AddChoice("Сглаживание", "SsaaFactor", ["1", "2", "4"]);
-        if (_kind != DynamicSystemKind.Hopalong) AddThreadChoice();
+        if (_kind != DynamicSystemKind.Hopalong && !IsHamiltonian) AddThreadChoice();
         PaletteButton.Visibility = _paletteStore is null ? Visibility.Collapsed : Visibility.Visible;
-        FractalColorPanel.Visibility = _kind is DynamicSystemKind.Bifurcation or DynamicSystemKind.Attractors2D or DynamicSystemKind.Popcorn or DynamicSystemKind.Hopalong ? Visibility.Visible : Visibility.Collapsed;
+        FractalColorPanel.Visibility = IsHamiltonian || _kind is DynamicSystemKind.Bifurcation or DynamicSystemKind.Attractors2D or DynamicSystemKind.Popcorn or DynamicSystemKind.Hopalong ? Visibility.Visible : Visibility.Collapsed;
         BackgroundColorPanel.Visibility = _kind is DynamicSystemKind.Lyapunov or DynamicSystemKind.Henon or DynamicSystemKind.Ikeda ? Visibility.Collapsed : Visibility.Visible;
         FractalColorButton.Content = _kind is DynamicSystemKind.Attractors2D or DynamicSystemKind.Popcorn or DynamicSystemKind.Hopalong ? "Цвет плотности" : "Цвет фрактала";
         UpdateAttractorPresentation();
@@ -179,6 +186,9 @@ public partial class DynamicSystemWindow : Window
 
     private static IEnumerable<(string, string)> Fields(DynamicSystemKind kind) => kind switch
     {
+        DynamicSystemKind.ChirikovStandardMap or DynamicSystemKind.ZaslavskyWebMap =>
+            [("Сила толчка K", nameof(DynamicSystemState.HamiltonianK)),
+             ("Шагов на орбиту", "Iterations"), ("Центр X", "CenterX"), ("Центр Y", "CenterY"), ("Масштаб", "Zoom")],
         DynamicSystemKind.Hopalong => [("Число точек · 1–100 млн","Iterations"),("Гамма плотности","DensityGamma"),("Центр X","CenterX"),("Центр Y","CenterY"),("Масштаб","Zoom")],
         DynamicSystemKind.Popcorn => [("Гамма плотности","DensityGamma"),("Центр X","CenterX"),("Центр Y","CenterY"),("Масштаб","Zoom")],
         DynamicSystemKind.Lyapunov => [("Мин. A","AMin"),("Макс. A","AMax"),("Мин. B","BMin"),("Макс. B","BMax"),("Паттерн A/B","Pattern"),("Итерации","Iterations"),("Прогрев","TransientIterations")],
@@ -204,7 +214,14 @@ public partial class DynamicSystemWindow : Window
         }
         panel.Children.Add(box); _boxes[key] = box;
         _fieldPanels[key] = panel; _fieldLabels[key] = labelBlock;
-        box.TextChanged += (_, _) => { if (!_syncing) { CancelIconSearch(); if (_kind == DynamicSystemKind.Hopalong) { CancelHopalongSearch(); _cts?.Cancel(); } Schedule(); } };
+        box.TextChanged += (_, _) =>
+        {
+            if (_syncing) return;
+            CancelIconSearch();
+            if (_kind == DynamicSystemKind.Hopalong) CancelHopalongSearch();
+            if (_kind == DynamicSystemKind.Hopalong || IsHamiltonian) _cts?.Cancel();
+            Schedule();
+        };
         ParameterPanel.Children.Add(panel);
     }
 
@@ -239,7 +256,16 @@ public partial class DynamicSystemWindow : Window
             ? Environment.ProcessorCount
             : property.PropertyType == typeof(int) ? int.Parse(option.Value, CultureInfo.InvariantCulture) : option.Value;
         property.SetValue(_state, value);
-        if (key == "Attractor2DMode")
+        if (key == nameof(DynamicSystemState.WebSymmetryOrder))
+        {
+            NumericInput.CommitAll(this);
+            if (int.TryParse(_boxes["Iterations"].Text, out int steps)) _state.Iterations = steps;
+            _cts?.Cancel();
+            HamiltonianWebPresets.All.First(p => p.Order == _state.WebSymmetryOrder).Apply(_state);
+            SyncControls();
+            UpdatePreviewTransform();
+        }
+        else if (key == "Attractor2DMode")
         {
             CancelIconSearch();
             _state.ApplyAttractor2DPreset(Attractor2DRenderer.ParseKind(option.Value));
@@ -448,7 +474,7 @@ public partial class DynamicSystemWindow : Window
         foreach ((string key, TextBox box) in _boxes)
         {
             object? value = typeof(DynamicSystemState).GetProperty(key)!.GetValue(_state);
-            box.Text = (IsSymmetricIcon || _kind == DynamicSystemKind.Hopalong) && value is double number ? number.ToString("R", CultureInfo.InvariantCulture) : Format(value);
+            box.Text = (IsSymmetricIcon || IsHamiltonian || _kind == DynamicSystemKind.Hopalong) && value is double number ? number.ToString("R", CultureInfo.InvariantCulture) : Format(value);
         }
         if (_kind == DynamicSystemKind.Attractors2D && _quadraticCodeBox is not null)
         {
@@ -503,7 +529,7 @@ public partial class DynamicSystemWindow : Window
         catch(Exception ex)
         {
             CurrentImage.Source=null;
-            if (state.Kind == DynamicSystemKind.Hopalong || state.Kind == DynamicSystemKind.Attractors2D &&
+            if (IsHamiltonian || state.Kind == DynamicSystemKind.Hopalong || state.Kind == DynamicSystemKind.Attractors2D &&
                 Attractor2DRenderer.ParseKind(state.Attractor2DMode) == Attractor2DKind.SymmetricIcon)
                 StatusText.Text = ex is AggregateException aggregate ? aggregate.Flatten().InnerExceptions[0].Message : ex.Message;
             else MessageBox.Show(this,ex.Message,DisplayName(_kind),MessageBoxButton.OK,MessageBoxImage.Error);
@@ -701,8 +727,13 @@ public partial class DynamicSystemWindow : Window
     private void Window_OnKeyDown(object sender,KeyEventArgs e){_fullscreen.HandleKey(this,e.Key);}
     private void Window_OnClosing(object? sender,System.ComponentModel.CancelEventArgs e){CancelIconSearch();CancelHopalongSearch();_timer.Stop();EndVisualization();_cts?.Cancel();_cts?.Dispose();_quadraticSearchCts?.Cancel();_quadraticFitCts?.Cancel();}
 
-    private static string DisplayName(DynamicSystemKind k)=>k switch{DynamicSystemKind.Lyapunov=>"Экспонента Ляпунова",DynamicSystemKind.Lorenz=>"Аттрактор Лоренца",DynamicSystemKind.Rossler=>"Аттрактор Рёсслера",DynamicSystemKind.LogisticMap=>"Логистическое отображение",DynamicSystemKind.Bifurcation=>"Диаграмма бифуркации",DynamicSystemKind.Henon=>"Карта Хенона",DynamicSystemKind.Ikeda=>"Отображение Икэды",DynamicSystemKind.Attractors2D=>"Странные аттракторы",DynamicSystemKind.Popcorn=>"Фрактал Popcorn Пиковера",DynamicSystemKind.Hopalong=>"Hopalong Мартина",_=>"Динамическая система"};
-    private static string Details(DynamicSystemState s)=>s.Kind switch{DynamicSystemKind.Hopalong=>$"a={s.Hopalong.A:G5}, b={s.Hopalong.B:G5}, c={s.Hopalong.C:G5} · {s.Iterations:N0} точек · {s.PaletteName}",DynamicSystemKind.Lyapunov=>$"{s.Pattern} · {s.Iterations} итераций · {s.PaletteName}",DynamicSystemKind.Attractors2D=>$"{Attractor2DDisplayName(Attractor2DRenderer.ParseKind(s.Attractor2DMode))} · {s.Iterations:N0} точек · масштаб {s.Zoom:G5}",DynamicSystemKind.Popcorn=>$"{(s.Popcorn.PlotMode == PopcornPlotMode.GridOrbits ? "Орбиты сетки" : "Кружево Гильберта")} · h={s.Popcorn.H:G5}, k={s.Popcorn.K:G5} · {s.Popcorn.OrbitIterations} шагов · масштаб {s.Zoom:G5}",_=>$"Масштаб {s.Zoom:G5} · {Math.Max(s.Iterations,s.Steps):N0} итераций"};
+    private static string DisplayName(DynamicSystemKind k)=>k switch{DynamicSystemKind.Lyapunov=>"Экспонента Ляпунова",DynamicSystemKind.Lorenz=>"Аттрактор Лоренца",DynamicSystemKind.Rossler=>"Аттрактор Рёсслера",DynamicSystemKind.LogisticMap=>"Логистическое отображение",DynamicSystemKind.Bifurcation=>"Диаграмма бифуркации",DynamicSystemKind.Henon=>"Карта Хенона",DynamicSystemKind.Ikeda=>"Отображение Икэды",DynamicSystemKind.Attractors2D=>"Странные аттракторы",DynamicSystemKind.Popcorn=>"Фрактал Popcorn Пиковера",DynamicSystemKind.Hopalong=>"Hopalong Мартина",
+        DynamicSystemKind.ChirikovStandardMap=>"Стандартное отображение Чирикова",
+        DynamicSystemKind.ZaslavskyWebMap=>"Веб-карта Заславского",_=>"Динамическая система"};
+    private static string Details(DynamicSystemState s)=>s.Kind switch{
+        DynamicSystemKind.ChirikovStandardMap=>$"K={s.HamiltonianK:G5} · {s.Iterations:N0} шагов на орбиту",
+        DynamicSystemKind.ZaslavskyWebMap=>$"q={s.WebSymmetryOrder}, K={s.HamiltonianK:G5} · {s.Iterations:N0} шагов на орбиту",
+        DynamicSystemKind.Hopalong=>$"a={s.Hopalong.A:G5}, b={s.Hopalong.B:G5}, c={s.Hopalong.C:G5} · {s.Iterations:N0} точек · {s.PaletteName}",DynamicSystemKind.Lyapunov=>$"{s.Pattern} · {s.Iterations} итераций · {s.PaletteName}",DynamicSystemKind.Attractors2D=>$"{Attractor2DDisplayName(Attractor2DRenderer.ParseKind(s.Attractor2DMode))} · {s.Iterations:N0} точек · масштаб {s.Zoom:G5}",DynamicSystemKind.Popcorn=>$"{(s.Popcorn.PlotMode == PopcornPlotMode.GridOrbits ? "Орбиты сетки" : "Кружево Гильберта")} · h={s.Popcorn.H:G5}, k={s.Popcorn.K:G5} · {s.Popcorn.OrbitIterations} шагов · масштаб {s.Zoom:G5}",_=>$"Масштаб {s.Zoom:G5} · {Math.Max(s.Iterations,s.Steps):N0} итераций"};
     private static string Attractor2DDisplayName(Attractor2DKind kind)=>kind switch{Attractor2DKind.Clifford=>"Клиффорд",Attractor2DKind.PeterDeJong=>"Питер де Йонг",Attractor2DKind.Tinkerbell=>"Tinkerbell",Attractor2DKind.SprottQuadratic=>"Карта Спротта",Attractor2DKind.SymmetricIcon=>"Symmetric Icons",_=>"Gumowski–Mira"};
     // Видимая область по X и Y в мировых координатах — так же, как её строят движки:
     // Лоренц, Рёсслер и логистические режимы растягивают квадрат на весь кадр, Хенон
@@ -714,6 +745,8 @@ public partial class DynamicSystemWindow : Window
         {
             DynamicSystemKind.Popcorn=>PopcornRenderer.ViewSpans(s,width,height),
             DynamicSystemKind.Hopalong=>HopalongRenderer.ViewSpans(s,width,height),
+            DynamicSystemKind.ChirikovStandardMap or DynamicSystemKind.ZaslavskyWebMap =>
+                HamiltonianMapRenderer.ViewSpans(s,width,height),
             DynamicSystemKind.Lorenz=>Square((double)FractalLorenzEngine.BaseScale/zoom),
             DynamicSystemKind.Rossler=>Square((double)FractalRosslerEngine.BaseScale/zoom),
             DynamicSystemKind.Henon=>((double)FractalHenonEngine.BaseScale/zoom,(double)FractalHenonEngine.BaseScale/zoom*aspect),

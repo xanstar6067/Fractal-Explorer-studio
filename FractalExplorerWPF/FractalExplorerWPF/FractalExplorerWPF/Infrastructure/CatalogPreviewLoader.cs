@@ -56,7 +56,8 @@ internal sealed class CatalogPreviewLoader
             or "PerpendicularMandelbrot" or "PerpendicularBurningShip" or "PerpendicularCeltic" or "PerpendicularBuffalo" or "JuliaPerpendicularMandelbrot" or "JuliaPerpendicularBurningShip" or "JuliaPerpendicularCeltic" or "JuliaPerpendicularBuffalo"
             or "CelticMandelbar" or "CubicQuasiBurningShip" or "CubicFlyingSquirrel"
             or "JuliaCelticMandelbar" or "JuliaCubicQuasiBurningShip" or "JuliaCubicFlyingSquirrel"
-            or GrayScottLaunchKey or "TuringPatterns" or "SprottQuadratic" or "SymmetricIcon" or "Popcorn" or "SnowCrystal" or "Hopalong" or "Sandpile";
+            or GrayScottLaunchKey or "TuringPatterns" or "SprottQuadratic" or "SymmetricIcon" or "Popcorn" or "SnowCrystal" or "Hopalong" or "Sandpile"
+            or nameof(DynamicSystemKind.ChirikovStandardMap) or nameof(DynamicSystemKind.ZaslavskyWebMap);
 
     /// <summary>Встроенный ресурс по пути из каталога; работает и вне самого приложения (проверки, генератор скриншотов).</summary>
     public static BitmapSource? DecodeResource(string resourcePath, int decodePixelWidth)
@@ -146,6 +147,11 @@ internal sealed class CatalogPreviewLoader
             DynamicSystemState state = DynamicSystemState.CreateDefault(DynamicSystemKind.Popcorn);
             DynamicPalette palette = DynamicPaletteStore.PopcornBuiltIns().First(p => p.Name == state.PaletteName);
             return DynamicSystemRenderer.RenderAsync(state, RenderedPixelSize, RenderedPixelSize, palette, token);
+        }
+        if (item.LaunchKey is nameof(DynamicSystemKind.ChirikovStandardMap) or nameof(DynamicSystemKind.ZaslavskyWebMap))
+        {
+            var state = DynamicSystemState.CreateDefault(Enum.Parse<DynamicSystemKind>(item.LaunchKey));
+            return DynamicSystemRenderer.RenderAsync(state, RenderedPixelSize, RenderedPixelSize, null, token);
         }
         if (item.LaunchKey == "Hopalong")
         {

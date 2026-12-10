@@ -282,6 +282,8 @@ internal static partial class Program
                 if (group is "all" or "symmetric-icons") await VerifySymmetricIconsAsync(args);
                 if (group is "all" or "popcorn") await VerifyPopcornAsync(args);
                 if (group is "all" or "hopalong") await VerifyHopalongAsync(args);
+                if (group is "all" or "hamiltonian") await VerifyHamiltonianMapsAsync(args);
+                if (group == "hamiltonian") return;
                 if (group is "all" or "snow-crystal") await VerifySnowCrystalAsync(args);
                 if (group is "all" or "sandpile") await VerifySandpileAsync(args);
                 if (group is "all" or "turing-reactions") await VerifyTuringReactionsAsync(args);

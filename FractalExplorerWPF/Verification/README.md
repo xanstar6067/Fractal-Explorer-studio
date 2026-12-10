@@ -562,6 +562,8 @@ dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.c
 
 ### Полный перечень групп
 
+Группа `hamiltonian` проверяет формулы шага и сохранение площади для Чирикова и Заславского, три пресета симметрии, WPF-ввод K, сохранение настроек и характерные кадры. Команда `dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.csproj -- hamiltonian [--out папка]`.
+
 `transcendental-julia [папка PNG]` — экспоненциальное и синусоидальное Жюлиа:
 обратные ветви с комплексной λ, отталкивающие затравки, сингулярные орбиты и циклы,
 возврат из большого модуля, численные пределы, три слоя и разные пресеты, детерминизм

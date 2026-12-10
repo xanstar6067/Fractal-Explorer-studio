@@ -1,5 +1,6 @@
 using System.Windows.Controls;
 using FractalExplorerWPF.Controls;
+using FractalExplorerWPF.Core.Rendering;
 using FractalExplorerWPF.Models;
 
 namespace FractalExplorerWPF.Views;
@@ -16,8 +17,16 @@ public partial class DynamicSystemWindow
             if (property.PropertyType == typeof(int))
             {
                 bool zeroAllowed = key is "TransientIterations" or "DiscardIterations" or "BifurcationTransient";
-                NumericInput.Integer(this, box, label, zeroAllowed ? 0 : 1,
-                    _kind == DynamicSystemKind.Hopalong && key == "Iterations" ? 100_000_000 : int.MaxValue);
+                int max = key == "Iterations" && IsHamiltonian ? HamiltonianMapRenderer.MaxIterations(_kind)
+                    : key == "Iterations" && _kind == DynamicSystemKind.Hopalong ? 100_000_000 : int.MaxValue;
+                NumericInput.Integer(this, box, label, zeroAllowed ? 0 : 1, max);
+            }
+            else if (key == nameof(DynamicSystemState.HamiltonianK))
+                NumericInput.Real(this, box, label, 0, HamiltonianMapRenderer.MaxKick);
+            else if (IsHamiltonian && key is ("CenterX" or "CenterY" or "Zoom"))
+            {
+                (double min, double max) = key == "Zoom" ? (.01, 1_000_000) : (-double.MaxValue, double.MaxValue);
+                NumericInput.Real(this, box, label, min, max, appliedValue: () => (double)property.GetValue(_state)!);
             }
             else if (key == "Zoom") NumericInput.Real(this, box, label, .01, 1_000_000);
             else if (key == "DensityGamma") NumericInput.Real(this, box, label, .05, 8);

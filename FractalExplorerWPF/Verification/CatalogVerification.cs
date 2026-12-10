@@ -279,7 +279,7 @@ internal static partial class Program
             // ----- Превью -----
             List<CatalogTile> rendered = window.Tiles.Where(tile => CatalogPreviewLoader.IsRendered(tile.Item)).ToList();
             Check(rendered.Count == Enum.GetValues<MathematicalLaboratoryKind>().Length +
-                    Enum.GetValues<Fractal3DKind>().Length + Enum.GetValues<TranscendentalJuliaKind>().Length + 122,
+                    Enum.GetValues<Fractal3DKind>().Length + Enum.GetValues<TranscendentalJuliaKind>().Length + 124,
                 "Laboratories, 3D fractals, simulations, orbit renderers and polynomial/transcendental Julia modes must be rendered on the fly.");
             foreach (CatalogTile tile in window.Tiles.Except(rendered))
             {

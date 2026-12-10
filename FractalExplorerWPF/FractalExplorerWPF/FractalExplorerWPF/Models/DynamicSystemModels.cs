@@ -15,7 +15,9 @@ public enum DynamicSystemKind
     Ikeda,
     Attractors2D,
     Popcorn,
-    Hopalong
+    Hopalong,
+    ChirikovStandardMap,
+    ZaslavskyWebMap
 }
 
 public enum Attractor2DKind
@@ -78,6 +80,8 @@ public sealed class DynamicSystemState
     public SymmetricIconSettings SymmetricIcon { get; set; } = new();
     public PopcornSettings Popcorn { get; set; } = new();
     public HopalongSettings Hopalong { get; set; } = new();
+    public double HamiltonianK { get; set; } = .95;
+    public int WebSymmetryOrder { get; set; } = 4;
     public string VisualizationMode { get; set; } = "Orbit";
     public double BifurcationRMin { get; set; } = 2.8;
     public double BifurcationRMax { get; set; } = 4;
@@ -121,6 +125,17 @@ public sealed class DynamicSystemState
         }
         switch (kind)
         {
+            case DynamicSystemKind.ChirikovStandardMap:
+                state.Iterations = 2_500;
+                state.BackgroundColor = Color.FromRgb(6, 11, 22);
+                state.FractalColor = Color.FromRgb(118, 230, 221);
+                break;
+            case DynamicSystemKind.ZaslavskyWebMap:
+                HamiltonianWebPresets.All[0].Apply(state);
+                state.Iterations = 140_000;
+                state.BackgroundColor = Color.FromRgb(8, 9, 20);
+                state.FractalColor = Color.FromRgb(170, 195, 255);
+                break;
             case DynamicSystemKind.Lyapunov:
                 state.PaletteName = "Классическая Ляпунова";
                 state.CenterX = 3.25; state.CenterY = 3.25;

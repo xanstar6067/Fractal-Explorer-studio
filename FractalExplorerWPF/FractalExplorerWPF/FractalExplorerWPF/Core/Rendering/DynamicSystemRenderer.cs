@@ -85,6 +85,8 @@ public static class DynamicSystemRenderer
             DynamicSystemKind.Attractors2D => Attractor2DRenderer.RenderBuffer(s, width, height, palette, token, progress),
             DynamicSystemKind.Popcorn => PopcornRenderer.RenderBuffer(s, width, height, palette, token, progress),
             DynamicSystemKind.Hopalong => HopalongRenderer.RenderBuffer(s, width, height, palette, token, progress, frameReady),
+            DynamicSystemKind.ChirikovStandardMap or DynamicSystemKind.ZaslavskyWebMap =>
+                HamiltonianMapRenderer.Render(s, width, height, token, progress),
             _ => new byte[width * height * 4]
         };
     }
