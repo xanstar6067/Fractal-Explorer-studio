@@ -97,6 +97,8 @@ internal static partial class Program
                 if (group == "parametric-surface") return;
                 if (group is "all" or "spidron-3d") await VerifySpidron3DAsync(args);
                 if (group == "spidron-3d") return;
+                if (group is "all" or "dodeca-spidron") await VerifyDodecaSpidronAsync(args);
+                if (group == "dodeca-spidron") return;
                 if (group is "all" or "percolation3d") await VerifyPercolation3DAsync(args);
                 if (group == "percolation3d") return;
                 if (group == "ui-computation") { await VerifyUiComputationAsync(); return; }

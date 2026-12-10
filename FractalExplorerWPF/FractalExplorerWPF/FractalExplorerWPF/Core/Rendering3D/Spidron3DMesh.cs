@@ -13,18 +13,17 @@ internal static class Spidron3DMesh
          select new Vector3(x, y, z)).ToArray();
     private static readonly SpidronFacet[] CubeNest = BuildCubeNest();
 
-    internal static TriangleSurfaceMesh Build(Spidron3DSettings settings, CancellationToken token)
+    internal static TriangleSurfaceMesh Build(Spidron3DSettings settings, CancellationToken token) =>
+        TriangleSurfaceMesh.BuildFaceted(Facets(settings), token);
+
+    private static IEnumerable<TriangleSurfaceFacet> Facets(Spidron3DSettings settings)
     {
         Vector3[] centers = Centers(settings.Layout);
         var occupied = centers.ToHashSet();
         float spacing = 1 + MaxExtraSpacing * settings.GapPercent / 100;
         Vector3 offset = settings.Layout == Spidron3DLayout.Pair ? new Vector3(spacing / 2) : Vector3.Zero;
-        var vertices = new List<Vector4>();
-        var triangles = new List<TriangleSurfaceBvh.Triangle>();
-        float radius = 0;
         foreach (Vector3 center in centers)
         {
-            token.ThrowIfCancellationRequested();
             bool mirrored = (int)center.X % 2 != 0;
             Vector3 position = center * spacing - offset;
             foreach (Vector3 direction in Diagonals)
@@ -33,26 +32,10 @@ internal static class Spidron3DMesh
                 if (settings.GapPercent == 0 && occupied.Contains(center + direction)) continue;
                 float block = mirrored ? .75f : .5f;
                 foreach (var facet in Face(direction, mirrored))
-                {
-                    Vector3 a = facet.A + position, b = facet.B + position, c = facet.C + position;
-                    Vector3 normal = Vector3.Normalize(Vector3.Cross(b - a, c - a));
-                    float triangleType = facet.Equilateral ? .5f : .75f;
-                    int index = vertices.Count / 2;
-                    var shading = new Vector4(normal, triangleType);
-                    vertices.Add(new(a, block));
-                    vertices.Add(shading);
-                    vertices.Add(new(b, block));
-                    vertices.Add(shading);
-                    vertices.Add(new(c, block));
-                    vertices.Add(shading);
-                    radius = Math.Max(radius, Math.Max(a.Length(), Math.Max(b.Length(), c.Length())));
-                    triangles.Add(new(index, index + 1, index + 2, a, b, c));
-                }
+                    yield return new(facet.A + position, facet.B + position, facet.C + position,
+                        block, facet.Equilateral ? .5f : .75f);
             }
         }
-
-        var (nodes, packed) = TriangleSurfaceBvh.Build(triangles.ToArray(), token);
-        return new(vertices.ToArray(), packed, nodes, radius);
     }
 
     internal static Vector3[] Centers(Spidron3DLayout layout) => layout switch

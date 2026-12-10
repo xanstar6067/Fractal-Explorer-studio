@@ -207,6 +207,8 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 
 Спидроны 3D: `Spidron3DEditor` — спидрооктаэдр, стык пары и объёмная мозаика из 35 блоков (`SPIDRONS3D.md`, проверка `spidron-3d`).
 
+Додекаэдр из спидронов: `Fractal3DKind.DodecaSpidron` — замкнутая оболочка из двенадцати спиральных участков (`DODECA_SPIDRON.md`, проверка `dodeca-spidron`).
+
 Квантовые орбитали: `QuantumOrbitalEditor` — базисы n/l/m, плотность, фаза и суперпозиции (`QUANTUM_ORBITALS.md`, проверка `quantum-orbitals`).
 
 Суперформула и параметрические поверхности: `ParametricSurfaceEditor` — профили Гилиса, формулы и область u/v, разбиение и сетка (`PARAMETRIC_SURFACES.md`, проверка `parametric-surface`).

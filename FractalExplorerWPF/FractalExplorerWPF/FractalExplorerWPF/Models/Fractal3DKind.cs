@@ -52,7 +52,8 @@ public enum Fractal3DKind
     ForceGraph,
     Sierpinski4D,
     SierpinskiDodecahedron,
-    Spidron3D
+    Spidron3D,
+    DodecaSpidron
 }
 
 public sealed record Fractal3DDefinition(

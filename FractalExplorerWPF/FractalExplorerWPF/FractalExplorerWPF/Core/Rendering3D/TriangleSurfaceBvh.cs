@@ -60,5 +60,32 @@ internal static class TriangleSurfaceBvh
     }
 }
 
+internal readonly record struct TriangleSurfaceFacet(Vector3 A, Vector3 B, Vector3 C, float U, float V);
+
 internal sealed record TriangleSurfaceMesh(Vector4[] Vertices, Vector4[] Triangles, Vector4[] Nodes,
-    float Radius, int SkippedSamples = 0);
+    float Radius, int SkippedSamples = 0)
+{
+    internal static TriangleSurfaceMesh BuildFaceted(IEnumerable<TriangleSurfaceFacet> facets, CancellationToken token)
+    {
+        var vertices = new List<Vector4>();
+        var triangles = new List<TriangleSurfaceBvh.Triangle>();
+        float radius = 0;
+        foreach (var (a, b, c, u, v) in facets)
+        {
+            token.ThrowIfCancellationRequested();
+            int index = vertices.Count / 2;
+            var shading = new Vector4(Vector3.Normalize(Vector3.Cross(b - a, c - a)), v);
+            vertices.Add(new(a, u));
+            vertices.Add(shading);
+            vertices.Add(new(b, u));
+            vertices.Add(shading);
+            vertices.Add(new(c, u));
+            vertices.Add(shading);
+            radius = Math.Max(radius, Math.Max(a.Length(), Math.Max(b.Length(), c.Length())));
+            triangles.Add(new(index, index + 1, index + 2, a, b, c));
+        }
+
+        var (nodes, packed) = TriangleSurfaceBvh.Build(triangles.ToArray(), token);
+        return new(vertices.ToArray(), packed, nodes, radius);
+    }
+}

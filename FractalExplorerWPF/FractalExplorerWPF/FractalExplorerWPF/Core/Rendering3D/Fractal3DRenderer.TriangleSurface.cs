@@ -6,7 +6,7 @@ namespace FractalExplorerWPF.Core.Rendering3D;
 
 public sealed partial class Fractal3DRenderer
 {
-    private object? _triangleGeometryKey;
+    private (Fractal3DKind Kind, object Key)? _triangleGeometryKey;
     private ID3D11ShaderResourceView? _triangleNodes, _triangleIndices, _triangleVertices;
     private float _triangleRadius;
     internal int ParametricSkippedSamples { get; private set; }
@@ -14,25 +14,12 @@ public sealed partial class Fractal3DRenderer
 
     private void PrepareTriangleSurface(Fractal3DState state, CancellationToken token, ref FrameConstants constants)
     {
-        if (Fractal3DCatalog.Mode(state.Kind).ShaderKind != Fractal3DKind.ParametricSurface) return;
-
-        ParametricSurfaceSettings? parametric = null;
-        object key;
-        if (state.Kind == Fractal3DKind.Spidron3D)
+        var mode = Fractal3DCatalog.Mode(state.Kind);
+        if (mode.TriangleGeometryKey(state) is not { } geometry) return;
+        var key = (state.Kind, geometry);
+        if (!_triangleGeometryKey.GetValueOrDefault().Equals(key))
         {
-            var settings = state.Spidron3D ?? new();
-            key = settings.Layout == Spidron3DLayout.Single ? settings with { GapPercent = 0 } : settings;
-        }
-        else
-        {
-            parametric = state.ParametricSurface ?? new();
-            key = parametric.GeometryKey();
-        }
-        if (!Equals(key, _triangleGeometryKey))
-        {
-            TriangleSurfaceMesh mesh = key is Spidron3DSettings geometry
-                ? Spidron3DMesh.Build(geometry, token)
-                : ParametricSurfaceMesh.Build(parametric!, token);
+            TriangleSurfaceMesh mesh = mode.BuildTriangleSurface(state, token);
             token.ThrowIfCancellationRequested();
             ID3D11ShaderResourceView? nodes = null, triangles = null, vertices = null;
             try

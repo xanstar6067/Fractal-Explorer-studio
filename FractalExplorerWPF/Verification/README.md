@@ -1152,6 +1152,19 @@ dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.c
 
 `--out <папка>` сохраняет четыре контрольных PNG. Модель и ручные сценарии — [PARAMETRIC_SURFACES.md](../PARAMETRIC_SURFACES.md).
 
+### `dodeca-spidron`
+
+Проверяет равенство сторон и углов пространственных десятиугольников, общие
+рёбра, подобие поясов и замкнутость оболочки при 1 и 8 поясах. Direct3D 11
+проверяет облёт, крупный план, окраску, кэш сетки и шейдера, зонд и восстановление
+вида. Числовое поле проверяется в `Fractal3DWindow`.
+
+```powershell
+dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.csproj -- dodeca-spidron
+```
+
+`--out <папка>` сохраняет контрольные PNG. Ручная проверка — [DODECA_SPIDRON.md](../DODECA_SPIDRON.md).
+
 ### `standing-waves`
 
 Проверяет частоту аналитической моды, узловой срез и смену знака на Direct3D 11,

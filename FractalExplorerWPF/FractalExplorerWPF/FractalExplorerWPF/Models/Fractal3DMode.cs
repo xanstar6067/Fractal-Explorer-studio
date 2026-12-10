@@ -1,4 +1,5 @@
 using System.Numerics;
+using FractalExplorerWPF.Core.Rendering3D;
 
 namespace FractalExplorerWPF.Models;
 
@@ -142,6 +143,12 @@ public abstract class Fractal3DMode(Fractal3DKind kind, Fractal3DDefinition defi
     /// </summary>
     public virtual Fractal3DShapeConstants ShapeConstants(Fractal3DState state) =>
         new(new Vector3((float)state.Power, 0f, 0f), JuliaConstant(state), 0, BoxInversion(state));
+
+    /// <summary>Идентификатор сетки для режимов общей трассировки треугольников.</summary>
+    internal virtual object? TriangleGeometryKey(Fractal3DState state) => null;
+
+    internal virtual TriangleSurfaceMesh BuildTriangleSurface(Fractal3DState state, CancellationToken token) =>
+        throw new NotSupportedException();
 
     /// <summary>
     /// Сколько пикселей шейдер режима успевает за одну полосу, если это число постоянно; null —

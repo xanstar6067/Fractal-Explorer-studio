@@ -1,4 +1,5 @@
 using System.Numerics;
+using FractalExplorerWPF.Core.Rendering3D;
 using Color = System.Windows.Media.Color;
 
 namespace FractalExplorerWPF.Models.Fractal3DModes;
@@ -56,6 +57,15 @@ internal sealed class Spidron3DMode() : Fractal3DMode(Fractal3DKind.Spidron3D, n
         });
 
     public override void Validate(Fractal3DState state) => state.Spidron3D = (state.Spidron3D ?? new()).Normalize();
+
+    internal override object TriangleGeometryKey(Fractal3DState state)
+    {
+        var settings = state.Spidron3D ?? new();
+        return settings.Layout == Spidron3DLayout.Single ? settings with { GapPercent = 0 } : settings;
+    }
+
+    internal override TriangleSurfaceMesh BuildTriangleSurface(Fractal3DState state, CancellationToken token) =>
+        Spidron3DMesh.Build(state.Spidron3D ?? new(), token);
 
     public override Fractal3DShapeConstants ShapeConstants(Fractal3DState state) =>
         new(Vector3.Zero, Vector4.Zero, 0, Vector4.Zero);

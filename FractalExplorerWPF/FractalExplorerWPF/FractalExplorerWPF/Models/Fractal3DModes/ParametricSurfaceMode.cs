@@ -1,4 +1,5 @@
 using System.Numerics;
+using FractalExplorerWPF.Core.Rendering3D;
 using Color = System.Windows.Media.Color;
 
 namespace FractalExplorerWPF.Models.Fractal3DModes;
@@ -70,6 +71,12 @@ internal sealed class ParametricSurfaceMode() : Fractal3DMode(Fractal3DKind.Para
         });
 
     public override void Validate(Fractal3DState state) => (state.ParametricSurface ?? new()).Validate();
+
+    internal override object TriangleGeometryKey(Fractal3DState state) =>
+        (state.ParametricSurface ?? new()).GeometryKey();
+
+    internal override TriangleSurfaceMesh BuildTriangleSurface(Fractal3DState state, CancellationToken token) =>
+        ParametricSurfaceMesh.Build(state.ParametricSurface ?? new(), token);
 
     public override Fractal3DShapeConstants ShapeConstants(Fractal3DState state)
     {

@@ -13,6 +13,7 @@ internal static partial class Program
 {
     private static async Task VerifyParametricSurfaceAsync(string[] args)
     {
+        using var sandbox = DataSandbox.Create("parametric-surface");
         const Fractal3DKind kind = Fractal3DKind.ParametricSurface;
         using var renderer = new Fractal3DRenderer();
         var presets = Fractal3DCatalog.GetPresets(kind);
