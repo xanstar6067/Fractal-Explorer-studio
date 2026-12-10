@@ -87,18 +87,18 @@ internal static partial class Program
         state.ParametricSurface = plane;
         state.CameraPitch = 60;
         byte[] solid = Pixels(await renderer.RenderAsync(state, size, size, null, CancellationToken.None));
-        int builds = renderer.ParametricMeshBuilds;
+        int builds = renderer.TriangleMeshBuilds;
         state.ParametricSurface = plane with { ShowGrid = true, GridLines = 8 };
         byte[] grid = Pixels(await renderer.RenderAsync(state, size, size, null, CancellationToken.None));
-        Check(!solid.SequenceEqual(grid) && builds == renderer.ParametricMeshBuilds, "Grid changes pixels without rebuilding geometry.");
+        Check(!solid.SequenceEqual(grid) && builds == renderer.TriangleMeshBuilds, "Grid changes pixels without rebuilding geometry.");
         state.ColoringMode = Fractal3DColoringMode.OrbitTrap;
         byte[] byU = Pixels(await renderer.RenderAsync(state, size, size, null, CancellationToken.None));
         state.ColoringMode = Fractal3DColoringMode.CrossTrap;
         byte[] byV = Pixels(await renderer.RenderAsync(state, size, size, null, CancellationToken.None));
-        Check(!byU.SequenceEqual(byV) && builds == renderer.ParametricMeshBuilds, "U and V are independent GPU coloring sources.");
+        Check(!byU.SequenceEqual(byV) && builds == renderer.TriangleMeshBuilds, "U and V are independent GPU coloring sources.");
         state.CameraYaw += 41;
         await renderer.RenderAsync(state, size, size, null, CancellationToken.None);
-        Check(builds == renderer.ParametricMeshBuilds, "A new camera position reuses geometry.");
+        Check(builds == renderer.TriangleMeshBuilds, "A new camera position reuses geometry.");
         Check(File.Exists(AppPaths.GetShaderCacheFile("fractal3d-ParametricSurface-pixel")), "Mode uses the shared shader cache.");
 
         state.ParametricSurface = presets[7].ParametricSurface! with { A = 1.123456789012345, ShowGrid = true, GridLines = 15 };

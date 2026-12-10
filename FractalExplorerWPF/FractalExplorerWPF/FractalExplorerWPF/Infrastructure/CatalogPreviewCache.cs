@@ -20,6 +20,7 @@ internal static class CatalogPreviewCache
         Fractal3DKind.ForceGraph => "v3-force-graph-navigation",
                     Fractal3DKind.QuantumOrbitals => "v1-quantum-orbitals",
                     Fractal3DKind.ParametricSurface => "v1-parametric-surface",
+                    Fractal3DKind.Spidron3D => "v1-spidron",
                     Fractal3DKind.Newton3D => "v3-newton",
                     Fractal3DKind.BurningShipJulia => "v3-thickness",
                     _ => "v2"

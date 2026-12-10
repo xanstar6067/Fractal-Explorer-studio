@@ -91,6 +91,8 @@ public sealed class Fractal3DState
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ParametricSurfaceSettings? ParametricSurface { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Spidron3DSettings? Spidron3D { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Percolation3DSettings? Percolation3D { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public StandingWaveSettings? StandingWave { get; set; }

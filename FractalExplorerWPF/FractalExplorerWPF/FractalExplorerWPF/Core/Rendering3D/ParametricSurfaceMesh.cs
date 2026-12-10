@@ -4,9 +4,8 @@ using FractalExplorerWPF.Models;
 namespace FractalExplorerWPF.Core.Rendering3D;
 
 /// <summary>Samples the equation domain and builds a stackless BVH for exact GPU triangle intersections.</summary>
-internal sealed class ParametricSurfaceMesh
+internal static class ParametricSurfaceMesh
 {
-    private const int LeafSize = 4;
     private readonly record struct Sample(double X, double Y, double Z)
     {
         public bool IsValid => Valid(X) && Valid(Y) && Valid(Z);
@@ -14,15 +13,7 @@ internal sealed class ParametricSurfaceMesh
         public Vector3 ToVector() => new((float)X, (float)Y, (float)Z);
     }
 
-    private readonly record struct Triangle(int A, int B, int C, Vector3 Min, Vector3 Max);
-
-    public required Vector4[] Vertices { get; init; } // position/u, normal/v
-    public required Vector4[] Triangles { get; init; }
-    public required Vector4[] Nodes { get; init; } // min/escape index, max/leaf offset (or negative for a branch)
-    public required float Radius { get; init; }
-    public required int SkippedSamples { get; init; }
-
-    public static ParametricSurfaceMesh Build(ParametricSurfaceSettings settings, CancellationToken token)
+    public static TriangleSurfaceMesh Build(ParametricSurfaceSettings settings, CancellationToken token)
     {
         settings.Validate();
         int nu = settings.USegments, nv = settings.VSegments, stride = nu + 1;
@@ -78,7 +69,7 @@ internal sealed class ParametricSurfaceMesh
                 : p.ToVector();
         }
 
-        var triangles = new List<Triangle>(2 * nu * nv);
+        var triangles = new List<TriangleSurfaceBvh.Triangle>(2 * nu * nv);
         for (int j = 0; j < nv; j++)
         {
             token.ThrowIfCancellationRequested();
@@ -109,17 +100,8 @@ internal sealed class ParametricSurfaceMesh
             if (samples[id].IsValid) radius = Math.Max(radius, points[id].Length());
         }
 
-        Triangle[] ordered = triangles.ToArray();
-        var nodes = new List<Vector4>(ordered.Length * 2);
-        var leafEnds = new bool[ordered.Length];
-        BuildNode(0, ordered.Length);
-        var packed = new Vector4[ordered.Length];
-        for (int i = 0; i < ordered.Length; i++)
-        {
-            Triangle triangle = ordered[i];
-            packed[i] = new(triangle.A, triangle.B, triangle.C, leafEnds[i] ? 1 : 0);
-        }
-        return new() { Vertices = vertices, Triangles = packed, Nodes = nodes.ToArray(), Radius = radius, SkippedSamples = skipped };
+        var (nodes, packed) = TriangleSurfaceBvh.Build(triangles.ToArray(), token);
+        return new(vertices, packed, nodes, radius, skipped);
 
         double Evaluate(Core.NewtonMath.CompiledRealSpaceExpression formula, double u, double v) =>
             formula.Evaluate(u, v, 0, settings.A, settings.B, settings.C);
@@ -135,7 +117,7 @@ internal sealed class ParametricSurfaceMesh
             normals[a] += normal;
             normals[b] += normal;
             normals[c] += normal;
-            triangles.Add(new(a, b, c, Vector3.Min(p, Vector3.Min(q, r)), Vector3.Max(p, Vector3.Max(q, r))));
+            triangles.Add(new(a, b, c, p, q, r));
         }
 
         void Weld(int a, int b)
@@ -146,37 +128,7 @@ internal sealed class ParametricSurfaceMesh
                 Vector3.Dot(Unit(normals[a]), Unit(normals[b])) > .8f)
                 normals[a] = normals[b] = normals[a] + normals[b];
         }
-
-        void BuildNode(int start, int count)
-        {
-            token.ThrowIfCancellationRequested();
-            Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
-            for (int i = start; i < start + count; i++)
-            {
-                min = Vector3.Min(min, ordered[i].Min);
-                max = Vector3.Max(max, ordered[i].Max);
-            }
-            int node = nodes.Count;
-            var padding = Vector3.Max(Vector3.Abs(min), Vector3.Abs(max)) * 2e-7f;
-            nodes.Add(default);
-            nodes.Add(new(max + padding, count <= LeafSize ? start : -1));
-            if (count > LeafSize)
-            {
-                Vector3 size = max - min;
-                int axis = size.X >= size.Y && size.X >= size.Z ? 0 : size.Y >= size.Z ? 1 : 2;
-                Array.Sort(ordered, start, count, AxisComparers[axis]);
-                int left = count / 2;
-                BuildNode(start, left);
-                BuildNode(start + left, count - left);
-            }
-            else leafEnds[start + count - 1] = true;
-            nodes[node] = new(min - padding, nodes.Count / 2);
-        }
     }
-
-    private static readonly IComparer<Triangle>[] AxisComparers = Enumerable.Range(0, 3)
-        .Select(axis => Comparer<Triangle>.Create((a, b) =>
-            (a.Min[axis] + a.Max[axis]).CompareTo(b.Min[axis] + b.Max[axis]))).ToArray();
 
     private static double At(int i, int count, double min, double max) =>
         i == count ? max : min + (max - min) * (i / (double)count);

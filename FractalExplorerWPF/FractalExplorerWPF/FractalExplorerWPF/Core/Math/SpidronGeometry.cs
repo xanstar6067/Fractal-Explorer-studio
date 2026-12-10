@@ -9,11 +9,13 @@ internal static class SpidronGeometry
     private const double MaxTilt = 40 * System.Math.PI / 180;
     private static readonly double Sqrt3 = System.Math.Sqrt(3);
 
-    internal static SpidronFacet[] BuildNest(int belts, double fold)
+    internal static SpidronFacet[] BuildNest(int belts, double fold) =>
+        BuildNestAtTilt(belts, MaxTilt * fold);
+
+    internal static SpidronFacet[] BuildNestAtTilt(int belts, double tilt)
     {
         var facets = new SpidronFacet[12 * belts];
         double side = 1;
-        double tilt = MaxTilt * fold;
         double radius = System.Math.Cos(tilt), sine = System.Math.Sin(tilt), angle = 0;
         Vector3[] outer = Ring(side, radius, sine, angle);
         for (int belt = 0; belt < belts; belt++)

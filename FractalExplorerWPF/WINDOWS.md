@@ -76,6 +76,16 @@ GPU — `Shaders/Antoine.hlsl`. Модель, ограничения и пров
 Управление складкой — `MathematicalLaboratoryWindow.Spidron.cs`.
 Подробности — [SPIDRONS.md](SPIDRONS.md).
 
+### Спидроны 3D
+
+Отдельный режим `Fractal3DKind.Spidron3D` общего окна `Fractal3DWindow`.
+`Spidron3DEditor` переключает один блок, пару, восемь соседей и мозаику
+из 35 блоков. Ползунок меняет расстояние между блоками. Режим использует
+общую орбитальную камеру, палитры, подготовку, сохранения и экспорт.
+`Spidron3DMesh` строит грани из `SpidronGeometry`, GPU-трассировка
+треугольной сетки общая с параметрическими поверхностями.
+Подробности — [SPIDRONS3D.md](SPIDRONS3D.md).
+
 ### Серпинский 4D
 
 Режим `Fractal3DKind.Sierpinski4D` общего `Fractal3DWindow`. На каждом уровне

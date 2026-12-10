@@ -1,0 +1,26 @@
+<UserControl x:Class="FractalExplorerWPF.Controls.Spidron3DEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/FractalExplorerWPF;component/Controls/Fractal3DPanelStyles.xaml"/>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Компоновка" Style="{StaticResource FieldCaption}"/>
+        <ComboBox x:Name="LayoutBox" SelectionChanged="OnChanged" AutomationProperties.Name="Компоновка"/>
+        <StackPanel x:Name="GapPanel" Margin="0,6,0,0">
+            <DockPanel>
+                <TextBlock x:Name="GapValue" DockPanel.Dock="Right" HorizontalAlignment="Right"
+                           Style="{StaticResource FieldCaption}"/>
+                <TextBlock Text="Зазор между блоками" Style="{StaticResource FieldCaption}"/>
+            </DockPanel>
+            <Slider x:Name="GapSlider" Minimum="0" Maximum="100" TickFrequency="1"
+                    IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10"
+                    ValueChanged="OnChanged" AutomationProperties.Name="Зазор между блоками"/>
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="Раздвинуты" HorizontalAlignment="Right"
+                           Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+                <TextBlock Text="Состыкованы" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+            </DockPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

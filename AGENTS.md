@@ -82,7 +82,7 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 | `DomainColoringWindow` | Раскраска комплексных функций с циклической палитрой аргумента. |
 | `DynamicSystemWindow` | Ляпунов, Лоренц, Рёсслер, логистическое отображение, бифуркации, Хенон, Икэда, 2D-аттракторы, Спротт, Symmetric Icons (`SYMMETRIC_ICONS.md`), Popcorn (`POPCORN.md`), Hopalong (`HOPALONG.md`). |
 | `FlameWindow` | Fractal Flame. |
-| `Fractal3DWindow` | Сорок девять трёхмерных режимов (`Fractal3DKind`): поверхности по оценке расстояния, объёмы плотности, десять живых моделирований на ГП, аналитические сцены. Общие камера и навигация (`Fractal3DWindow.Navigation.cs`), сохраняемые настройки качества, теней и управления (`Fractal3DPreferencesStore`), подготовка, палитры, сохранения, экспорт; рендер — `Core/Rendering3D/Fractal3DRenderer*.cs`. Документы режимов — `FractalExplorerWPF/*3D*.md`, `HOPF.md`, `KIFS.md`, `KLEINIAN3D.md`, `ANTOINE_NECKLACE.md`, `NEWTON3D.md`, `TERRAIN.md`, `ABC_FLOW.md` и др. |
+| `Fractal3DWindow` | 50 трёхмерных режимов (`Fractal3DKind`): поверхности по оценке расстояния, объёмы плотности, десять живых моделирований на ГП, аналитические сцены. Общие камера и навигация (`Fractal3DWindow.Navigation.cs`), сохраняемые настройки качества, теней и управления (`Fractal3DPreferencesStore`), подготовка, палитры, сохранения, экспорт; рендер — `Core/Rendering3D/Fractal3DRenderer*.cs`. Документы режимов — `FractalExplorerWPF/*3D*.md`, `HOPF.md`, `KIFS.md`, `KLEINIAN3D.md`, `ANTOINE_NECKLACE.md`, `NEWTON3D.md`, `TERRAIN.md`, `ABC_FLOW.md` и др. |
 | `Fractal3DConstantPickerWindow` | Выбор константы C Жюлиабульба и горящего корабля 3D — Жюлиа на карте исходного фрактала. |
 | `GrayScottWindow` | Gray–Scott 2D на ЦП/ГП с поиском узоров (`GRAY_SCOTT.md`). |
 | `IfsWindow` | IFS Барнсли/Хейуэя. |
@@ -204,6 +204,8 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 Серпинский 4D: `Fractal3DKind.Sierpinski4D` — рекурсивный симплекс с общей панелью `Polytope4DEditor`, 4D-вращением и окраской по W (`SIERPINSKI4D.md`, проверка `sierpinski4d`).
 
 Додекаэдр Серпинского: `Fractal3DKind.SierpinskiDodecahedron` — 20 копий в вершинах правильного додекаэдра, поколения 0–6 (`SIERPINSKI_DODECAHEDRON.md`, проверка `sierpinski-dodecahedron`).
+
+Спидроны 3D: `Spidron3DEditor` — спидрооктаэдр, стык пары и объёмная мозаика из 35 блоков (`SPIDRONS3D.md`, проверка `spidron-3d`).
 
 Квантовые орбитали: `QuantumOrbitalEditor` — базисы n/l/m, плотность, фаза и суперпозиции (`QUANTUM_ORBITALS.md`, проверка `quantum-orbitals`).
 
