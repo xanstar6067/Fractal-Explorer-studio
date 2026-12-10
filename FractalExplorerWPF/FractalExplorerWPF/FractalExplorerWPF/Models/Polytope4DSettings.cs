@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FractalExplorerWPF.Models;
 
 public enum Polytope4DKind { Simplex, Tesseract, Orthoplex, Cell24, Cell120, Cell600 }
@@ -7,6 +9,11 @@ public enum Polytope4DAnimation { XY, XZ, XW, YZ, YW, ZW, Section }
 /// <summary>All bodies have circumradius one. Rotations precede the section w = Offset.</summary>
 public sealed record Polytope4DSettings
 {
+    public const int MaxRecursionDepth = 4;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RecursionDepth { get; init; }
+
     public Polytope4DKind Body { get; init; } = Polytope4DKind.Tesseract;
     public Polytope4DView View { get; init; } = Polytope4DView.Projection;
     public bool Perspective { get; init; } = true;
@@ -27,6 +34,11 @@ public sealed record Polytope4DSettings
 
     public void Validate()
     {
+        if (RecursionDepth is { } depth &&
+            (depth < 0 || depth > MaxRecursionDepth || Body != Polytope4DKind.Simplex ||
+             View != Polytope4DView.Projection || Animation == Polytope4DAnimation.Section))
+            throw new ArgumentException($"Для Серпинского 4D выберите глубину от 0 до {MaxRecursionDepth} и вращение каркасной проекции симплекса.");
+
         if (!Enum.IsDefined(Body) || !Enum.IsDefined(View) || !Enum.IsDefined(Animation) ||
             !Finite(EyeDistance, 1.25, 6) || !Finite(Offset, -1.05, 1.05) ||
             !Finite(Thickness, .003, .04) || !Finite(Speed, -60, 60) ||

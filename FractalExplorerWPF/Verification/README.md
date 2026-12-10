@@ -1089,6 +1089,21 @@ dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.c
 `--out <папка>` задаёт каталог диагностических PNG и изолированных данных.
 Ручные сценарии — [POLYTOPES4D.md](../POLYTOPES4D.md).
 
+## Серпинский 4D
+
+Группа `sierpinski4d` проверяет пять половинных копий симплекса, число рёбер
+на уровнях 0–4, окраску по W и допустимые параметры. На ГП проверяются три
+готовых вида, изменение проекции при 4D-вращении, повторное использование
+геометрии при движении камеры и общий кэш шейдера. Также проверяются точность
+сохранений, числовой ввод и пауза на показанном кадре.
+
+```powershell
+dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.csproj -- sierpinski4d
+```
+
+`--out <папка>` задаёт каталог диагностических PNG и изолированных данных.
+Ручная проверка — [SIERPINSKI4D.md](../SIERPINSKI4D.md).
+
 
 ### `quantum-orbitals`
 

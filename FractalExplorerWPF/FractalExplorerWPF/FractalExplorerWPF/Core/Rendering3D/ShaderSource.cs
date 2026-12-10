@@ -19,11 +19,12 @@ internal static class ShaderSource
     private static readonly Regex SlotLine = new(@"^[ \t]*#include ""@([^""]+)""(?=\r?$)", RegexOptions.Multiline);
 
     /// <summary>
-    /// <c>#define KIND_&lt;имя&gt; &lt;номер&gt;</c> для каждого пункта <see cref="Fractal3DKind"/>: шейдеры
-    /// сравнивают режим по имени, и перестановка пунктов перечисления их не ломает.
+    /// <c>#define KIND_&lt;имя&gt; &lt;номер&gt;</c> для каждого самостоятельного варианта шейдера.
+    /// Режимы с общим вариантом используют одно определение и не меняют ключи существующих шейдеров.
     /// </summary>
     public static string KindDefines { get; } = string.Concat(
-        Enum.GetValues<Fractal3DKind>().Select(kind => $"#define KIND_{kind} {(int)kind}\n"));
+        Fractal3DCatalog.Modes.Where(mode => mode.ShaderKind == mode.Kind)
+            .Select(mode => $"#define KIND_{mode.Kind} {(int)mode.Kind}\n"));
 
     /// <summary>
     /// Текст файла <c>Shaders/<paramref name="name"/></c> без завершающего перевода строки.

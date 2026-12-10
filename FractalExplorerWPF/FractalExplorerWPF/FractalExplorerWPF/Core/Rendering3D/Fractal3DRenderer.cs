@@ -499,7 +499,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
 
     private ID3D11PixelShader GetPixelShader(Fractal3DState state)
     {
-        Fractal3DKind kind = state.Kind;
+        Fractal3DKind kind = Fractal3DCatalog.Mode(state.Kind).ShaderKind;
         if (kind == Fractal3DKind.ImplicitSurface && _implicitFormula != state.ImplicitSurface.Formula)
         {
             // Keep one live formula shader per window; changing parameters uses only constants.
@@ -595,7 +595,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
     internal static List<ShaderCacheEntry> AllShaderEntries()
     {
         var entries = new List<ShaderCacheEntry> { VertexShaderEntry() };
-        foreach (Fractal3DKind kind in Enum.GetValues<Fractal3DKind>())
+        foreach (Fractal3DKind kind in Fractal3DCatalog.Modes.Select(mode => mode.ShaderKind).Distinct())
             if (kind == Fractal3DKind.ImplicitSurface)
                 entries.AddRange(Fractal3DCatalog.GetPresets(kind).Select(s => ImplicitPixelShaderEntry(s.ImplicitSurface))
                     .DistinctBy(e => e.Key));

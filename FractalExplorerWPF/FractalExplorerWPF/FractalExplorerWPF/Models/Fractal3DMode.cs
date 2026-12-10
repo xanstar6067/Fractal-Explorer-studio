@@ -55,6 +55,8 @@ public abstract class Fractal3DMode(Fractal3DKind kind, Fractal3DDefinition defi
     public virtual string? ShapeHeader => null;
 
     public virtual bool HasDedicatedShapeEditor => false;
+    internal virtual Fractal3DKind ShaderKind => Kind;
+    internal bool UsesPolytope4D => ShaderKind == Fractal3DKind.Polytope4D;
     public virtual bool NeedsWidePanel => false;
     public virtual bool UsesRayMarchQuality => true;
     /// <summary>Общий список готовых видов; режим со своим выбором примеров может скрыть его.</summary>

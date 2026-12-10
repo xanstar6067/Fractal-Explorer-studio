@@ -144,9 +144,10 @@ internal sealed class Polytope4DGeometry
             if (found >= 0) return found;
             vertices.Add(p); return vertices.Count-1;
         }
-        var edgeCuts = new int[body.Edges.Length][];
+        int sectionCellCount = s.RecursionDepth.HasValue ? 0 : body.Cells.Length;
+        var edgeCuts = new int[sectionCellCount == 0 ? 0 : body.Edges.Length][];
         const float eps = 1e-6f;
-        for (int i = 0; i < body.Edges.Length; i++)
+        for (int i = 0; i < edgeCuts.Length; i++)
         {
             var (a,b) = body.Edges[i]; var p = rotated[a]; var q = rotated[b];
             float da = p.W-(float)s.Offset, db = q.W-(float)s.Offset;
@@ -157,7 +158,7 @@ internal sealed class Polytope4DGeometry
                 cuts.Add(Vertex(Xyz(Vector4.Lerp(p,q,da/(da-db)))));
             edgeCuts[i] = cuts.Distinct().ToArray();
         }
-        for (int cell = 0; cell < body.Cells.Length; cell++)
+        for (int cell = 0; cell < sectionCellCount; cell++)
         {
             token.ThrowIfCancellationRequested();
             int[] ids = body.CellEdges[cell].SelectMany(i => edgeCuts[i]).Distinct().ToArray();
@@ -186,9 +187,11 @@ internal sealed class Polytope4DGeometry
             bounds.Add((Vector3.Min(a,Vector3.Min(b,c))-new Vector3(radius),Vector3.Max(a,Vector3.Max(b,c))+new Vector3(radius)));
         }
         float thickness = (float)s.Thickness;
-        if (s.View != Polytope4DView.Section)
+        Vector3 Project(Vector4 q) => Xyz(q) * (s.Perspective ? (float)(s.EyeDistance/(s.EyeDistance-q.W)) : 1);
+        if (s.RecursionDepth is { } depth)
+            AddSierpinskiCopy(depth, Vector4.Zero, 1);
+        else if (s.View != Polytope4DView.Section)
         {
-            Vector3 Project(Vector4 q) => Xyz(q) * (s.Perspective ? (float)(s.EyeDistance/(s.EyeDistance-q.W)) : 1);
             for (int i = 0; i < body.Edges.Length; i++)
             {
                 var (a,b) = body.Edges[i]; Vector3 p = Project(rotated[a]), q = Project(rotated[b]);
@@ -197,6 +200,33 @@ internal sealed class Polytope4DGeometry
             }
             if (s.Vertices) foreach (var q in rotated) { Vector3 p = Project(q); Add(p,p,p,thickness*2.2f,0,(q.W+1)/2,.5f); }
         }
+
+        void AddSierpinskiCopy(int remaining, Vector4 center, float scale)
+        {
+            token.ThrowIfCancellationRequested();
+            if (remaining > 0)
+            {
+                float halfScale = scale * .5f;
+                // Вращение линейно, поэтому можно использовать уже повёрнутые вершины.
+                foreach (Vector4 vertex in rotated)
+                    AddSierpinskiCopy(remaining - 1, center + halfScale * vertex, halfScale);
+                return;
+            }
+
+            Span<Vector3> projected = stackalloc Vector3[5];
+            Span<float> fourth = stackalloc float[5];
+            for (int i = 0; i < rotated.Length; i++)
+            {
+                Vector4 vertex = center + scale * rotated[i];
+                projected[i] = Project(vertex);
+                fourth[i] = vertex.W;
+                if (s.Vertices)
+                    Add(projected[i], projected[i], projected[i], thickness * 2.2f, 0, (vertex.W + 1) * .5f, 0);
+            }
+            foreach (var (a, b) in body.Edges)
+                Add(projected[a], projected[b], projected[b], thickness, 0, (fourth[a] + fourth[b] + 2) * .25f, 0);
+        }
+
         if (s.View != Polytope4DView.Projection)
         {
             // In the combined view the slice lies in the SAME projective image as the wireframe.

@@ -5,8 +5,8 @@ namespace FractalExplorerWPF.Core.Rendering3D;
 /// <summary>
 /// Исходник пиксельного шейдера трассировки лучей по дистанционной оценке (distance estimation).
 /// Вид фрактала подставляется препроцессором (<c>FRACTAL_KIND</c> против имён <c>KIND_…</c>,
-/// <c>Shaders/Fractal3D.hlsl</c>): для каждого <see cref="Fractal3DKind"/> компилируется
-/// свой шейдер, поэтому в горячем цикле нет ветвления по режиму. Палитра, источник цвета и стиль
+/// <c>Shaders/Fractal3D.hlsl</c>): по одному шейдеру на вариант формулы, без ветвления
+/// по режиму в горячем цикле. Палитра, источник цвета и стиль
 /// освещения приходят константами и ветвятся единообразно для всего кадра, поэтому набор встроенных
 /// шейдеров не умножает число компиляций. Своя геометрия и освещение режима встают в места
 /// <c>@ModeGeometry</c> и <c>@ModeRendering</c>.
@@ -15,7 +15,8 @@ internal static class Fractal3DShader
 {
     public static string Build(Fractal3DKind kind, ImplicitSurfaceSettings? implicitSurface = null)
     {
-        string geometry = kind switch
+        Fractal3DKind shaderKind = Fractal3DCatalog.Mode(kind).ShaderKind;
+        string geometry = shaderKind switch
         {
             Fractal3DKind.Kleinian => ShaderSource.Load("Kleinian.hlsl"),
             Fractal3DKind.AntoineNecklace => ShaderSource.Load("Antoine.hlsl"),
@@ -30,7 +31,7 @@ internal static class Fractal3DShader
             _ => ""
         };
         string rendering = kind == Fractal3DKind.HyperbolicHoneycomb ? HyperbolicHoneycombShader.Rendering : "";
-        return ShaderSource.KindDefines + $"#define FRACTAL_KIND KIND_{kind}\n" +
+        return ShaderSource.KindDefines + $"#define FRACTAL_KIND KIND_{shaderKind}\n" +
             ShaderSource.Load("Fractal3D.hlsl", ("ModeGeometry", geometry), ("ModeRendering", rendering),
                 ("HybridProgram", kind == Fractal3DKind.BulbBoxHybrid ? ShaderSource.Load("BulbBoxHybrid.hlsl") : ""));
     }

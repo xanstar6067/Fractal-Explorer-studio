@@ -13,7 +13,7 @@ public sealed partial class Fractal3DRenderer
 
     private void EnsurePolytope4D(Fractal3DState state, CancellationToken token)
     {
-        if (state.Kind != Fractal3DKind.Polytope4D) return;
+        if (!Fractal3DCatalog.Mode(state.Kind).UsesPolytope4D) return;
         var settings = state.Polytope4D with { Animation = default, Speed = 0 };
         if (settings != _polytope4DKey)
         {

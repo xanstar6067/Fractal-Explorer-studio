@@ -11,7 +11,11 @@ namespace FractalExplorerWPF.Controls;
 
 public partial class Polytope4DEditor : UserControl
 {
+    private static readonly string[] AnimationNames =
+        ["Вращение XY", "Вращение XZ", "Вращение XW", "Вращение YZ", "Вращение YW", "Вращение ZW", "Проход сечения"];
+
     private bool _loading = true, _waiting;
+    private bool _hasRecursion;
     private Polytope4DSettings? _displayed;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(60) };
     private readonly Stopwatch _clock = new();
@@ -25,8 +29,11 @@ public partial class Polytope4DEditor : UserControl
         InitializeComponent();
         BodyBox.ItemsSource = Enum.GetValues<Polytope4DKind>().Select(Polytope4DSettings.Name).ToArray();
         ViewBox.ItemsSource = Enum.GetValues<Polytope4DView>().Select(Polytope4DSettings.ViewName).ToArray();
-        AnimationBox.ItemsSource = new[] { "Вращение XY", "Вращение XZ", "Вращение XW", "Вращение YZ", "Вращение YW", "Вращение ZW", "Проход сечения" };
+        DepthSlider.Maximum = Polytope4DSettings.MaxRecursionDepth;
         Load(new());
+        NumericInput.Integer(this, DepthBox, "Глубина рекурсии", 0, Polytope4DSettings.MaxRecursionDepth,
+            active: () => _hasRecursion);
+        NumericInput.LinkSlider(DepthBox, DepthSlider);
         Register(EyeBox, EyeSlider, "Расстояние 4D-наблюдателя", () => PerspectiveBox.IsChecked == true && ViewBox.SelectedIndex != 1);
         Register(OffsetBox, OffsetSlider, "Положение сечения", () => ViewBox.SelectedIndex != 0);
         Register(ThicknessBox, ThicknessSlider, "Толщина каркаса");
@@ -54,6 +61,7 @@ public partial class Polytope4DEditor : UserControl
         double[] a = Angles.Select(slider => slider.Value).ToArray();
         var s = new Polytope4DSettings
         {
+            RecursionDepth = _hasRecursion ? (int)DepthSlider.Value : null,
             Body=(Polytope4DKind)Math.Max(0,BodyBox.SelectedIndex), View=(Polytope4DView)Math.Max(0,ViewBox.SelectedIndex),
             Perspective=PerspectiveBox.IsChecked==true, EyeDistance=EyeSlider.Value,
             Offset=OffsetSlider.Value,
@@ -70,6 +78,9 @@ public partial class Polytope4DEditor : UserControl
         s.Validate(); _timer.Stop(); _waiting=false; _displayed=null; _loading=true;
         try
         {
+            _hasRecursion = s.RecursionDepth.HasValue;
+            ConfigureLayout();
+            Set(DepthSlider, DepthBox, s.RecursionDepth ?? 0);
             BodyBox.SelectedIndex=(int)s.Body; ViewBox.SelectedIndex=(int)s.View;
             PerspectiveBox.IsChecked=s.Perspective;
             FacesBox.IsChecked=s.Faces; EdgesBox.IsChecked=s.Edges; VerticesBox.IsChecked=s.Vertices;
@@ -82,6 +93,21 @@ public partial class Polytope4DEditor : UserControl
         finally { _loading=false; }
         Refresh();
     }
+
+    private void ConfigureLayout()
+    {
+        Visibility polytopeControls = _hasRecursion ? Visibility.Collapsed : Visibility.Visible;
+        BodyBox.Visibility = DualButton.Visibility = ViewCaption.Visibility = ViewBox.Visibility =
+            PolytopeHelp.Visibility = polytopeControls;
+        DepthPanel.Visibility = _hasRecursion ? Visibility.Visible : Visibility.Collapsed;
+        GeometryHeading.Text = _hasRecursion ? "СЕРПИНСКИЙ · 4D" : "МНОГОГРАННИКИ · 4D";
+        RotationHelp.Text = _hasRecursion
+            ? "XW, YW и ZW меняют проекцию фрактала. Камера мышью вращает трёхмерное изображение."
+            : "XY → XZ → XW → YZ → YW → ZW. Вращения применяются к телу до построения сечения. Камера мышью вращает уже трёхмерный результат.";
+        SpeedCaption.Text = _hasRecursion ? "Скорость вращения · °/с" : "Скорость вращения · °/с (срез: % радиуса/с)";
+        AnimationBox.ItemsSource = _hasRecursion ? AnimationNames[..^1] : AnimationNames;
+    }
+
     private static void Set(Slider slider,TextBox box,double value)
     {
         slider.Value=value;
@@ -99,7 +125,7 @@ public partial class Polytope4DEditor : UserControl
             Polytope4DKind.Cell120 => "600 вершин · 1200 рёбер · 720 граней · 120 додекаэдров",
             _ => "120 вершин · 720 рёбер · 1200 граней · 600 тетраэдров"
         };
-        BodyInfo.Text=counts;
+        BodyInfo.Text = _hasRecursion ? "Глубина 0 показывает исходный симплекс. На каждом шаге из одной копии получаются пять вдвое меньших." : counts;
         ProjectionPanel.Visibility=ViewBox.SelectedIndex==1 ? Visibility.Collapsed : Visibility.Visible;
         SectionPanel.Visibility=ViewBox.SelectedIndex==0 ? Visibility.Collapsed : Visibility.Visible;
         EyeBox.IsEnabled=EyeSlider.IsEnabled=PerspectiveBox.IsChecked==true;
@@ -191,6 +217,11 @@ public partial class Polytope4DEditor : UserControl
     {
         _displayed=settings; _waiting=false;
         if(geometry is null) return;
+        if (settings.RecursionDepth is { } depth)
+        {
+            SectionInfo.Text = $"Копий на глубине {depth}: {Math.Pow(5, depth):0}.";
+            return;
+        }
         SectionInfo.Text=settings.View==Polytope4DView.Projection
             ? "Каркасная проекция. Цвет по W помогает различать глубину четвёртого измерения."
             : geometry.SectionVertices.Length==0 ? $"Пустое сечение. Тело занимает w от {geometry.MinW:F3} до {geometry.MaxW:F3}."

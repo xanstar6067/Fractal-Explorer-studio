@@ -89,6 +89,8 @@ internal static partial class Program
                 if (group == "quantum-orbitals") return;
                 if (group is "all" or "polytope4d") await VerifyPolytope4DAsync(args);
                 if (group == "polytope4d") return;
+                if (group is "all" or "sierpinski4d") await VerifySierpinski4DAsync(args);
+                if (group == "sierpinski4d") return;
                 if (group is "all" or "parametric-surface") await VerifyParametricSurfaceAsync(args);
                 if (group == "parametric-surface") return;
                 if (group is "all" or "percolation3d") await VerifyPercolation3DAsync(args);

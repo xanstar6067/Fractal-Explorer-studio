@@ -512,6 +512,7 @@ internal static class Program
                 // BulbBoxHybrid включает встроенный BulbBoxHybridEditor (цепочка операций и преобразований).
                 // QuantumOrbitals включает QuantumOrbitalEditor: n/l/m, базис, смесь, фаза, поле и срез (fractal3d-quantum-orbitals).
                 // Polytope4D включает Polytope4DEditor: шесть тел, проекции, сечения и вращения (fractal3d-polytope4-d).
+                // Sierpinski4D использует ту же панель с глубиной и вращением каркаса (fractal3d-sierpinski4-d).
                 // ParametricSurface включает ParametricSurfaceEditor: профили Гилиса и уравнения (fractal3d-parametric-surface).
                 // StandingWaves включает StandingWaveEditor: моды, воспроизведение и сечение (fractal3d-standing-waves).
                 // Percolation3D включает Percolation3DEditor: связность, порог, кратчайший путь и срезы (fractal3d-percolation3-d).
