@@ -278,6 +278,7 @@ internal static class FractalCatalogHistory
         Add("2026-12-10T15:20:00+03:00", MathematicalLaboratoryCatalog.LaunchKey(MathematicalLaboratoryKind.Hofstadter));
         Add("2026-12-10T15:33:14+03:00", nameof(DynamicSystemKind.ChirikovStandardMap));
         Add("2026-12-10T15:33:15+03:00", nameof(DynamicSystemKind.ZaslavskyWebMap));
+        Add("2026-12-10T16:05:36+03:00", Fractal3DCatalog.LaunchKey(Fractal3DKind.JerusalemCube));
         return dates;
 
         void Add(string timestamp, params string[] launchKeys)

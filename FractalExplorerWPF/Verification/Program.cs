@@ -166,6 +166,8 @@ internal static partial class Program
                 if (group is "all" or "fractal3d") await VerifyFractal3DAsync();
                 if (group is "all" or "cube-rules") await VerifyCubeRulesAsync(args);
                 if (group == "cube-rules") return;
+                if (group is "all" or "jerusalem-cube") await VerifyJerusalemCubeAsync(args);
+                if (group == "jerusalem-cube") return;
                 if (group is "all" or "quaternion-julia") await VerifyQuaternionJuliaAsync(args);
                 if (group == "quaternion-julia") return;
                 if (group is "all" or "quaternion-julia-atlas") await VerifyQuaternionJuliaAtlasAsync();

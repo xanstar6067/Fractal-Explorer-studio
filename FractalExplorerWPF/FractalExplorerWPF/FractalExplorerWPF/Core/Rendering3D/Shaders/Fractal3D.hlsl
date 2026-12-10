@@ -156,30 +156,78 @@ static float StepScale = 1.0;
 
 #include "@HybridProgram"
 
-#if FRACTAL_KIND == KIND_MengerSponge || FRACTAL_KIND == KIND_Vicsek || FRACTAL_KIND == KIND_CantorDust
-#define HAS_CUBE_RULE
+#if FRACTAL_KIND == KIND_MengerSponge || FRACTAL_KIND == KIND_Vicsek || FRACTAL_KIND == KIND_CantorDust || FRACTAL_KIND == KIND_JerusalemCube
+#define HAS_CUBE_CELL_TRACE
 static float3 CubeNormal = float3(0, 0, 1);
+
+#if FRACTAL_KIND == KIND_JerusalemCube
+bool UsesCubeCellTrace() { return true; }
+
+// Доли ребра родительского куба. Между углами остаётся ровно одна малая копия.
+static const float JerusalemCorner = 0.414213562373095;
+static const float JerusalemEdge = 1.0 - 2.0 * JerusalemCorner;
+
+bool CubeCell(float3 p, out float3 lower, out float3 size, out float4 trap)
+{
+    lower = -1;
+    size = 2;
+    trap = float4(length(p), MinAxis(p), 0, length(p));
+    [loop] for (int depth = 0; depth < (int)ShapeA.x; depth++)
+    {
+        float3 local = (p - lower) / size;
+        float3 side = step(0.5, local);
+        float3 inward = min(local, 1.0 - local);
+        float3 center = step(JerusalemCorner, inward);
+        float3 edge = 1.0 - step(JerusalemEdge, inward);
+        float centerCount = center.x + center.y + center.z;
+        if (centerCount == 0)
+        {
+            lower += side * (1.0 - JerusalemCorner) * size;
+            size *= JerusalemCorner;
+        }
+        else if (centerCount == 1 && edge.x + edge.y + edge.z == 2)
+        {
+            lower += lerp(side * (1.0 - JerusalemEdge), JerusalemCorner, center) * size;
+            size *= JerusalemEdge;
+        }
+        else
+        {
+            // Границы пустого прямоугольного блока в неравномерной сетке.
+            float3 lo = lerp(lerp(JerusalemEdge, 0.0, edge), JerusalemCorner, center);
+            float3 hi = lerp(lerp(JerusalemCorner, JerusalemEdge, edge), 1.0 - JerusalemCorner, center);
+            lower += lerp(lo, 1.0 - hi, side) * size;
+            size *= hi - lo;
+            return false;
+        }
+    }
+    return true;
+}
+#else
+bool UsesCubeCellTrace() { return BoxInversion.w > .5; }
 
 uint CubeMask() { return (uint)ShapeB.x | ((uint)ShapeB.y << 14); }
 
 // Находит самый крупный пустой кубик либо заполненный кубик конечного поколения.
-bool CubeCell(float3 p, out float3 lower, out float size, out float4 trap)
+bool CubeCell(float3 p, out float3 lower, out float3 size, out float4 trap)
 {
     lower = float3(-1, -1, -1);
-    size = 2;
+    float width = 2;
+    size = width;
     trap = float4(length(p), MinAxis(p), 0, length(p));
     uint mask = CubeMask();
     [loop] for (int depth = 0; depth < min((int)March.w, 12); depth++)
     {
-        size /= 3;
-        int3 digit = clamp((int3)floor((p - lower) / size), 0, 2);
-        lower += (float3)digit * size;
-        float3 local = (p - lower) / size * 2 - 1;
+        width /= 3;
+        size = width;
+        int3 digit = clamp((int3)floor((p - lower) / width), 0, 2);
+        lower += (float3)digit * width;
+        float3 local = (p - lower) / width * 2 - 1;
         trap = float4(min(trap.x, length(local)), min(trap.y, MinAxis(local)), depth, length(local));
         if ((mask & (1u << (digit.x + 3 * digit.y + 9 * digit.z))) == 0u) return false;
     }
     return true;
 }
+#endif
 
 // Только локальная оценка для затенения и масштаба. Пересечения считаются точным
 // проходом по иерархии, поскольку периодический DE даёт ложные крышки у асимметричных правил.
@@ -188,17 +236,19 @@ float CubeMap(float3 p, out float4 trap)
     trap = float4(length(p), MinAxis(p), 0, length(p));
     float outer = BoxDistance(p, float3(1, 1, 1));
     if (outer > 0) return outer;
-    float3 lower; float size;
+    float3 lower, size;
     bool filled = CubeCell(p, lower, size, trap);
     float distance = max(-BoxDistance(p - lower - size * .5, size * .5), 0);
     return filled ? -distance : distance;
 }
 
-bool TraceCubeRule(float3 origin, float3 direction, float maxDistance,
-                   out float travelled, out int usedSteps, out float4 trap)
+bool TraceCubeCells(float3 origin, float3 direction, float maxDistance,
+                    out float travelled, out int usedSteps, out float4 trap)
 {
     travelled = 0; usedSteps = 0; trap = 0;
+#if FRACTAL_KIND != KIND_JerusalemCube
     if (CubeMask() == 0u) return false;
+#endif
     float3 safe = float3(abs(direction.x) > 1e-12 ? direction.x : 1e-12,
         abs(direction.y) > 1e-12 ? direction.y : 1e-12, abs(direction.z) > 1e-12 ? direction.z : 1e-12);
     float3 inverse = 1 / safe;
@@ -208,7 +258,11 @@ bool TraceCubeRule(float3 origin, float3 direction, float maxDistance,
     float entry = max(near.x, max(near.y, near.z));
     float exit = min(far.x, min(far.y, far.z));
     if (exit <= max(entry, 0) || entry > maxDistance) return false;
+#if FRACTAL_KIND == KIND_JerusalemCube
+    if (ShapeA.x == 0)
+#else
     if (CubeMask() == 134217727u)
+#endif
     {
         bool inside = all(abs(origin) < 1);
         travelled = inside ? exit : max(entry, 0);
@@ -219,7 +273,7 @@ bool TraceCubeRule(float3 origin, float3 direction, float maxDistance,
         usedSteps = 1;
         return travelled <= maxDistance;
     }
-    float3 lower; float size; float4 unused;
+    float3 lower, size; float4 unused;
     bool leaving = all(abs(origin) < 1) && CubeCell(origin, lower, size, unused);
     travelled = max(entry, 0);
     int axis = near.x >= near.y && near.x >= near.z ? 0 : near.y >= near.z ? 1 : 2;
@@ -239,8 +293,8 @@ bool TraceCubeRule(float3 origin, float3 direction, float maxDistance,
         if (!inRoot) return false;
         // Перескакиваем только заведомо пустой узел либо заполненный лист.
         // Общие грани оставленных соседей не завершают луч изнутри.
-        float3 boundary = float3(direction.x >= 0 ? lower.x + size : lower.x,
-            direction.y >= 0 ? lower.y + size : lower.y, direction.z >= 0 ? lower.z + size : lower.z);
+        float3 boundary = float3(direction.x >= 0 ? lower.x + size.x : lower.x,
+            direction.y >= 0 ? lower.y + size.y : lower.y, direction.z >= 0 ? lower.z + size.z : lower.z);
         float3 next = (boundary - origin) * inverse;
         next = float3(abs(direction.x) < 1e-12 ? 1e20 : next.x,
             abs(direction.y) < 1e-12 ? 1e20 : next.y, abs(direction.z) < 1e-12 ? 1e20 : next.z);
@@ -265,11 +319,13 @@ float Map(float3 p, out float4 trap)
     float trapAxis = 1e20;
     float trapIndex = 0.0;
 
-#ifdef HAS_CUBE_RULE
-    if (BoxInversion.w > .5) return CubeMap(p, trap);
+#if defined(HAS_CUBE_CELL_TRACE) && FRACTAL_KIND != KIND_JerusalemCube
+    if (UsesCubeCellTrace()) return CubeMap(p, trap);
 #endif
 
-#if (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow || FRACTAL_KIND == KIND_ForceGraph)
+#if FRACTAL_KIND == KIND_JerusalemCube
+    return CubeMap(p, trap);
+#elif (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow || FRACTAL_KIND == KIND_ForceGraph)
     return LMap(p, trap);
 #elif FRACTAL_KIND == KIND_Polytope4D
     return PolytopeMap(p, trap);
@@ -771,8 +827,8 @@ float Map(float3 p, out float4 trap)
 
 float3 EstimateNormal(float3 p, float epsilon)
 {
-#ifdef HAS_CUBE_RULE
-    if (BoxInversion.w > .5) return CubeNormal;
+#ifdef HAS_CUBE_CELL_TRACE
+    if (UsesCubeCellTrace()) return CubeNormal;
 #endif
 #if FRACTAL_KIND == KIND_ImplicitSurface
     return ImplicitNormal(p, epsilon);
@@ -795,11 +851,11 @@ float3 EstimateNormal(float3 p, float epsilon)
 
 float SoftShadow(float3 origin, float3 direction, float minDistance, float maxDistance, float sharpness)
 {
-#ifdef HAS_CUBE_RULE
-    if (BoxInversion.w > .5)
+#ifdef HAS_CUBE_CELL_TRACE
+    if (UsesCubeCellTrace())
     {
         float distance; int steps; float4 trap;
-        return TraceCubeRule(origin + direction * minDistance, direction, maxDistance, distance, steps, trap) ? .2 : 1;
+        return TraceCubeCells(origin + direction * minDistance, direction, maxDistance, distance, steps, trap) ? .2 : 1;
     }
 #endif
 #if FRACTAL_KIND == KIND_ParametricSurface
@@ -1066,9 +1122,9 @@ float3 MirrorReflection(float3 surfacePoint, float3 normal, float3 incoming,
 #elif FRACTAL_KIND == KIND_ImplicitSurface
     hit = TraceImplicit(origin, reflected, March.z, distance, steps, reflectedTrap);
 #else
-#ifdef HAS_CUBE_RULE
-    if (BoxInversion.w > .5)
-        hit = TraceCubeRule(origin, reflected, March.z, distance, steps, reflectedTrap);
+#ifdef HAS_CUBE_CELL_TRACE
+    if (UsesCubeCellTrace())
+        hit = TraceCubeCells(origin, reflected, March.z, distance, steps, reflectedTrap);
     else
     {
 #endif
@@ -1090,7 +1146,7 @@ float3 MirrorReflection(float3 surfacePoint, float3 normal, float3 incoming,
         distance += max(separation * StepScale, tolerance);
         if (distance > March.z) break;
     }
-#ifdef HAS_CUBE_RULE
+#ifdef HAS_CUBE_CELL_TRACE
     }
 #endif
 #endif
@@ -1200,7 +1256,7 @@ float4 PSMain(PSInput input) : SV_TARGET
     float radius = max(6.0,
         (2.0 * abs(ShapeB.x) * foldReach + ShapeA.w) /
         max(abs(1.0 - ShapeB.x), 0.05));
-#elif FRACTAL_KIND == KIND_MengerSponge || FRACTAL_KIND == KIND_SierpinskiTetrahedron || FRACTAL_KIND == KIND_Vicsek || FRACTAL_KIND == KIND_CantorDust
+#elif FRACTAL_KIND == KIND_MengerSponge || FRACTAL_KIND == KIND_SierpinskiTetrahedron || FRACTAL_KIND == KIND_Vicsek || FRACTAL_KIND == KIND_CantorDust || FRACTAL_KIND == KIND_JerusalemCube
     float radius = 1.7320508; // Куб [-1, 1]^3 и его вписанный тетраэдр.
 #elif FRACTAL_KIND == KIND_BurningShip
     float radius = 2.5; // Для степеней n >= 2 при |c| > 2 орбита уходит.
@@ -1321,10 +1377,10 @@ float4 PSMain(PSInput input) : SV_TARGET
     if (hit && volumetric)
         proximity = .04 / max(abs(dot(EstimateNormal(rayOrigin + rayDirection * travelled, epsilon), rayDirection)), .1);
 #else
-#ifdef HAS_CUBE_RULE
-    if (BoxInversion.w > .5)
+#ifdef HAS_CUBE_CELL_TRACE
+    if (UsesCubeCellTrace())
     {
-        hit = TraceCubeRule(rayOrigin, rayDirection, maxDistance, travelled, usedSteps, trap);
+        hit = TraceCubeCells(rayOrigin, rayDirection, maxDistance, travelled, usedSteps, trap);
         exhausted = false;
         epsilon = max(pixelRadius * travelled * .05, 1e-7);
         if (hit && volumetric) proximity = .04 / max(abs(dot(CubeNormal, rayDirection)), .1);
@@ -1385,7 +1441,7 @@ float4 PSMain(PSInput input) : SV_TARGET
 #if (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow || FRACTAL_KIND == KIND_ForceGraph)
     }
 #endif
-#ifdef HAS_CUBE_RULE
+#ifdef HAS_CUBE_CELL_TRACE
     }
 #endif
 #endif

@@ -53,7 +53,8 @@ public enum Fractal3DKind
     Sierpinski4D,
     SierpinskiDodecahedron,
     Spidron3D,
-    DodecaSpidron
+    DodecaSpidron,
+    JerusalemCube
 }
 
 public sealed record Fractal3DDefinition(

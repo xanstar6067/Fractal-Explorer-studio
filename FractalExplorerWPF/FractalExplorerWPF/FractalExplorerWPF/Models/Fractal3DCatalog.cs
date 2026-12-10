@@ -13,7 +13,7 @@ public static class Fractal3DCatalog
     private static readonly Fractal3DMode[] ModesByKind = Register(
         new MandelbulbMode(), new JuliabulbMode(), new MandelboxMode(), new MengerSpongeMode(),
         new SierpinskiTetrahedronMode(), new QuaternionJuliaMode(), new ApollonianPackingMode(), new Ifs3DMode(),
-        new VicsekMode(), new CantorDustMode(), new TerrainMode(), new BurningShipMode(), new BurningShipJuliaMode(),
+        new VicsekMode(), new CantorDustMode(), new JerusalemCubeMode(), new TerrainMode(), new BurningShipMode(), new BurningShipJuliaMode(),
         new BulbBoxHybridMode(), new Phoenix3DMode(), new StrangeAttractorMode(), new Flame3DMode(), new KifsMode(),
         new Dla3DMode(), new LSystem3DMode(), new Buddhabrot4DMode(), new GrayScott3DMode(), new Turing3DMode(),
         new CahnHilliard3DMode(), new HopfMode(), new Lichtenberg3DMode(), new Physarum3DMode(), new Lenia3DMode(),
