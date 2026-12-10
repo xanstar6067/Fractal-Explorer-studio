@@ -2,6 +2,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Windows.Media.Imaging;
 using FractalExplorerWPF.Core.Rendering;
+using FractalExplorerWPF.Core.Rendering.Laboratories;
 using FractalExplorerWPF.Models;
 
 // Хеши кадров всех математических лабораторий: побитная сверка до и после правки рендерера.
@@ -12,9 +13,10 @@ internal static partial class Program
     //
     //   laboratory [--record файл] [--compare файл]
     //
-    // Без ключей группа только проверяет, что каждый кадр не однотонный.
+    // Без ключей группа проверяет численные границы зон Хофштадтера и непустые стартовые кадры.
     private static async Task VerifyLaboratoriesAsync(string[] args)
     {
+        VerifyHofstadterSpectrum();
         string? record = ReadOption(args, "--record");
         string? compare = ReadOption(args, "--compare");
         string? outDir = ReadOption(args, "--out");
@@ -57,6 +59,52 @@ internal static partial class Program
             Console.WriteLine($"Все {lines.Count} кадров лабораторий совпадают с эталоном {compare}.");
         }
         Console.WriteLine($"PASS (laboratory): {lines.Count} кадров всех лабораторий во всех режимах.");
+    }
+
+    private static void VerifyHofstadterSpectrum()
+    {
+        double halfFluxLimit = 2 * Math.Sqrt(2);
+        var half = CheckSpectrum(2);
+        CheckBand(half[0], -halfFluxLimit, 0, "1/2, нижняя зона");
+        CheckBand(half[1], 0, halfFluxLimit, "1/2, верхняя зона");
+
+        double thirdFluxEdge = Math.Sqrt(3);
+        var third = CheckSpectrum(3);
+        CheckBand(third[0], -1 - thirdFluxEdge, -2, "1/3, нижняя зона");
+        CheckBand(third[1], 1 - thirdFluxEdge, thirdFluxEdge - 1, "1/3, средняя зона");
+        CheckBand(third[2], 2, 1 + thirdFluxEdge, "1/3, верхняя зона");
+
+        // Эталон 1/60: прямая диагонализация двух циклических матриц Харпера.
+        var sixtieth = CheckSpectrum(60);
+        CheckBand(sixtieth[29], -0.04293217789305, 0, "1/60, нижняя центральная зона");
+        CheckBand(sixtieth[30], 0, 0.04293217789305, "1/60, верхняя центральная зона");
+        CheckBand(sixtieth[31], 0.06993668056248, 0.09216457209747, "1/60, зона 32");
+        CheckBand(sixtieth[58], 3.69264209117462, 3.69264209117462, "1/60, предпоследняя узкая зона");
+        CheckBand(sixtieth[59], 3.89664520229290, 3.89664520229290, "1/60, верхняя узкая зона");
+        Check(sixtieth[58].Hi < 3.8 && 3.8 < sixtieth[59].Lo, "Хофштадтер 1/60: E = 3.8 лежит в щели.");
+        Console.WriteLine("PASS (Hofstadter): границы зон при потоках 1/2, 1/3 и 1/60.");
+
+        static (double Lo, double Hi)[] CheckSpectrum(int q)
+        {
+            var bands = HofstadterSpectrum.Calculate(1, q, CancellationToken.None);
+            Check(bands.Length == q, $"Хофштадтер 1/{q}: ожидалось {q} зон, получено {bands.Length}.");
+            for (int i = 0; i < bands.Length; i++)
+            {
+                var (lo, hi) = bands[i];
+                Check(-4 <= lo && lo <= hi && hi <= 4 && (i == 0 || bands[i - 1].Hi <= lo),
+                    $"Хофштадтер 1/{q}: неверный порядок границ зоны {i + 1}.");
+                var mirror = bands[bands.Length - 1 - i];
+                CheckBand(bands[i], -mirror.Hi, -mirror.Lo, $"1/{q}, симметрия зоны {i + 1}");
+            }
+            return bands;
+        }
+
+        static void CheckBand((double Lo, double Hi) band, double lo, double hi, string name)
+        {
+            const double tolerance = 1e-10;
+            Check(Math.Abs(band.Lo - lo) <= tolerance && Math.Abs(band.Hi - hi) <= tolerance,
+                $"Хофштадтер {name}: ожидалось [{lo:R}, {hi:R}], получено [{band.Lo:R}, {band.Hi:R}].");
+        }
     }
 
     private static IEnumerable<(string Name, MathematicalLaboratoryState State)> LaboratoryCases()

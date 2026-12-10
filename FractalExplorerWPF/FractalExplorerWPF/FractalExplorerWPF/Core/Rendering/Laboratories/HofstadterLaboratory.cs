@@ -1,15 +1,17 @@
+using System.Globalization;
+using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using FractalExplorerWPF.Models;
 using static FractalExplorerWPF.Core.Rendering.Laboratories.LaboratoryHelpers;
+using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
 
 namespace FractalExplorerWPF.Core.Rendering.Laboratories;
 
 /// <summary>
-/// Бабочка Хофштадтера: двумерный спектр почти-математического оператора при
-/// рациональном потоке p/q. Дискриминант Δ₀ — след произведения матриц переноса
-/// уравнения Харпера; по формуле Чамберса спектр — это −6 ≤ Δ₀(E) ≤ 2, а края q зон
-/// суть корни Δ₀ = 2 и Δ₀ = −6. Зоны рисуются вертикальными отрезками на оси потока;
+/// Бабочка Хофштадтера: двумерный спектр оператора Харпера при
+/// рациональном потоке p/q. Зоны рисуются вертикальными отрезками на оси потока;
 /// объединение по всем рациональным знаменателям даёт самоподобные крылья.
 /// Мировые координаты: x = 2α − 1, y = E/4 (поворот отключён).
 /// </summary>
@@ -46,7 +48,7 @@ internal static class HofstadterLaboratory
         Rasterize(segments, accWidth, accHeight, scale, state, filled, density, red, green, blue, token);
         if (highlightDenominator > 0)
         {
-            List<Segment> highlight = BuildHighlight(highlightNumerator, highlightDenominator, state);
+            List<Segment> highlight = BuildHighlight(highlightNumerator, highlightDenominator, state, token);
             Rasterize(highlight, accWidth, accHeight, scale, state, filled, density, red, green, blue, token, 3.5);
         }
         token.ThrowIfCancellationRequested();
@@ -83,13 +85,13 @@ internal static class HofstadterLaboratory
                 {
                     if (Gcd(p, q) != 1) continue;
                     double alpha = (double)p / q;
-                    (double lo, double hi)[] bands = SpectrumBands(p, q, token);
+                    var bands = HofstadterSpectrum.Calculate(p, q, token);
                     for (int index = 0; index < bands.Length; index++)
                     {
                         Color color = SegmentColor(mode, state, q, index, bands.Length, alpha, maxDenominator);
-                        local.Add(new Segment(alpha, bands[index].lo, bands[index].hi, color));
+                        local.Add(new Segment(alpha, bands[index].Lo, bands[index].Hi, color));
                         if (p != q - p)
-                            local.Add(new Segment(1 - alpha, bands[index].lo, bands[index].hi, color));
+                            local.Add(new Segment(1 - alpha, bands[index].Lo, bands[index].Hi, color));
                     }
                 }
                 byDenominator[q] = local;
@@ -106,12 +108,13 @@ internal static class HofstadterLaboratory
         return segments;
     }
 
-    private static List<Segment> BuildHighlight(int numerator, int denominator, MathematicalLaboratoryState state)
+    private static List<Segment> BuildHighlight(
+        int numerator, int denominator, MathematicalLaboratoryState state, CancellationToken token)
     {
         int g = Gcd(numerator, denominator);
         int p = numerator / g, q = denominator / g;
         double alpha = (double)numerator / denominator;
-        (double lo, double hi)[] bands = SpectrumBands(p, q, CancellationToken.None);
+        var bands = HofstadterSpectrum.Calculate(p, q, token);
         var segments = new List<Segment>();
         foreach ((double lo, double hi) in bands)
             segments.Add(new Segment(alpha, lo, hi, state.AccentColor));
@@ -218,7 +221,7 @@ internal static class HofstadterLaboratory
                     canvas.SetPixel(x, y, state.BackgroundColor);
                     continue;
                 }
-                double brightness = 1 - Math.Exp(-d * glow * 0.02);
+                double brightness = 1 - Math.Exp(-d * glow * 0.25);
                 Color hue = mode == 0
                     ? Palette(state, Math.Clamp(d * 0.015, 0, 1))
                     : Color.FromRgb(
@@ -235,90 +238,52 @@ internal static class HofstadterLaboratory
 
     private static void DrawGuides(LaboratoryCanvas canvas, MathematicalLaboratoryState state)
     {
-        Color guide = Mix(state.AccentColor, state.PrimaryColor, 0.4);
-        canvas.Line(-1, 0, 1, 0, 1, guide, 0.45);
-        canvas.Line(-1, -1, -1, 1, 1, guide, 0.3);
-        canvas.Line(0, -1, 0, 1, 1, guide, 0.3);
-        canvas.Line(1, -1, 1, 1, 1, guide, 0.3);
+        Color guide = Mix(state.BackgroundColor, state.PrimaryColor, 0.42);
+        canvas.Line(-1, 0, 1, 0, 1, guide, 0.40);
+        canvas.Line(-1, -1, -1, 1, 1, guide, 0.35);
+        canvas.Line(0, -1, 0, 1, 1, guide, 0.25);
+        canvas.Line(1, -1, 1, 1, 1, guide, 0.25);
         for (int n = 2; n <= 6; n++)
             for (int k = 1; k < n; k++)
             {
+                if (Gcd(k, n) != 1) continue;
                 double x = 2 * ((double)k / n) - 1;
-                canvas.Line(x, -1, x, -0.93, 1.2, state.AccentColor, 0.6);
+                canvas.Line(x, -1, x, -0.96, 1, guide, 0.55);
             }
-    }
 
-    /// <summary>
-    /// Зоны двумерного спектра при потоке p/q. По формуле Чамберса
-    /// Δ(E, θ) = Δ₀(E) + 2 − 2cos(qθ), поэтому E входит в спектр iff |Δ₀(E) + 2| ≤ 4,
-    /// то есть −6 ≤ Δ₀(E) ≤ 2. Края зон — корни Δ₀(E) = 2 и Δ₀(E) = −6.
-    /// </summary>
-    private static (double lo, double hi)[] SpectrumBands(int p, int q, CancellationToken token)
-    {
-        double[] cosines = new double[q];
-        for (int n = 0; n < q; n++)
-            cosines[n] = 2 * Math.Cos(2 * Math.PI * p * n / q);
-        int samples = 32 * q + 64;
-        var edges = new List<double>(2 * q);
-        CollectRoots(cosines, 2, edges, samples, token);
-        CollectRoots(cosines, -6, edges, samples, token);
-        edges.Sort();
-        var bands = new List<(double, double)>();
-        for (int i = 0; i + 1 < edges.Count; i += 2)
-            if (edges[i + 1] - edges[i] > 1e-9)
-                bands.Add((edges[i], edges[i + 1]));
-        return bands.Count == 0 ? [(-4, 4)] : bands.ToArray();
-    }
-
-    private static void CollectRoots(double[] cosines, double target, List<double> roots, int samples, CancellationToken token)
-    {
-        const double lo = -4, hi = 4;
-        double previousE = lo;
-        double previousF = Discriminant(cosines, lo) - target;
-        for (int i = 1; i <= samples; i++)
+        (double left, double top) = canvas.Map(-1, 1);
+        (double right, double bottom) = canvas.Map(1, -1);
+        double zero = (top + bottom) / 2;
+        double size = Math.Clamp(canvas.Scale / 24, 15, 64);
+        Color label = Mix(state.BackgroundColor, state.PrimaryColor, 0.85);
+        if (right >= 0 && left < canvas.Width && zero >= 0 && zero < canvas.Height)
+            DrawAxisLabel(canvas, "α", right + 4, zero - size - 4, size, label);
+        if (left >= 0 && left < canvas.Width && bottom >= 0 && top < canvas.Height)
         {
-            token.ThrowIfCancellationRequested();
-            double e = lo + (hi - lo) * i / samples;
-            double f = Discriminant(cosines, e) - target;
-            if (previousF == 0) AddRoot(roots, previousE);
-            if ((previousF < 0 && f > 0) || (previousF > 0 && f < 0))
-            {
-                double a = previousE, b = e, fa = previousF;
-                for (int iteration = 0; iteration < 64 && b - a > 1e-13; iteration++)
-                {
-                    double m = (a + b) / 2;
-                    double fm = Discriminant(cosines, m) - target;
-                    if (fa * fm <= 0) b = m;
-                    else { a = m; fa = fm; }
-                }
-                AddRoot(roots, (a + b) / 2);
-            }
-            previousE = e;
-            previousF = f;
+            double labelX = left >= size + 6 ? left - size - 4 : left + 4;
+            DrawAxisLabel(canvas, "E", labelX, top - size - 4, size, label);
         }
-        if (previousF == 0) AddRoot(roots, previousE);
     }
 
-    private static void AddRoot(List<double> roots, double value)
+    private static void DrawAxisLabel(
+        LaboratoryCanvas canvas, string label, double x, double y, double size, Color color)
     {
-        foreach (double existing in roots)
-            if (Math.Abs(existing - value) < 1e-8) return;
-        roots.Add(value);
-    }
-
-    /// <summary>След произведения матриц переноса уравнения Харпера при θ = 0.</summary>
-    private static double Discriminant(double[] cosines, double energy)
-    {
-        double a = 1, b = 0, c = 0, d = 1;
-        foreach (double cosine in cosines)
-        {
-            double v = energy - cosine;
-            double nextA = v * a - c;
-            double nextB = v * b - d;
-            c = a; d = b;
-            a = nextA; b = nextB;
-        }
-        return a + d;
+        var text = new FormattedText(label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface("Segoe UI"), size, Brushes.White, 1);
+        int width = (int)Math.Ceiling(text.Width) + 2;
+        int height = (int)Math.Ceiling(text.Height);
+        int left = (int)Math.Round(Math.Clamp(x, 2, Math.Max(2, canvas.Width - width - 2)));
+        int top = (int)Math.Round(Math.Clamp(y, 2, Math.Max(2, canvas.Height - height - 2)));
+        var visual = new DrawingVisual();
+        using (DrawingContext context = visual.RenderOpen())
+            context.DrawText(text, new System.Windows.Point(1, 0));
+        var glyph = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        glyph.Render(visual);
+        var pixels = new byte[width * height * 4];
+        glyph.CopyPixels(pixels, width * 4, 0);
+        for (int row = 0; row < height; row++)
+            for (int column = 0; column < width; column++)
+                canvas.PixelSquare(left + column, top + row, 1, color, pixels[(row * width + column) * 4 + 3] / 255d);
     }
 
     private static int Gcd(int a, int b)
