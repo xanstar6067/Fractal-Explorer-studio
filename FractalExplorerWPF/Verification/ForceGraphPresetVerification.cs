@@ -1,4 +1,5 @@
 using System.IO;
+using System.Numerics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -66,6 +67,9 @@ internal static partial class Program
                 WriteLSystemPng(Path.Combine(output,"preset-"+slug+".png"),image);
                 Check(Pixels(image).Where((_,i)=>i%4!=3).Count(x=>x>50)>1500,"Save-manager previews show the prepared scene.");
             }
+            manager.LoadState(compositions.Single(s => s.ForceGraph.Graph == KnownGraphKind.Custom));
+            await VerifyFanPlaybackAsync(editor);
+
             var current=editor.Capture(); box.SelectedIndex=(int)KnownGraphKind.Cube;
             var switched=editor.Capture();
             Check(switched.Graph==KnownGraphKind.Cube && switched.RenderStyle==current.RenderStyle && switched.Repulsion==current.Repulsion,
@@ -82,5 +86,64 @@ internal static partial class Program
         }
         finally { window.Close(); other.Close(); await System.Windows.Threading.Dispatcher.Yield(); }
         Console.WriteLine("PASS (force-graph presets): embedded prepared layouts, isolated clones, single chooser, save-manager previews, exact camera/save/continuation and checkpoint.");
+    }
+
+    private static async Task VerifyFanPlaybackAsync(ForceGraphEditor editor)
+    {
+        var play = (Button)editor.FindName("PlayButton");
+        var start = editor.Capture();
+        play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await editor.AdvanceAsync(4);
+        var exact = editor.Capture();
+        Check(exact.Step == start.Step + 4 &&
+            exact.Particles.SequenceEqual(ForceGraphSimulation.Advance(start, 4).Particles),
+            "Live playback keeps the exact solver result.");
+
+        int moving = Enumerable.Range(0, start.Particles.Length).MaxBy(i =>
+            Vector3.DistanceSquared(start.Particles[i].Position, exact.Particles[i].Position));
+        var from = start.Particles[moving].Position;
+        var displacement = exact.Particles[moving].Position - from;
+        float progress = 0;
+        ForceGraphSettings? displayed = null;
+        int intermediateFrames = 0;
+        for (int i = 0; i < 3000 && intermediateFrames < 3; i++)
+        {
+            if (!editor.AdvanceLayoutPlayback(.002)) continue;
+            var frame = editor.CaptureLayoutFrame(exact);
+            float fraction = Vector3.Dot(frame.Particles[moving].Position - from, displacement) /
+                displacement.LengthSquared();
+            if (fraction >= 1) break;
+            if (fraction == progress) continue;
+            Check(fraction > progress && Vector3.Distance(frame.Particles[moving].Position,
+                Vector3.Lerp(from, exact.Particles[moving].Position, fraction)) < 1e-5,
+                "Successive sampled frames move along the calculated trajectory.");
+            for (int pin = 0; pin < start.Particles.Length; pin++)
+                if (start.Particles[pin].Pinned)
+                    Check(frame.Particles[pin] == start.Particles[pin], "A fan hub stays fixed during interpolation.");
+            displayed = frame;
+            progress = fraction;
+            intermediateFrames++;
+        }
+        Check(intermediateFrames == 3 && displayed is not null, "The fans show distinct positions between force batches.");
+        editor.OnFrameDisplayed(displayed!);
+        play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var paused = editor.Capture();
+        Check(!editor.IsPlaying && paused.Step == displayed!.Step && paused.Particles.SequenceEqual(displayed.Particles) &&
+            paused.Checkpoint.SequenceEqual(start.Checkpoint), "Pause preserves the shown pose and the scene checkpoint.");
+        await editor.AdvanceAsync(1);
+        var stepped = editor.Capture();
+        Check(stepped.Step == paused.Step + 1 &&
+            stepped.Particles.SequenceEqual(ForceGraphSimulation.Advance(paused, 1).Particles) &&
+            ReferenceEquals(editor.CaptureLayoutFrame(stepped), stepped),
+            "Single-step resumes from the visible pose and shows the exact result.");
+
+        play.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await editor.AdvanceAsync(2);
+        editor.MoveVertex(moving, from);
+        var moved = editor.Capture();
+        Check(ReferenceEquals(editor.CaptureLayoutFrame(moved), moved),
+            "Dragging a vertex shows its new position without replaying older samples.");
+        editor.Load(start);
+        Console.WriteLine("PASS (neon fans playback): intermediate positions, exact force steps, stationary hubs, pause and drag.");
     }
 }

@@ -1051,8 +1051,14 @@ public partial class Fractal3DWindow : Window
         _lastLoopMs = now;
 
         AdvanceAnimation(seconds);
-        if(Kind==Fractal3DKind.ForceGraph && IsVisible && WindowState!=WindowState.Minimized && !_suspended && GraphEditor.AdvanceVisualTime(seconds))
-            RequestFrame(FrameQuality.Draft);
+        bool graphPlaying = false;
+        if (Kind == Fractal3DKind.ForceGraph && IsVisible && WindowState != WindowState.Minimized && !_suspended)
+        {
+            graphPlaying = GraphEditor.IsPlaying;
+            bool layoutChanged = GraphEditor.AdvanceLayoutPlayback(seconds);
+            if (GraphEditor.AdvanceVisualTime(seconds) || layoutChanged)
+                RequestFrame(FrameQuality.Draft);
+        }
 
         // Движение кончилось — доводим кадр. Мышь отпускают не только кнопкой: так же кончаются
         // инерция, перелёт и автовращение, и в каждом случае показанным остаётся живой кадр.
@@ -1064,7 +1070,7 @@ public partial class Fractal3DWindow : Window
         AdvanceStandingWaves(now);
         if (!_frameRequested)
         {
-            if (!IsMoving && !_standingWavesPlaying) DetachLoop();
+            if (!IsMoving && !_standingWavesPlaying && !graphPlaying) DetachLoop();
             return;
         }
         if (now < _frameDueMs) return;
@@ -1082,6 +1088,8 @@ public partial class Fractal3DWindow : Window
         try
         {
             state = CaptureViewState("preview");
+            if (Kind == Fractal3DKind.ForceGraph)
+                state.ForceGraph = GraphEditor.CaptureLayoutFrame(state.ForceGraph);
             if (_standingWavesPlaying && state.StandingWave is { } wave)
                 state.StandingWave = wave with { Time = _standingWaveRequestedTime };
             // Поле моделирования ещё готовится на ГП: кадр появится, когда порция опубликует его.

@@ -92,6 +92,7 @@ public partial class ForceGraphEditor : UserControl
     private void LoadCore(ForceGraphSettings s, bool preserveHistory)
     {
         s.Validate(); _timer.Stop(); _clock.Reset(); _pendingSeconds=0; _stepMilliseconds=1; _revision++; _workCancellation?.Cancel(); _displayed=null;
+        _layoutSamples.Clear();
         int oldTarget=EdgeTargetBox.SelectedIndex-1;
         int targetId=preserveHistory && oldTarget>=0 && oldTarget<_state.Particles.Length ?
             _state.CustomGraph?.Vertices[oldTarget].Id ?? oldTarget : -1;
@@ -248,9 +249,9 @@ public partial class ForceGraphEditor : UserControl
             while(IsPlaying)
             {
                 int budget=Math.Clamp((int)(12/Math.Max(.1,_stepMilliseconds)),1,12);
-                int steps=Math.Min(budget,(int)Math.Floor(_pendingSeconds*120+1e-9));
+                int steps=Math.Min(budget,(int)Math.Floor(_pendingSeconds*ForceGraphSimulation.StepsPerSecond+1e-9));
                 if(steps<=0) break;
-                _pendingSeconds=Math.Max(0,_pendingSeconds-steps/120.0);
+                _pendingSeconds=Math.Max(0,_pendingSeconds-steps/(double)ForceGraphSimulation.StepsPerSecond);
                 await AdvanceAsync(steps);
             }
         }
@@ -287,6 +288,7 @@ public partial class ForceGraphEditor : UserControl
             foreach(int i in held) next.Particles[i]=next.Particles[i] with { Pinned=s.Particles[i].Pinned };
             if(revision!=_revision) return;
             _state=next with { GlowTime=_state.GlowTime };
+            if (IsPlaying) PublishLayout(s, _state);
             if(!IsPlaying || Environment.TickCount64-_lastUiRefresh>=120) { Refresh(); _lastUiRefresh=Environment.TickCount64; }
             SettingsChanged?.Invoke(this,EventArgs.Empty);
             if(IsPlaying && next.Step>120 && ForceGraphSimulation.MaximumSpeed(next)<.0005) Stop();
@@ -298,6 +300,7 @@ public partial class ForceGraphEditor : UserControl
     public void Stop()
     {
         bool playing=IsPlaying; _timer.Stop(); _clock.Reset(); _pendingSeconds=0; _revision++; _workCancellation?.Cancel();
+        _layoutSamples.Clear();
         if(playing && _displayed is { } d && d.Graph==_state.Graph && d.Flat==_state.Flat &&
             d.Particles.Length==_state.Particles.Length)
             _state=_state with { Particles=[..d.Particles],Step=d.Step };

@@ -6,7 +6,8 @@ namespace FractalExplorerWPF.Core.Graphs;
 /// <summary>Fixed-step damped spring simulation. No WPF or renderer dependency.</summary>
 public static class ForceGraphSimulation
 {
-    public const float TimeStep = 1f / 120;
+    internal const int StepsPerSecond = 120;
+    public const float TimeStep = 1f / StepsPerSecond;
     public static ForceGraphSettings Initialize(ForceGraphSettings settings)
     {
         var graph = KnownGraphs.Get(settings); int count = graph.Count;
