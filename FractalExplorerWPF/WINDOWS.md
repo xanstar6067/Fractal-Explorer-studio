@@ -74,6 +74,14 @@ GPU — `Shaders/Antoine.hlsl`. Модель, ограничения и пров
 Общие с многогранниками геометрия проекции, GPU-рендер и кэш шейдера. Пауза
 фиксирует показанную ориентацию. Подробности — [SIERPINSKI4D.md](SIERPINSKI4D.md).
 
+### Додекаэдр Серпинского
+
+Режим `Fractal3DKind.SierpinskiDodecahedron` общего `Fractal3DWindow`. В блоке
+«Рекурсивный додекаэдр» общее поле поколений задаёт глубину от 0 до 6.
+Четыре готовых вида, общие камера, подготовка кадра, свет, палитры, сохранения
+и экспорт. Шейдер `Shaders/SierpinskiDodecahedron.hlsl` оценивает расстояние
+до конечной поверхности. Подробности — [SIERPINSKI_DODECAHEDRON.md](SIERPINSKI_DODECAHEDRON.md).
+
 ### Группы Клейна · 3D
 
 Режим `Fractal3DKind.Kleinian` общего `Fractal3DWindow`: пространственные предельные

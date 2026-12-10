@@ -279,6 +279,9 @@ float Map(float3 p, out float4 trap)
     return KleinianMap(p, trap);
 #elif FRACTAL_KIND == KIND_AntoineNecklace
     return AntoineMap(p, trap);
+#elif FRACTAL_KIND == KIND_SierpinskiDodecahedron
+    trap = 0;
+    return SierpinskiDodecahedronMap(p, (int)ShapeA.y);
 #elif FRACTAL_KIND == KIND_HyperbolicHoneycomb
     return HyperbolicMap(p, trap);
 #elif FRACTAL_KIND == KIND_PeriodicSurfaces
@@ -1182,7 +1185,7 @@ float4 PSMain(PSInput input) : SV_TARGET
     float radius = max(ShapeA.w, length(ShapeB.xyz) + 2.0);
 #elif FRACTAL_KIND == KIND_Kleinian
     float radius = ShapeA.x;
-#elif FRACTAL_KIND == KIND_AntoineNecklace
+#elif FRACTAL_KIND == KIND_AntoineNecklace || FRACTAL_KIND == KIND_SierpinskiDodecahedron
     float radius = ShapeA.x;
 #elif FRACTAL_KIND == KIND_Mandelbox
     // После кубической свёртки p превращается в -p + delta, |delta| <= 2*sqrt(3)*limit.
@@ -1345,7 +1348,7 @@ float4 PSMain(PSInput input) : SV_TARGET
         float4 stepTrap;
         float3 samplePoint = rayOrigin + rayDirection * travelled;
         float stepDistance = Map(samplePoint, stepTrap);
-    #if FRACTAL_KIND == KIND_PeriodicSurfaces || FRACTAL_KIND == KIND_AntoineNecklace
+    #if FRACTAL_KIND == KIND_PeriodicSurfaces || FRACTAL_KIND == KIND_AntoineNecklace || FRACTAL_KIND == KIND_SierpinskiDodecahedron
         // A camera inside a filled region must trace its exit, not hit at distance zero.
         stepDistance = abs(stepDistance);
     #endif
@@ -1448,7 +1451,7 @@ float4 PSMain(PSInput input) : SV_TARGET
     if (dot(normal, rayDirection) > 0) normal = -normal;
 #elif FRACTAL_KIND != KIND_ParametricSurface
     float3 normal = EstimateNormal(surfacePoint, max(epsilon, 1e-6));
-#if FRACTAL_KIND == KIND_PeriodicSurfaces || FRACTAL_KIND == KIND_ImplicitSurface
+#if FRACTAL_KIND == KIND_PeriodicSurfaces || FRACTAL_KIND == KIND_ImplicitSurface || FRACTAL_KIND == KIND_SierpinskiDodecahedron
     if (dot(normal, rayDirection) > 0) normal = -normal;
 #endif
 #endif

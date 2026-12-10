@@ -1104,6 +1104,14 @@ dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.c
 `--out <папка>` задаёт каталог диагностических PNG и изолированных данных.
 Ручная проверка — [SIERPINSKI4D.md](../SIERPINSKI4D.md).
 
+### `sierpinski-dodecahedron`
+
+Четыре готовых вида и шестое поколение в крупном плане на Direct3D 11.
+На поколениях 0–2 расстояния зонда сверяются с пересечением луча и
+опорных плоскостей всех явно перечисленных копий. Также проверяются каталог,
+общий кэш шейдеров, сохранение поколения 0 и числовой ввод.
+`--out <папка>` задаёт каталог диагностических PNG и изолированных данных.
+Ручная проверка — [SIERPINSKI_DODECAHEDRON.md](../SIERPINSKI_DODECAHEDRON.md).
 
 ### `quantum-orbitals`
 
