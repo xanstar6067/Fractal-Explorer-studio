@@ -1,0 +1,33 @@
+<UserControl x:Class="FractalExplorerWPF.Controls.Quasicrystal3DEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/FractalExplorerWPF;component/Controls/Fractal3DPanelStyles.xaml"/>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Представление" Style="{StaticResource FieldCaption}"/>
+        <ComboBox x:Name="ViewBox" SelectionChanged="OnChanged" AutomationProperties.Name="Представление квазикристалла"/>
+        <StackPanel x:Name="GapPanel" Margin="0,6,0,0">
+            <DockPanel>
+                <TextBlock x:Name="GapValue" DockPanel.Dock="Right" Style="{StaticResource FieldCaption}"/>
+                <TextBlock Text="Зазор между плитками" Style="{StaticResource FieldCaption}"/>
+            </DockPanel>
+            <Slider x:Name="GapSlider" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                    SmallChange="1" LargeChange="10" ValueChanged="OnChanged" AutomationProperties.Name="Зазор между плитками"/>
+            <DockPanel>
+                <TextBlock Text="Раздвинуты" DockPanel.Dock="Right" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+                <TextBlock Text="Состыкованы" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+            </DockPanel>
+        </StackPanel>
+        <StackPanel x:Name="SectionPanel" Margin="0,6,0,0">
+            <TextBlock Text="Ось перемещения среза" Style="{StaticResource FieldCaption}"/>
+            <ComboBox x:Name="AxisBox" SelectionChanged="OnChanged" AutomationProperties.Name="Ось перемещения среза"/>
+            <DockPanel Margin="0,6,0,0">
+                <TextBlock x:Name="SectionValue" DockPanel.Dock="Right" Style="{StaticResource FieldCaption}"/>
+                <TextBlock Text="Положение среза" Style="{StaticResource FieldCaption}"/>
+            </DockPanel>
+            <Slider x:Name="SectionSlider" Minimum="-100" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                    SmallChange="1" LargeChange="10" ValueChanged="OnChanged" AutomationProperties.Name="Положение среза"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

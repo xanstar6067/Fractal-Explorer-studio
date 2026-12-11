@@ -187,6 +187,7 @@ public partial class Fractal3DWindow : Window
         Polytope4D = _mode.UsesPolytope4D ? Polytope4DEditor.Capture() : new(),
         ParametricSurface = Kind == Fractal3DKind.ParametricSurface ? ParametricEditor.Capture() : null,
         Spidron3D = Kind == Fractal3DKind.Spidron3D ? SpidronEditor.Capture() : null,
+        Quasicrystal3D = Kind == Fractal3DKind.Quasicrystal3D ? QuasicrystalEditor.Capture() : null,
         Hopf = Kind == Fractal3DKind.Hopf ? HopfEditor.Capture() : new(),
         PeriodicSurface = CapturePeriodicSurface(),
         ImplicitSurface = CaptureImplicitSurface(),
@@ -295,6 +296,7 @@ public partial class Fractal3DWindow : Window
     public BitmapSource? CaptureCurrentPreview(int width, int height) =>
         IsCurrentParametricFrame(_displayedParametricSurface)
             && IsCurrentSpidronFrame(_displayedSpidron3D)
+            && IsCurrentQuasicrystalFrame(_displayedQuasicrystal)
             ? SavePreviewCapture.Capture(SavePreviewLayer, CanvasHost.Background, width, height, CanvasImage)
             : null;
 
@@ -409,6 +411,7 @@ public partial class Fractal3DWindow : Window
         if (_mode.UsesPolytope4D) Polytope4DEditor.Load(state.Polytope4D ?? new());
         if (Kind == Fractal3DKind.ParametricSurface) ParametricEditor.Load(state.ParametricSurface ?? new());
         if (Kind == Fractal3DKind.Spidron3D) LoadSpidron3D(state.Spidron3D ?? new());
+        if (Kind == Fractal3DKind.Quasicrystal3D) LoadQuasicrystal(state.Quasicrystal3D ?? new());
         LoadImplicitSurface(state.ImplicitSurface);
         LoadHyperbolicHoneycomb(state.HyperbolicHoneycomb);
         LoadDla(state.Dla);
@@ -550,6 +553,7 @@ public partial class Fractal3DWindow : Window
         Polytope4DEditor.Visibility = Collapse(_mode.UsesPolytope4D);
         ParametricEditor.Visibility = Collapse(Kind == Fractal3DKind.ParametricSurface);
         SpidronEditor.Visibility = Collapse(Kind == Fractal3DKind.Spidron3D);
+        QuasicrystalEditor.Visibility = Collapse(Kind == Fractal3DKind.Quasicrystal3D);
         HopfEditor.Visibility = Collapse(Kind == Fractal3DKind.Hopf);
         BuddhabrotEditor.Visibility = Collapse(Kind == Fractal3DKind.Buddhabrot4D);
         LichtenbergPanel.Visibility = LichtenbergOverlay.Visibility = Collapse(Kind == Fractal3DKind.Lichtenberg3D);
@@ -1150,7 +1154,8 @@ public partial class Fractal3DWindow : Window
                 var progress = new Progress<int>(ReportProgress);
                 BitmapSource bitmap = await RenderBitmapAsync(state, width, height, ssaa, cts.Token, progress);
                 cts.Token.ThrowIfCancellationRequested();
-                if (!IsCurrentParametricFrame(state.ParametricSurface) || !IsCurrentSpidronFrame(state.Spidron3D)) return;
+                if (!IsCurrentParametricFrame(state.ParametricSurface) || !IsCurrentSpidronFrame(state.Spidron3D)
+                    || !IsCurrentQuasicrystalFrame(state.Quasicrystal3D)) return;
                 if ((Kind == Fractal3DKind.ForceGraph && !GraphEditor.IsCurrentFrame(state.ForceGraph)) || (_mode.UsesPolytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
                 RenderOptions.SetBitmapScalingMode(CanvasImage, BitmapScalingMode.HighQuality);
                 CanvasImage.Source = bitmap;
@@ -1197,7 +1202,8 @@ public partial class Fractal3DWindow : Window
                     if (!_frameRequested) ShowPreparationError("Подготовка отменена");
                     return;
                 }
-                if (!IsCurrentParametricFrame(state.ParametricSurface) || !IsCurrentSpidronFrame(state.Spidron3D)) return;
+                if (!IsCurrentParametricFrame(state.ParametricSurface) || !IsCurrentSpidronFrame(state.Spidron3D)
+                    || !IsCurrentQuasicrystalFrame(state.Quasicrystal3D)) return;
                 if ((Kind == Fractal3DKind.ForceGraph && !GraphEditor.IsCurrentFrame(state.ForceGraph)) || (_mode.UsesPolytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
 
                 target.WritePixels(new Int32Rect(0, 0, width, height), buffer, width * 4, 0);
@@ -1240,6 +1246,7 @@ public partial class Fractal3DWindow : Window
             OnGraphFrameDisplayed(state);
             OnParametricFrameDisplayed(state.ParametricSurface);
             _displayedSpidron3D = state.Spidron3D;
+            _displayedQuasicrystal = state.Quasicrystal3D;
             if (_standingWavesPlaying && state.StandingWave is { } displayedWave)
                 WaveEditor.ShowTime(displayedWave.Time);
             if (state.Percolation3D is { } percolation && _renderer.PercolationField is { } field &&

@@ -1170,6 +1170,19 @@ dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.c
 
 `--out <папка>` сохраняет контрольные PNG. Ручная проверка — [DODECA_SPIDRON.md](../DODECA_SPIDRON.md).
 
+### `quasicrystal-3d`
+
+Проверяет золотые ромбы, сопряжение соседних граней, покрытие внутренних
+точек, геометрию сечения по трём осям и на крайних положениях ползунка.
+На Direct3D 11 проверяются облёт, зазор пары, подвижный срез, зонд,
+кэш и восстановление PNG из сохранения. Отдельно проверяется панель WPF.
+
+```powershell
+dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.csproj -- quasicrystal-3d
+```
+
+`--out <папка>` сохраняет контрольные PNG. Ручная проверка — [QUASICRYSTAL3D.md](../QUASICRYSTAL3D.md).
+
 ### `standing-waves`
 
 Проверяет частоту аналитической моды, узловой срез и смену знака на Direct3D 11,

@@ -22,6 +22,7 @@ internal static class CatalogPreviewCache
                     Fractal3DKind.ParametricSurface => "v1-parametric-surface",
                     Fractal3DKind.Spidron3D => "v1-spidron",
                     Fractal3DKind.DodecaSpidron => "v1-dodeca-spidron",
+                    Fractal3DKind.Quasicrystal3D => "v1-quasicrystal",
                     Fractal3DKind.Newton3D => "v3-newton",
                     Fractal3DKind.BurningShipJulia => "v3-thickness",
                     _ => "v2"

@@ -516,6 +516,7 @@ internal static class Program
                 // ParametricSurface включает ParametricSurfaceEditor: профили Гилиса и уравнения (fractal3d-parametric-surface).
                 // Spidron3D показывает Spidron3DEditor в общем окне (fractal3d-spidron3-d).
                 // DodecaSpidron снимается в общем окне, с полем числа поясов.
+                // Quasicrystal3D снимается в общем окне с Quasicrystal3DEditor (fractal3d-quasicrystal3-d).
                 // StandingWaves включает StandingWaveEditor: моды, воспроизведение и сечение (fractal3d-standing-waves).
                 // Percolation3D включает Percolation3DEditor: связность, порог, кратчайший путь и срезы (fractal3d-percolation3-d).
                 // Terrain включает TerrainEditor (остров/кратер, термическая эрозия и уклон).

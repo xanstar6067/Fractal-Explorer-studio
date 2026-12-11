@@ -112,6 +112,15 @@ GPU — `Shaders/Antoine.hlsl`. Модель, ограничения и пров
 а общий шейдер треугольных поверхностей рисует складки. Камера, подготовка,
 окраска, сохранения и экспорт общие. Подробности — [DODECA_SPIDRON.md](DODECA_SPIDRON.md).
 
+### Квазикристалл 3D
+
+Режим `Fractal3DKind.Quasicrystal3D` общего окна `Fractal3DWindow`.
+`Quasicrystal3DEditor` переключает две соседние плитки, объёмную мозаику
+Амманна — Крамера — Нери и срез вдоль X, Y или Z. Ползунки задают
+зазор или положение среза. `QuasicrystalTiling` строит плитки, а
+`QuasicrystalMesh` подготавливает грани для общего GPU-рендера
+треугольных поверхностей. Подробности — [QUASICRYSTAL3D.md](QUASICRYSTAL3D.md).
+
 ### Серпинский 4D
 
 Режим `Fractal3DKind.Sierpinski4D` общего `Fractal3DWindow`. На каждом уровне
