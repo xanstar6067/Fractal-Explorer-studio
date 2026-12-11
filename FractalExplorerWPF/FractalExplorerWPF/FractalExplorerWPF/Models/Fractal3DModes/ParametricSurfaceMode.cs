@@ -13,6 +13,7 @@ internal sealed class ParametricSurfaceMode() : Fractal3DMode(Fractal3DKind.Para
     public override bool HasDedicatedShapeEditor => true;
     public override bool NeedsWidePanel => true;
     public override bool UsesRayMarchQuality => false;
+    internal override bool SupportsVolumeShading => false;
     protected override bool HasOrbit => false;
     public override int? StripPixelBudget => 32_000;
     protected override IReadOnlyDictionary<Fractal3DColoringMode, string> ReassignedColoring { get; } =

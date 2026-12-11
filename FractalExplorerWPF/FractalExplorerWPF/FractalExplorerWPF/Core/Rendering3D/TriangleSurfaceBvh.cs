@@ -2,12 +2,15 @@ using System.Numerics;
 
 namespace FractalExplorerWPF.Core.Rendering3D;
 
-/// <summary>Stackless acceleration structure shared by the GPU triangle surface renderers.</summary>
+internal interface ISurfaceBounds
+{
+    Vector3 Min { get; }
+    Vector3 Max { get; }
+}
+
 internal static class TriangleSurfaceBvh
 {
-    private const int LeafSize = 4;
-
-    internal readonly record struct Triangle(int A, int B, int C, Vector3 Min, Vector3 Max)
+    internal readonly record struct Triangle(int A, int B, int C, Vector3 Min, Vector3 Max) : ISurfaceBounds
     {
         internal Triangle(int a, int b, int c, Vector3 p, Vector3 q, Vector3 r) :
             this(a, b, c, Vector3.Min(p, Vector3.Min(q, r)), Vector3.Max(p, Vector3.Max(q, r)))
@@ -15,22 +18,33 @@ internal static class TriangleSurfaceBvh
         }
     }
 
-    private static readonly IComparer<Triangle>[] AxisComparers = Enumerable.Range(0, 3)
-        .Select(axis => Comparer<Triangle>.Create((a, b) =>
-            (a.Min[axis] + a.Max[axis]).CompareTo(b.Min[axis] + b.Max[axis]))).ToArray();
-
     internal static (Vector4[] Nodes, Vector4[] Triangles) Build(Triangle[] ordered, CancellationToken token)
     {
-        var nodes = new List<Vector4>(ordered.Length * 2);
-        var leafEnds = new bool[ordered.Length];
-        BuildNode(0, ordered.Length);
+        var (nodes, leafEnds) = SurfaceBvh<Triangle>.Build(ordered, token);
         var packed = new Vector4[ordered.Length];
         for (int i = 0; i < ordered.Length; i++)
         {
             Triangle triangle = ordered[i];
             packed[i] = new(triangle.A, triangle.B, triangle.C, leafEnds[i] ? 1 : 0);
         }
-        return (nodes.ToArray(), packed);
+        return (nodes, packed);
+    }
+}
+
+/// <summary>Stackless acceleration structure for GPU surface intersections.</summary>
+internal static class SurfaceBvh<T> where T : struct, ISurfaceBounds
+{
+    private const int LeafSize = 4;
+    private static readonly IComparer<T>[] AxisComparers = Enumerable.Range(0, 3)
+        .Select(axis => Comparer<T>.Create((a, b) =>
+            (a.Min[axis] + a.Max[axis]).CompareTo(b.Min[axis] + b.Max[axis]))).ToArray();
+
+    internal static (Vector4[] Nodes, bool[] LeafEnds) Build(T[] ordered, CancellationToken token)
+    {
+        var nodes = new List<Vector4>(ordered.Length * 2);
+        var leafEnds = new bool[ordered.Length];
+        BuildNode(0, ordered.Length);
+        return (nodes.ToArray(), leafEnds);
 
         void BuildNode(int start, int count)
         {

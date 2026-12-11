@@ -60,6 +60,7 @@ public abstract class Fractal3DMode(Fractal3DKind kind, Fractal3DDefinition defi
     internal bool UsesPolytope4D => ShaderKind == Fractal3DKind.Polytope4D;
     public virtual bool NeedsWidePanel => false;
     public virtual bool UsesRayMarchQuality => true;
+    internal virtual bool SupportsVolumeShading => true;
     /// <summary>Общий список готовых видов; режим со своим выбором примеров может скрыть его.</summary>
     public virtual bool ShowsPresetSelector => true;
 

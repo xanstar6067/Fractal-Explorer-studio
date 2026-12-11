@@ -1,0 +1,27 @@
+<UserControl x:Class="FractalExplorerWPF.Controls.DoyleSpirals3DEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/FractalExplorerWPF;component/Controls/Fractal3DPanelStyles.xaml"/>
+    </UserControl.Resources>
+    <StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,6,0">
+                <TextBlock Text="Основные рукава Q" Style="{StaticResource FieldCaption}"/>
+                <ComboBox x:Name="DoyleQBox" SelectionChanged="OnArmsChanged"
+                          AutomationProperties.Name="Основные рукава Q"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                <TextBlock Text="Крутые рукава P" Style="{StaticResource FieldCaption}"/>
+                <ComboBox x:Name="DoylePBox" SelectionChanged="OnArmsChanged"
+                          AutomationProperties.Name="Крутые рукава P"/>
+            </StackPanel>
+        </Grid>
+        <TextBlock x:Name="SelectionHint" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+    </StackPanel>
+</UserControl>

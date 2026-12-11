@@ -138,6 +138,14 @@ GPU — `Shaders/Antoine.hlsl`. Модель, ограничения и пров
 гребни и впадины. Орбитальная камера, подготовка, GPU-трассировка, палитры,
 сохранения и экспорт общие. Подробности — [MIURA_ORIGAMI_3D.md](MIURA_ORIGAMI_3D.md).
 
+### Спирали Дойла 3D
+
+Режим `Fractal3DKind.DoyleSpirals3D` общего окна `Fractal3DWindow`.
+`DoyleSpirals3DEditor` задаёт два числа рукавов. Щелчок выбирает ближайший
+шар и выделяет шесть его соседей. Сферическую инверсию вычисляет
+`DoyleSpherePacking`, аналитические сферы трассируются на ГП.
+Подробности — [DOYLE_SPIRALS_3D.md](DOYLE_SPIRALS_3D.md).
+
 ### Серпинский 4D
 
 Режим `Fractal3DKind.Sierpinski4D` общего `Fractal3DWindow`. На каждом уровне

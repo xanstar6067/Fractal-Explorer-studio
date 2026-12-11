@@ -1209,6 +1209,18 @@ dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.c
 
 `--out <папка>` сохраняет контрольные PNG. Ручная проверка — [MIURA_ORIGAMI_3D.md](../MIURA_ORIGAMI_3D.md).
 
+### `doyle-3d`
+
+Проверяет касания и непересечение шаров после инверсии для всех пар Q/P,
+подсветку выбранного шара и шести соседей, зонд Direct3D 11, выбор сферы
+по показанному кадру WPF и восстановление сцены из сохранения.
+
+```powershell
+dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.csproj -- doyle-3d
+```
+
+`--out <папка>` сохраняет контрольные PNG. Ручная проверка — [DOYLE_SPIRALS_3D.md](../DOYLE_SPIRALS_3D.md).
+
 ### `standing-waves`
 
 Проверяет частоту аналитической моды, узловой срез и смену знака на Direct3D 11,

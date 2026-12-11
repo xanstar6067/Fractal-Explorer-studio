@@ -305,6 +305,7 @@ public partial class Fractal3DWindow
         if (SelectedNavigationMode == Fractal3DNavigationMode.Game)
         {
             CanvasHost.Focus();
+            if (IsDoyle3D && !IsInteracting) PickDoyleSphere(e.GetPosition(SavePreviewLayer));
             e.Handled = true;
             return;
         }
@@ -318,6 +319,7 @@ public partial class Fractal3DWindow
         if (IsInteracting) return;
 
         BeginDrag(DragMode.PendingRotate, MouseButton.Left, point, Cursors.ScrollAll);
+        if (IsDoyle3D) _doyleClickStart = point;
         if (!_probeSupported)
         {
             // Без зонда поверхность не найти: вращаем вокруг точки наблюдения, как раньше.
@@ -487,6 +489,7 @@ public partial class Fractal3DWindow
 
         double deltaX = current.X - _lastPoint.X;
         double deltaY = current.Y - _lastPoint.Y;
+        if (IsDoyleClick(current)) return;
         if (deltaX == 0 && deltaY == 0) return;
         _lastPoint = current;
         double now = _clock.Elapsed.TotalMilliseconds;
@@ -531,6 +534,9 @@ public partial class Fractal3DWindow
     {
         if (TryGraphMouseUp(e)) return;
         if (!IsInteracting || e.ChangedButton != _dragButton) return;
+        Point point = e.GetPosition(SavePreviewLayer);
+        bool pickDoyle = e.ChangedButton == MouseButton.Left && IsDoyleClick(point);
+        _doyleClickStart = null;
 
         bool gameLook = _gameLookCaptured;
         _gameLookCaptured = false;
@@ -553,7 +559,8 @@ public partial class Fractal3DWindow
         // Полный кадр попросит сам цикл, когда увидит, что движение кончилось: отпускание кнопки
         // ещё не остановка, если включена инерция.
         SyncCameraUi(immediate: true);
-        if (!gameLook) RequestProbe(e.GetPosition(SavePreviewLayer), force: true);
+        if (pickDoyle) PickDoyleSphere(point);
+        if (!gameLook) RequestProbe(point, force: true);
         e.Handled = true;
     }
 
@@ -569,6 +576,7 @@ public partial class Fractal3DWindow
 
     private void CanvasHost_OnLostMouseCapture(object sender, MouseEventArgs e)
     {
+        _doyleClickStart = null;
         if (Kind == Fractal3DKind.ForceGraph && _graphMarqueeActive)
         {
             _graphMarqueeActive = false; GraphMarquee.Visibility = Visibility.Collapsed; Mouse.OverrideCursor = null;

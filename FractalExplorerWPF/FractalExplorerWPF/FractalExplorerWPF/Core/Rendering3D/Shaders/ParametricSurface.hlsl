@@ -1,3 +1,5 @@
+#define HAS_SURFACE_TRACE
+
 StructuredBuffer<float4> ParametricNodes : register(t2);
 StructuredBuffer<float4> ParametricTriangles : register(t3);
 StructuredBuffer<float4> ParametricVertices : register(t4);
@@ -38,6 +40,27 @@ bool TraceParametric(float3 origin, float3 ray, float limit, out float distance,
         for (int index = (int)hi.w; ; ++index)
         {
             float4 indices = ParametricTriangles[index];
+#if FRACTAL_KIND == KIND_DoyleSpirals3D
+            // Same BVH layout, with analytic spheres in place of triangles.
+            float4 sphere = ParametricVertices[index];
+            float3 offset = sphere.xyz - origin;
+            float along = dot(offset, ray);
+            float3 perpendicular = offset - ray * along;
+            float discriminant = sphere.w * sphere.w - dot(perpendicular, perpendicular);
+            if (discriminant >= 0)
+            {
+                float chord = sqrt(discriminant);
+                float t = along - chord;
+                if (t <= 0) t = along + chord;
+                if (t > 0 && t < distance)
+                {
+                    hitNormal = normalize(ray * (t - along) - perpendicular);
+                    trap.xyz = indices.xyz;
+                    distance = t;
+                    hit = true;
+                }
+            }
+#else
             int3 ids = (int3)indices.xyz * 2;
             float4 a = ParametricVertices[ids.x], b = ParametricVertices[ids.y], c = ParametricVertices[ids.z];
             float3 e1 = b.xyz - a.xyz, e2 = c.xyz - a.xyz;
@@ -65,12 +88,23 @@ bool TraceParametric(float3 origin, float3 ray, float limit, out float distance,
                     hit = true;
                 }
             }
+#endif
             if (indices.w > 0) break;
         }
     }
     if (dot(hitNormal, ray) > 0) hitNormal = -hitNormal;
     return hit;
 }
+
+#if FRACTAL_KIND == KIND_DoyleSpirals3D
+float3 DoyleSelectionAlbedo(float3 color, float selection)
+{
+    if (ShapeA.y == 0) return color;
+    if (selection == 2) return float3(.95, .53, .096);
+    if (selection == 1) return float3(.12, .67, .82);
+    return lerp(color, dot(color, float3(.2126, .7152, .0722)), .62) * .38;
+}
+#endif
 
 float ParametricGrid(float2 uv)
 {

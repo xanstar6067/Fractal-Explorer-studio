@@ -858,7 +858,7 @@ float SoftShadow(float3 origin, float3 direction, float minDistance, float maxDi
         return TraceCubeCells(origin + direction * minDistance, direction, maxDistance, distance, steps, trap) ? .2 : 1;
     }
 #endif
-#if FRACTAL_KIND == KIND_ParametricSurface
+#ifdef HAS_SURFACE_TRACE
     float3 axis = normalize(cross(direction, abs(direction.y) < .9 ? float3(0,1,0) : float3(1,0,0)));
     float3 other = cross(direction, axis);
     float visibility = 0;
@@ -935,7 +935,7 @@ float SoftShadow(float3 origin, float3 direction, float minDistance, float maxDi
 // расплывалось пятнами, не повторяя рельеф.
 float Occlusion(float3 p, float3 normal, float unit)
 {
-#if FRACTAL_KIND == KIND_ParametricSurface
+#ifdef HAS_SURFACE_TRACE
     float3 axis = normalize(cross(normal, abs(normal.y) < .9 ? float3(0,1,0) : float3(1,0,0)));
     float3 other = cross(normal, axis);
     float limit = .18 * unit;
@@ -1024,7 +1024,7 @@ float3 SkyAt(float3 direction)
 // расстоянии выступы фигуры не нагоняют туман.
 float ViewScale()
 {
-#if FRACTAL_KIND == KIND_Terrain || FRACTAL_KIND == KIND_ParametricSurface
+#if FRACTAL_KIND == KIND_Terrain || defined(HAS_SURFACE_TRACE)
     // Ландшафт не самоподобен, а высота над рельефом скачет при каждом облёте холма:
     // туман у него всегда на заданной дальности.
     return 1.0;
@@ -1114,7 +1114,7 @@ float3 MirrorReflection(float3 surfacePoint, float3 normal, float3 incoming,
     bool hit = false;
 #if FRACTAL_KIND == KIND_Terrain
     hit = TraceTerrain(origin, reflected, March.z, distance, steps);
-#elif FRACTAL_KIND == KIND_ParametricSurface
+#elif defined(HAS_SURFACE_TRACE)
     float3 reflectedNormal;
     hit = TraceParametric(origin, reflected, March.z, distance, steps, reflectedTrap, reflectedNormal);
 #elif (FRACTAL_KIND == KIND_LSystem3D || FRACTAL_KIND == KIND_AbcFlow || FRACTAL_KIND == KIND_ForceGraph)
@@ -1167,7 +1167,7 @@ float3 MirrorReflection(float3 surfacePoint, float3 normal, float3 incoming,
     float3 reflectedNormal = normalize(float3(-slope.x, 1.0, -slope.y));
     if (dot(reflectedNormal, reflected) > 0.0) reflectedNormal = -reflectedNormal;
     float stepsRatio = saturate((float)steps / max(2.0 * (ShapeA.z - 1.0), 1.0));
-#elif FRACTAL_KIND == KIND_ParametricSurface
+#elif defined(HAS_SURFACE_TRACE)
     float stepsRatio = saturate(steps / 128.0);
 #else
     float3 reflectedNormal = EstimateNormal(hitPoint, max(epsilon, 1e-6));
@@ -1175,6 +1175,9 @@ float3 MirrorReflection(float3 surfacePoint, float3 normal, float3 incoming,
 #endif
     float3 albedo = SurfaceAlbedo(reflectedNormal, reflectedTrap,
         distance, hitPoint, reflected, 1.0, stepsRatio, depthSpan);
+#if FRACTAL_KIND == KIND_DoyleSpirals3D
+    albedo = DoyleSelectionAlbedo(albedo, reflectedTrap.z);
+#endif
     float diffuse = saturate(dot(reflectedNormal, Light.xyz));
     float3 lit = albedo * (Flags.w * 0.7 + diffuse * LightColor.rgb);
     return lerp(lit, SkyAt(reflected), saturate(distance / depthSpan));
@@ -1277,7 +1280,7 @@ float4 PSMain(PSInput input) : SV_TARGET
 #if FRACTAL_KIND == KIND_AbcFlow
     radius += .12; // largest particle radius beyond a periodic corner
 #endif
-#elif FRACTAL_KIND == KIND_Polytope4D || FRACTAL_KIND == KIND_ParametricSurface
+#elif FRACTAL_KIND == KIND_Polytope4D || defined(HAS_SURFACE_TRACE)
     float radius = ShapeA.x;
 #elif FRACTAL_KIND == KIND_Hopf
     float radius = ShapeA.x;
@@ -1333,7 +1336,7 @@ float4 PSMain(PSInput input) : SV_TARGET
 #endif
 
     int style = (int)Style.x;
-#if FRACTAL_KIND == KIND_ParametricSurface
+#ifdef HAS_SURFACE_TRACE
     if (style == 3 || style == 4) style = 0;
 #endif
     float strength = max(Style.y, 0.0);
@@ -1359,7 +1362,7 @@ float4 PSMain(PSInput input) : SV_TARGET
     hit = TraceTerrain(rayOrigin, rayDirection, maxDistance, travelled, usedSteps);
     exhausted = false;
     epsilon = max(pixelRadius * travelled * 0.1, 1e-6);
-#elif FRACTAL_KIND == KIND_ParametricSurface
+#elif defined(HAS_SURFACE_TRACE)
     float3 normal;
     hit = TraceParametric(rayOrigin, rayDirection, maxDistance, travelled, usedSteps, trap, normal);
     exhausted = false;
@@ -1472,7 +1475,7 @@ float4 PSMain(PSInput input) : SV_TARGET
     float3 sky = SkyAt(rayDirection);
 #if FRACTAL_KIND == KIND_Terrain
     float stepsRatio = saturate((float)usedSteps / max(2.0 * (ShapeA.z - 1.0), 1.0));
-#elif FRACTAL_KIND == KIND_ParametricSurface
+#elif defined(HAS_SURFACE_TRACE)
     float stepsRatio = saturate(usedSteps / 128.0);
 #else
     float stepsRatio = saturate((float)usedSteps / max((float)maxSteps, 1.0));
@@ -1505,7 +1508,7 @@ float4 PSMain(PSInput input) : SV_TARGET
     TerrainHeight(surfacePoint.xz, terrainSlope);
     float3 normal = normalize(float3(-terrainSlope.x, 1.0, -terrainSlope.y));
     if (dot(normal, rayDirection) > 0) normal = -normal;
-#elif FRACTAL_KIND != KIND_ParametricSurface
+#elif !defined(HAS_SURFACE_TRACE)
     float3 normal = EstimateNormal(surfacePoint, max(epsilon, 1e-6));
 #if FRACTAL_KIND == KIND_PeriodicSurfaces || FRACTAL_KIND == KIND_ImplicitSurface || FRACTAL_KIND == KIND_SierpinskiDodecahedron
     if (dot(normal, rayDirection) > 0) normal = -normal;
@@ -1538,6 +1541,9 @@ float4 PSMain(PSInput input) : SV_TARGET
     float3 ambient = Flags.w * ambientTint;
     float3 albedo = SurfaceAlbedo(
         normal, trap, shadeDepth, surfacePoint, rayDirection, occlusion, stepsRatio, depthSpan);
+#if FRACTAL_KIND == KIND_DoyleSpirals3D
+    albedo = DoyleSelectionAlbedo(albedo, trap.z);
+#endif
     float3 halfVector = normalize(lightDirection - rayDirection);
     float specular = Light.w * pow(saturate(dot(normal, halfVector)), 32.0) * shadow;
 
