@@ -146,6 +146,14 @@ GPU — `Shaders/Antoine.hlsl`. Модель, ограничения и пров
 `DoyleSpherePacking`, аналитические сферы трассируются на ГП.
 Подробности — [DOYLE_SPIRALS_3D.md](DOYLE_SPIRALS_3D.md).
 
+### Спираль Коксетера
+
+Режим `Fractal3DKind.CoxeterSpiral` общего окна `Fractal3DWindow`.
+`CoxeterSphereChain` строит пространственную цепочку с восемью касаниями на шар.
+Выбор по щелчку и GPU-трассировка аналитических сфер общие со спиралями Дойла 3D.
+Панель `CoxeterSpiralEditor` показывает номер выбранного шара.
+Подробности — [COXETER_SPIRAL_3D.md](COXETER_SPIRAL_3D.md).
+
 ### Серпинский 4D
 
 Режим `Fractal3DKind.Sierpinski4D` общего `Fractal3DWindow`. На каждом уровне

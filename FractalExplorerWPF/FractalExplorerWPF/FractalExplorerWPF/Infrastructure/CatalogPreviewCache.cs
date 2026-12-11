@@ -25,6 +25,7 @@ internal static class CatalogPreviewCache
                     Fractal3DKind.Quasicrystal3D => "v1-quasicrystal",
                     Fractal3DKind.MiuraOrigami => "v1-miura-origami",
                     Fractal3DKind.DoyleSpirals3D => "v1-doyle-spirals",
+                    Fractal3DKind.CoxeterSpiral => "v1-coxeter-spiral",
                     Fractal3DKind.Newton3D => "v3-newton",
                     Fractal3DKind.BurningShipJulia => "v3-thickness",
                     _ => "v2"

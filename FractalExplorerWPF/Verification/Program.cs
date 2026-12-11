@@ -101,7 +101,8 @@ internal static partial class Program
                 if (group is "all" or "quasicrystal-3d") await VerifyQuasicrystalAsync(args);
                 if (group is "all" or "miura-origami") await VerifyMiuraAsync(args);
                 if (group is "all" or "doyle-3d") await VerifyDoyleSpirals3DAsync(args);
-                if (group is "dodeca-spidron" or "quasicrystal-3d" or "miura-origami" or "doyle-3d") return;
+                if (group is "all" or "coxeter") await VerifyCoxeterAsync(args);
+                if (group is "dodeca-spidron" or "quasicrystal-3d" or "miura-origami" or "doyle-3d" or "coxeter") return;
                 if (group is "all" or "percolation3d") await VerifyPercolation3DAsync(args);
                 if (group == "percolation3d") return;
                 if (group == "ui-computation") { await VerifyUiComputationAsync(); return; }

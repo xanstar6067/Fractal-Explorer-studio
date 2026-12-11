@@ -1,5 +1,6 @@
 using System.Numerics;
 using FractalExplorerWPF.Models;
+using FractalExplorerWPF.Core.Rendering3D;
 
 namespace FractalExplorerWPF.Core.DoyleMath;
 
@@ -54,18 +55,8 @@ internal sealed class DoyleSpherePacking
         DoyleSphere? closest = null;
         foreach (var sphere in Spheres)
         {
-            // Use the very same float sphere positions as the GPU. Shift the ray
-            // origin to its closest approach before testing even the smallest balls.
-            Vector3 offset = sphere.Center - origin;
-            double along = Vector3.Dot(offset, ray);
-            Vector3 perpendicular = offset - ray * (float)along;
-            double radius = (float)sphere.Radius;
-            double discriminant = radius * radius - Vector3.Dot(perpendicular, perpendicular);
-            if (discriminant < 0) continue;
-            double chord = Math.Sqrt(discriminant);
-            double hit = along - chord;
-            if (hit <= 0) hit = along + chord;
-            if (hit <= 0 || hit >= distance) continue;
+            double hit = SphereSurface.HitDistance(origin, ray, sphere.Center, (float)sphere.Radius);
+            if (hit >= distance) continue;
             closest = sphere;
             distance = hit;
         }

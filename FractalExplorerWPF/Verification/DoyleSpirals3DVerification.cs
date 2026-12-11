@@ -82,12 +82,12 @@ internal static partial class Program
             while (image.Source is null && timer.Elapsed.TotalSeconds < 15) await Task.Delay(20);
             Check(image.Source is not null, "WPF displays its first frame.");
             Check(window.CaptureState("initial").DoyleSpirals3D?.Selected == index, "The panel restores the saved selection.");
-            Check(window.PickDoyleSphere(new Point(1, 1)) && window.CaptureState("cleared").DoyleSpirals3D?.Selected is null,
+            Check(window.PickSurfaceSphere(new Point(1, 1)) && window.CaptureState("cleared").DoyleSpirals3D?.Selected is null,
                 "Clicking the background clears the selection.");
             var center = new Point(canvas.ActualWidth / 2, canvas.ActualHeight / 2);
             var expected = new DoyleSpherePacking(loaded.DoyleSpirals3D!).Pick(Fractal3DCamera.Position(loaded),
                 Fractal3DCamera.Pose(loaded).Forward);
-            Check(expected is not null && window.PickDoyleSphere(center)
+            Check(expected is not null && window.PickSurfaceSphere(center)
                 && window.CaptureState("picked").DoyleSpirals3D?.Selected == expected,
                 "The click selects the front sphere after orbiting and rolling.");
 
@@ -95,7 +95,7 @@ internal static partial class Program
             ((ComboBox)editor.FindName("DoyleQBox")).SelectedItem = 4;
             Check(window.CaptureState("changed").DoyleSpirals3D == new DoyleSpirals3DSettings(4, 2),
                 "Changing Q clamps P and clears the old selection.");
-            Check(!window.PickDoyleSphere(center), "The old frame cannot act on the changed arm counts.");
+            Check(!window.PickSurfaceSphere(center), "The old frame cannot act on the changed arm counts.");
             ((ComboBox)editor.FindName("DoylePBox")).SelectedItem = 1;
             Check(window.CaptureState("changed again").DoyleSpirals3D == new DoyleSpirals3DSettings(4, 1),
                 "The second family changes independently within its range.");

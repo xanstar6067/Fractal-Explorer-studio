@@ -1,4 +1,6 @@
 using System.Numerics;
+using FractalExplorerWPF.Core.DoyleMath;
+using FractalExplorerWPF.Core.Rendering3D;
 using Color = System.Windows.Media.Color;
 
 namespace FractalExplorerWPF.Models.Fractal3DModes;
@@ -58,6 +60,20 @@ internal sealed class DoyleSpirals3DMode() : Fractal3DMode(Fractal3DKind.DoyleSp
         state.DoyleSpirals3D = (state.DoyleSpirals3D ?? DoyleSpirals3DSettings.Default).Normalize();
         if (state.ShadingStyle is Fractal3DShadingStyle.Glow or Fractal3DShadingStyle.Density)
             state.ShadingStyle = Fractal3DShadingStyle.Classic;
+    }
+
+    internal override object? SphereGeometryKey(Fractal3DState state) => state.DoyleSpirals3D;
+
+    internal override SphereSurface[] BuildSphereSurface(Fractal3DState state)
+    {
+        var settings = state.DoyleSpirals3D ?? DoyleSpirals3DSettings.Default;
+        var packing = new DoyleSpherePacking(settings);
+        return packing.Spheres.Select(sphere =>
+        {
+            var (arm, count) = packing.Planar.ArmColor(sphere.Index, mode: 1);
+            int selection = sphere.Index == settings.Selected ? 2 : packing.Neighbors.Contains(sphere.Index) ? 1 : 0;
+            return new SphereSurface(new Vector4(sphere.Center, (float)sphere.Radius), arm / (float)(count - 1), selection);
+        }).ToArray();
     }
 
     public override Fractal3DShapeConstants ShapeConstants(Fractal3DState state) =>

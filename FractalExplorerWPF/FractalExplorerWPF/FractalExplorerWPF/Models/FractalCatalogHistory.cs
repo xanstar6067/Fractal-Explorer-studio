@@ -281,6 +281,7 @@ internal static class FractalCatalogHistory
         Add("2026-12-10T16:05:36+03:00", Fractal3DCatalog.LaunchKey(Fractal3DKind.JerusalemCube));
         Add("2026-12-11T13:13:39+03:00", Fractal3DCatalog.LaunchKey(Fractal3DKind.Quasicrystal3D));
         Add("2026-12-11T13:30:19+03:00", Fractal3DCatalog.LaunchKey(Fractal3DKind.MiuraOrigami));
+        Add("2026-12-11T16:29:45+03:00", Fractal3DCatalog.LaunchKey(Fractal3DKind.CoxeterSpiral));
         Add("2026-12-11T14:00:05+03:00", Fractal3DCatalog.LaunchKey(Fractal3DKind.DoyleSpirals3D));
         Add("2026-12-11T13:39:02+03:00", MathematicalLaboratoryCatalog.LaunchKey(MathematicalLaboratoryKind.DoyleSpirals));
         return dates;

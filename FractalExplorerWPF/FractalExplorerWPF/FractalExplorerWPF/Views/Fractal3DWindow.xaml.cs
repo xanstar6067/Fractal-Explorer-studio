@@ -190,6 +190,7 @@ public partial class Fractal3DWindow : Window
         Quasicrystal3D = Kind == Fractal3DKind.Quasicrystal3D ? QuasicrystalEditor.Capture() : null,
         MiuraFoldPercent = Kind == Fractal3DKind.MiuraOrigami ? MiuraEditor.FoldPercent : null,
         DoyleSpirals3D = IsDoyle3D ? Doyle3DEditor.Capture() : null,
+        CoxeterSelectedSphere = IsCoxeterSpiral ? CoxeterEditor.Selected : null,
         Hopf = Kind == Fractal3DKind.Hopf ? HopfEditor.Capture() : new(),
         PeriodicSurface = CapturePeriodicSurface(),
         ImplicitSurface = CaptureImplicitSurface(),
@@ -300,7 +301,7 @@ public partial class Fractal3DWindow : Window
             && IsCurrentSpidronFrame(_displayedSpidron3D)
             && IsCurrentQuasicrystalFrame(_displayedQuasicrystal)
             && IsCurrentMiuraFrame(_displayedMiuraFold)
-            && IsCurrentDoyleFrame(_displayedDoyle?.Settings)
+            && IsCurrentSphereFrame(_displayedSphereFrame?.State)
             ? SavePreviewCapture.Capture(SavePreviewLayer, CanvasHost.Background, width, height, CanvasImage)
             : null;
 
@@ -418,6 +419,7 @@ public partial class Fractal3DWindow : Window
         if (Kind == Fractal3DKind.Quasicrystal3D) LoadQuasicrystal(state.Quasicrystal3D ?? new());
         if (Kind == Fractal3DKind.MiuraOrigami) MiuraEditor.Load(state.MiuraFoldPercent ?? MiuraOrigamiMode.DefaultFold);
         if (IsDoyle3D) Doyle3DEditor.Load(state.DoyleSpirals3D ?? DoyleSpirals3DSettings.Default);
+        if (IsCoxeterSpiral) CoxeterEditor.Load(state.CoxeterSelectedSphere);
         LoadImplicitSurface(state.ImplicitSurface);
         LoadHyperbolicHoneycomb(state.HyperbolicHoneycomb);
         LoadDla(state.Dla);
@@ -562,6 +564,7 @@ public partial class Fractal3DWindow : Window
         QuasicrystalEditor.Visibility = Collapse(Kind == Fractal3DKind.Quasicrystal3D);
         MiuraEditor.Visibility = Collapse(Kind == Fractal3DKind.MiuraOrigami);
         Doyle3DEditor.Visibility = Collapse(IsDoyle3D);
+        CoxeterEditor.Visibility = Collapse(IsCoxeterSpiral);
         HopfEditor.Visibility = Collapse(Kind == Fractal3DKind.Hopf);
         BuddhabrotEditor.Visibility = Collapse(Kind == Fractal3DKind.Buddhabrot4D);
         LichtenbergPanel.Visibility = LichtenbergOverlay.Visibility = Collapse(Kind == Fractal3DKind.Lichtenberg3D);
@@ -1164,7 +1167,7 @@ public partial class Fractal3DWindow : Window
                 cts.Token.ThrowIfCancellationRequested();
                 if (!IsCurrentParametricFrame(state.ParametricSurface) || !IsCurrentSpidronFrame(state.Spidron3D)
                     || !IsCurrentQuasicrystalFrame(state.Quasicrystal3D) || !IsCurrentMiuraFrame(state.MiuraFoldPercent)
-                    || !IsCurrentDoyleFrame(state.DoyleSpirals3D)) return;
+                    || !IsCurrentSphereFrame(state)) return;
                 if ((Kind == Fractal3DKind.ForceGraph && !GraphEditor.IsCurrentFrame(state.ForceGraph)) || (_mode.UsesPolytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
                 RenderOptions.SetBitmapScalingMode(CanvasImage, BitmapScalingMode.HighQuality);
                 CanvasImage.Source = bitmap;
@@ -1213,7 +1216,7 @@ public partial class Fractal3DWindow : Window
                 }
                 if (!IsCurrentParametricFrame(state.ParametricSurface) || !IsCurrentSpidronFrame(state.Spidron3D)
                     || !IsCurrentQuasicrystalFrame(state.Quasicrystal3D) || !IsCurrentMiuraFrame(state.MiuraFoldPercent)
-                    || !IsCurrentDoyleFrame(state.DoyleSpirals3D)) return;
+                    || !IsCurrentSphereFrame(state)) return;
                 if ((Kind == Fractal3DKind.ForceGraph && !GraphEditor.IsCurrentFrame(state.ForceGraph)) || (_mode.UsesPolytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
 
                 target.WritePixels(new Int32Rect(0, 0, width, height), buffer, width * 4, 0);
@@ -1258,7 +1261,7 @@ public partial class Fractal3DWindow : Window
             _displayedSpidron3D = state.Spidron3D;
             _displayedQuasicrystal = state.Quasicrystal3D;
             _displayedMiuraFold = state.MiuraFoldPercent;
-            OnDoyleFrameDisplayed(state, width, height);
+            OnSphereFrameDisplayed(state, width, height);
             if (_standingWavesPlaying && state.StandingWave is { } displayedWave)
                 WaveEditor.ShowTime(displayedWave.Time);
             if (state.Percolation3D is { } percolation && _renderer.PercolationField is { } field &&

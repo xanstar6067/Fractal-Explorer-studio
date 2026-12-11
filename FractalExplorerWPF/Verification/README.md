@@ -1221,6 +1221,18 @@ dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.c
 
 `--out <папка>` сохраняет контрольные PNG. Ручная проверка — [DOYLE_SPIRALS_3D.md](../DOYLE_SPIRALS_3D.md).
 
+### `coxeter`
+
+Проверяет восемь касаний и отсутствие пересечений в цепочке до и после
+инверсии, подсветку всех восьми соседей, зонд Direct3D 11, выбор по
+показанному кадру WPF после вращения и восстановление сохранённой сцены.
+
+```powershell
+dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.csproj -- coxeter
+```
+
+`--out <папка>` сохраняет контрольные PNG. Ручная проверка — [COXETER_SPIRAL_3D.md](../COXETER_SPIRAL_3D.md).
+
 ### `standing-waves`
 
 Проверяет частоту аналитической моды, узловой срез и смену знака на Direct3D 11,

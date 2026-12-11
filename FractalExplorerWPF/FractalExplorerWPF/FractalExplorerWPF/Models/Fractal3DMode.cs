@@ -61,6 +61,7 @@ public abstract class Fractal3DMode(Fractal3DKind kind, Fractal3DDefinition defi
     public virtual bool NeedsWidePanel => false;
     public virtual bool UsesRayMarchQuality => true;
     internal virtual bool SupportsVolumeShading => true;
+    internal bool UsesSpherePicking => ShaderKind == Fractal3DKind.DoyleSpirals3D;
     /// <summary>Общий список готовых видов; режим со своим выбором примеров может скрыть его.</summary>
     public virtual bool ShowsPresetSelector => true;
 
@@ -149,6 +150,11 @@ public abstract class Fractal3DMode(Fractal3DKind kind, Fractal3DDefinition defi
     internal virtual object? TriangleGeometryKey(Fractal3DState state) => null;
 
     internal virtual TriangleSurfaceMesh BuildTriangleSurface(Fractal3DState state, CancellationToken token) =>
+        throw new NotSupportedException();
+
+    internal virtual object? SphereGeometryKey(Fractal3DState state) => null;
+
+    internal virtual SphereSurface[] BuildSphereSurface(Fractal3DState state) =>
         throw new NotSupportedException();
 
     /// <summary>

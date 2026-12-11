@@ -57,7 +57,8 @@ public enum Fractal3DKind
     JerusalemCube,
     Quasicrystal3D,
     MiuraOrigami,
-    DoyleSpirals3D
+    DoyleSpirals3D,
+    CoxeterSpiral
 }
 
 public sealed record Fractal3DDefinition(

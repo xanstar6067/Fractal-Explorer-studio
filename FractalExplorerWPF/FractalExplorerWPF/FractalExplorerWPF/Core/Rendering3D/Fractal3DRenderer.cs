@@ -167,7 +167,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
             constants.Resolution = new Vector4(width, height, (float)(pixelX - 0.5), (float)(pixelY - 0.5));
             constants.Probe = new Vector4(1, 0, 0, 0);
             PrepareTriangleSurface(state, token, ref constants);
-            PrepareDoyleSpheres(state, token, ref constants);
+            PrepareSphereSurface(state, token, ref constants);
             WriteConstants(constants, state);
             EnsureApollonianTree(state);
             EnsureLSystem(state, token);
@@ -300,7 +300,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
         {
         var frameConstants = BuildConstants(state, width, height, offsetY);
         PrepareTriangleSurface(state, token, ref frameConstants);
-        PrepareDoyleSpheres(state, token, ref frameConstants);
+        PrepareSphereSurface(state, token, ref frameConstants);
         WriteConstants(frameConstants, state);
         EnsureApollonianTree(state);
         EnsureLSystem(state, token);
@@ -762,7 +762,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
         DisposeForceGraphResources();
         DisposeGraphRaster();
         DisposeTriangleSurface();
-        DisposeDoyleSpheres();
+        DisposeSphereSurface();
         DisposeHopfResources();
         DisposeKleinianResources();
         DisposeAntoineResources();

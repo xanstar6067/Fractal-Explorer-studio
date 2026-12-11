@@ -82,7 +82,7 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 | `DomainColoringWindow` | Раскраска комплексных функций с циклической палитрой аргумента. |
 | `DynamicSystemWindow` | Ляпунов, Лоренц, Рёсслер, логистическое отображение, бифуркации, Хенон, Икэда, 2D-аттракторы, Спротт, Symmetric Icons (`SYMMETRIC_ICONS.md`), Popcorn (`POPCORN.md`), Hopalong (`HOPALONG.md`), Чириков и Заславский (`HAMILTONIAN_MAPS.md`, проверка `hamiltonian`). |
 | `FlameWindow` | Fractal Flame. |
-| `Fractal3DWindow` | 55 трёхмерных режимов (`Fractal3DKind`): поверхности по оценке расстояния, объёмы плотности, десять живых моделирований на ГП, аналитические сцены. Общие камера и навигация (`Fractal3DWindow.Navigation.cs`), сохраняемые настройки качества, теней и управления (`Fractal3DPreferencesStore`), подготовка, палитры, сохранения, экспорт; рендер — `Core/Rendering3D/Fractal3DRenderer*.cs`. Документы режимов — `FractalExplorerWPF/*3D*.md`, `HOPF.md`, `KIFS.md`, `KLEINIAN3D.md`, `ANTOINE_NECKLACE.md`, `NEWTON3D.md`, `TERRAIN.md`, `ABC_FLOW.md`, `JERUSALEM_CUBE.md` и др. |
+| `Fractal3DWindow` | 56 трёхмерных режимов (`Fractal3DKind`): поверхности по оценке расстояния, объёмы плотности, десять живых моделирований на ГП, аналитические сцены. Общие камера и навигация (`Fractal3DWindow.Navigation.cs`), сохраняемые настройки качества, теней и управления (`Fractal3DPreferencesStore`), подготовка, палитры, сохранения, экспорт; рендер — `Core/Rendering3D/Fractal3DRenderer*.cs`. Документы режимов — `FractalExplorerWPF/*3D*.md`, `HOPF.md`, `KIFS.md`, `KLEINIAN3D.md`, `ANTOINE_NECKLACE.md`, `NEWTON3D.md`, `TERRAIN.md`, `ABC_FLOW.md`, `JERUSALEM_CUBE.md` и др. |
 | `Fractal3DConstantPickerWindow` | Выбор константы C Жюлиабульба и горящего корабля 3D — Жюлиа на карте исходного фрактала. |
 | `GrayScottWindow` | Gray–Scott 2D на ЦП/ГП с поиском узоров (`GRAY_SCOTT.md`). |
 | `IfsWindow` | IFS Барнсли/Хейуэя. |
@@ -212,6 +212,8 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 Квазикристалл 3D: `Quasicrystal3DEditor` — пара золотых ромбоэдров, апериодическая мозаика и подвижный срез (`QUASICRYSTAL3D.md`, проверка `quasicrystal-3d`).
 
 Оригами 3D · Миура: `MiuraEditor` — жёсткое складывание листа из параллелограммов с ползунком и окраской сгибов (`MIURA_ORIGAMI_3D.md`, проверка `miura-origami`).
+
+Спираль Коксетера: `CoxeterSpiralEditor` — цепочка сфер с выбором шара и восьми касающихся соседей (`COXETER_SPIRAL_3D.md`, проверка `coxeter`).
 
 Квантовые орбитали: `QuantumOrbitalEditor` — базисы n/l/m, плотность, фаза и суперпозиции (`QUANTUM_ORBITALS.md`, проверка `quantum-orbitals`).
 

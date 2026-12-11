@@ -101,6 +101,8 @@ public sealed class Fractal3DState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DoyleSpirals3DSettings? DoyleSpirals3D { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CoxeterSelectedSphere { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Percolation3DSettings? Percolation3D { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public StandingWaveSettings? StandingWave { get; set; }

@@ -100,6 +100,7 @@ public static class FractalCatalog
         Item(["Фракталы", "Трёхмерные фракталы"], "Квазикристалл 3D", "Апериодическая мозаика Амманна — Крамера — Нери. Два ромбоэдра, их стык и подвижный срез вдоль X, Y или Z.", Placeholder3D, Fractal3DCatalog.LaunchKey(Fractal3DKind.Quasicrystal3D)),
         Item(["Фракталы", "Трёхмерные фракталы"], "Оригами 3D · Миура", "Лист из жёстких параллелограммов. Проведите ползунок от плоской развёртки до компактной гармошки.", Placeholder3D, Fractal3DCatalog.LaunchKey(Fractal3DKind.MiuraOrigami)),
         Item(["Фракталы", "Трёхмерные фракталы"], "Спирали Дойла 3D", "Сферическая оболочка из касающихся шаров. Щёлкните по шару, чтобы выделить шесть его соседей.", Placeholder3D, Fractal3DCatalog.LaunchKey(Fractal3DKind.DoyleSpirals3D)),
+        Item(["Фракталы", "Трёхмерные фракталы"], "Спираль Коксетера", "Цепочка касающихся сфер. Вращайте её и щёлкайте по шарам, чтобы выделить восемь соседей.", Placeholder3D, Fractal3DCatalog.LaunchKey(Fractal3DKind.CoxeterSpiral)),
         Item(["Фракталы", "Трёхмерные фракталы"], "Серпинский 4D", "Каркасная проекция рекурсивного 4D-симплекса. Пять копий на каждом уровне, вращение в шести плоскостях и окраска по W.", Placeholder3D, Fractal3DCatalog.LaunchKey(Fractal3DKind.Sierpinski4D)),
         Item(["Фракталы", "Трёхмерные фракталы"], "Кватернионное Жюлиа", "Множество Жюлиа в алгебре кватернионов: трёхмерный срез четырёхмерного множества с настраиваемой координатой среза.", Placeholder3D, Fractal3DCatalog.LaunchKey(Fractal3DKind.QuaternionJulia)),
 

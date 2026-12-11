@@ -1,0 +1,6 @@
+<UserControl x:Class="FractalExplorerWPF.Controls.CoxeterSpiralEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <TextBlock x:Name="SelectionHint" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+               Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+</UserControl>

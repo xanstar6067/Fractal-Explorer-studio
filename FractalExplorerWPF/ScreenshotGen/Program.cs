@@ -519,6 +519,7 @@ internal static class Program
                 // Quasicrystal3D снимается в общем окне с Quasicrystal3DEditor (fractal3d-quasicrystal3-d).
                 // MiuraOrigami снимается в общем окне с ползунком MiuraEditor (fractal3d-miura-origami).
                 // DoyleSpirals3D снимается в общем окне с панелью DoyleSpirals3DEditor (fractal3d-doyle-spirals-3d).
+                // CoxeterSpiral снимается в общем окне с панелью CoxeterSpiralEditor (fractal3d-coxeter-spiral).
                 // StandingWaves включает StandingWaveEditor: моды, воспроизведение и сечение (fractal3d-standing-waves).
                 // Percolation3D включает Percolation3DEditor: связность, порог, кратчайший путь и срезы (fractal3d-percolation3-d).
                 // Terrain включает TerrainEditor (остров/кратер, термическая эрозия и уклон).

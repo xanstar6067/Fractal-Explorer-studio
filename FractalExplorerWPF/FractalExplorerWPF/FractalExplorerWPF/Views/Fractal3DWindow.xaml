@@ -56,6 +56,7 @@
                                           FoldChanged="Miura_OnFoldChanged" Margin="0,8,0,4"/>
                     <controls:DoyleSpirals3DEditor x:Name="Doyle3DEditor" Visibility="Collapsed"
                                                   Changed="Doyle3D_OnChanged" Margin="0,8,0,4"/>
+                    <controls:CoxeterSpiralEditor x:Name="CoxeterEditor" Visibility="Collapsed" Margin="0,8,0,4"/>
                     <controls:LSystem3DEditor x:Name="LSystemEditor" Visibility="Collapsed" SettingsChanged="LSystem_OnChanged" AtlasRequested="LSystemAtlas_OnClick" Margin="0,8,0,0"/>
                     <controls:AbcFlowEditor x:Name="AbcFlowEditor" Visibility="Collapsed" SettingsChanged="AbcFlow_OnChanged" AtlasRequested="AbcFlowAtlas_OnClick" Margin="0,8,0,0"/>
                     <controls:ForceGraphEditor x:Name="GraphEditor" Visibility="Collapsed" SettingsChanged="Graph_OnChanged" ColorMetricChanged="GraphColorMetric_OnChanged" FitRequested="GraphFit_OnRequested" FocusRequested="GraphFocus_OnRequested" Margin="0,8,0,0"/>
