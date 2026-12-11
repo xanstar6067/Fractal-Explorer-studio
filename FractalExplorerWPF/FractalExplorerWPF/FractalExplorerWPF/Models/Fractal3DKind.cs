@@ -55,7 +55,8 @@ public enum Fractal3DKind
     Spidron3D,
     DodecaSpidron,
     JerusalemCube,
-    Quasicrystal3D
+    Quasicrystal3D,
+    MiuraOrigami
 }
 
 public sealed record Fractal3DDefinition(

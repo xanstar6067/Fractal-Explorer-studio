@@ -750,6 +750,19 @@ PNG — только рендеры, без показа окон и захва�
 Проверка не открывает окна; `--out` сохраняет рендеры PNG. Подробности и ручной сценарий —
 [RAUZY.md](../RAUZY.md). Включена в `all`.
 
+### Спирали Дойла (группа `doyle`)
+
+Проверяет замыкание упаковки, отсутствие перекрытий и касание с шестью
+соседями при всех разрешённых Q и P. Проверяет выбор окружности в WPF
+после панорамирования, поворота и масштабирования, связанную проверку
+числа рукавов и пиксельное совпадение сохранённого вида.
+
+```powershell
+dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.csproj -- doyle
+```
+
+`--out <папка>` сохраняет контрольные PNG. Ручная проверка — [DOYLE_SPIRALS.md](../DOYLE_SPIRALS.md).
+
 ### Спидроны (группа `spidron`)
 
 `spidron [--out папка]` сверяет длины всех рёбер и швы мозаики в 21 положении,
@@ -1182,6 +1195,19 @@ dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.c
 ```
 
 `--out <папка>` сохраняет контрольные PNG. Ручная проверка — [QUASICRYSTAL3D.md](../QUASICRYSTAL3D.md).
+
+### `miura-origami`
+
+Проверяет плоскую развёртку, длины рёбер и диагоналей 80 параллелограммов
+на всех положениях ползунка и направление сгибов по двугранным углам.
+На Direct3D 11 проверяются крайние положения, вращение, зонд, кэш сетки
+и шейдера, сохранения и панель WPF.
+
+```powershell
+dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.csproj -- miura-origami
+```
+
+`--out <папка>` сохраняет контрольные PNG. Ручная проверка — [MIURA_ORIGAMI_3D.md](../MIURA_ORIGAMI_3D.md).
 
 ### `standing-waves`
 

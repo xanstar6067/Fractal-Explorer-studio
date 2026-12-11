@@ -82,6 +82,15 @@ GPU — `Shaders/Antoine.hlsl`. Модель, ограничения и пров
 Управление складкой — `MathematicalLaboratoryWindow.Spidron.cs`.
 Подробности — [SPIDRONS.md](SPIDRONS.md).
 
+### Спирали Дойла
+
+Лаборатория `MathematicalLaboratoryKind.DoyleSpirals` в окне
+`MathematicalLaboratoryWindow`. Числа Q и P задают упаковку
+с семействами из Q, Q − P и P рукавов. Щелчок выделяет окружность,
+шесть соседей и точки касания, перетаскивание двигает вид.
+`DoylePacking` вычисляет окружности и связи, `DoyleLaboratory`
+рисует их на общем холсте. Подробности — [DOYLE_SPIRALS.md](DOYLE_SPIRALS.md).
+
 ### Бабочка Хофштадтера
 
 Отдельный пункт каталога `MathematicalLaboratoryKind.Hofstadter` в окне
@@ -120,6 +129,14 @@ GPU — `Shaders/Antoine.hlsl`. Модель, ограничения и пров
 зазор или положение среза. `QuasicrystalTiling` строит плитки, а
 `QuasicrystalMesh` подготавливает грани для общего GPU-рендера
 треугольных поверхностей. Подробности — [QUASICRYSTAL3D.md](QUASICRYSTAL3D.md).
+
+### Оригами 3D · Миура
+
+Режим `Fractal3DKind.MiuraOrigami` общего окна `Fractal3DWindow`.
+`MiuraEditor` задаёт стадию складывания листа от 0% до 100%.
+`MiuraMesh` строит жёсткие параллелограммы с общими рёбрами и выделяет
+гребни и впадины. Орбитальная камера, подготовка, GPU-трассировка, палитры,
+сохранения и экспорт общие. Подробности — [MIURA_ORIGAMI_3D.md](MIURA_ORIGAMI_3D.md).
 
 ### Серпинский 4D
 

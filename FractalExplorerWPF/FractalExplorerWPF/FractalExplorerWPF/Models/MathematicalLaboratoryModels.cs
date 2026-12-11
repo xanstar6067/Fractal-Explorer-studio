@@ -23,10 +23,12 @@ public enum MathematicalLaboratoryKind
     Rauzy,
     Percolation,
     Spidron,
-    Hofstadter
+    Hofstadter,
+    DoyleSpirals
 }
 
 public readonly record struct LaboratoryPoint(double X, double Y);
+public readonly record struct DoyleCircleIndex(int Level, int Arm);
 
 public sealed class MathematicalLaboratoryState
 {
@@ -53,6 +55,8 @@ public sealed class MathematicalLaboratoryState
     public Color SecondaryColor { get; set; } = Color.FromRgb(244, 63, 94);
     public Color AccentColor { get; set; } = Color.FromRgb(250, 204, 21);
     public List<LaboratoryPoint> InputPoints { get; set; } = [];
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DoyleCircleIndex? SelectedDoyleCircle { get; set; }
 
     public MathematicalLaboratoryState Clone(string? name = null) => new()
     {
@@ -78,7 +82,8 @@ public sealed class MathematicalLaboratoryState
         PrimaryColor = PrimaryColor,
         SecondaryColor = SecondaryColor,
         AccentColor = AccentColor,
-        InputPoints = [.. InputPoints]
+        InputPoints = [.. InputPoints],
+        SelectedDoyleCircle = SelectedDoyleCircle
     };
 }
 
@@ -251,6 +256,13 @@ public static class MathematicalLaboratoryCatalog
             "Макс. знаменатель q", "Подсветка: знаменатель", "Подсветка: числитель", "Свечение",
             "Колесо: масштаб. ЛКМ: перемещение. Подсветка рисует спектр потока p/q поверх бабочки. Поворот отключён. Большие q считают дольше.",
             8, 160, 0, 160, 0, 160, 0.2, 3),
+        MathematicalLaboratoryKind.DoyleSpirals => new(
+            "Спирали Дойла",
+            "Касающиеся окружности образуют три семейства спиральных рукавов. У каждой окружности ровно шесть соседей.",
+            ["Основные · Q", "Встречные · Q − P", "Крутые · P"],
+            "Основные рукава Q", "Крутые рукава P", "", "",
+            "Щелчок выделяет окружность и шесть соседей. Щелчок по фону снимает выделение. Перетаскивание двигает вид, колесо меняет масштаб.",
+            4, 24, 1, 12, 0, 0, 0, 0),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
@@ -340,6 +352,17 @@ public static class MathematicalLaboratoryCatalog
                 state.PrimaryColor = Color.FromRgb(56, 189, 248);
                 state.SecondaryColor = Color.FromRgb(232, 121, 249);
                 state.AccentColor = Color.FromRgb(250, 204, 21);
+                break;
+            case MathematicalLaboratoryKind.DoyleSpirals:
+                state.Mode = 2;
+                state.PrimaryValue = 13;
+                state.SecondaryValue = 4;
+                state.Zoom = .72;
+                state.Rotation = 18;
+                state.BackgroundColor = Color.FromRgb(11, 15, 30);
+                state.PrimaryColor = Color.FromRgb(70, 212, 219);
+                state.SecondaryColor = Color.FromRgb(173, 112, 234);
+                state.AccentColor = Color.FromRgb(255, 195, 110);
                 break;
         }
         return state;

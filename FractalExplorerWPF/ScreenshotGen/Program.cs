@@ -499,7 +499,7 @@ internal static class Program
         {
             if (MathematicalLaboratoryCatalog.TryParseLaunchKey(key, out MathematicalLaboratoryKind labKind))
             {
-                // Включая MathLab:Spidron → lab-spidron.png. Список берётся из каталога.
+                // Включая MathLab:Spidron → lab-spidron.png и MathLab:DoyleSpirals → lab-doyle-spirals.png.
                 await CaptureAsync(() => new MathematicalLaboratoryWindow(labKind), "lab-" + Kebab(labKind.ToString()), 1600);
                 return;
             }
@@ -517,6 +517,7 @@ internal static class Program
                 // Spidron3D показывает Spidron3DEditor в общем окне (fractal3d-spidron3-d).
                 // DodecaSpidron снимается в общем окне, с полем числа поясов.
                 // Quasicrystal3D снимается в общем окне с Quasicrystal3DEditor (fractal3d-quasicrystal3-d).
+                // MiuraOrigami снимается в общем окне с ползунком MiuraEditor (fractal3d-miura-origami).
                 // StandingWaves включает StandingWaveEditor: моды, воспроизведение и сечение (fractal3d-standing-waves).
                 // Percolation3D включает Percolation3DEditor: связность, порог, кратчайший путь и срезы (fractal3d-percolation3-d).
                 // Terrain включает TerrainEditor (остров/кратер, термическая эрозия и уклон).

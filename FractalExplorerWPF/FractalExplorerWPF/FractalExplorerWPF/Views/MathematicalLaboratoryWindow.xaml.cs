@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using FractalExplorerWPF.Controls;
+using FractalExplorerWPF.Core.DoyleMath;
 using FractalExplorerWPF.Core.Rendering;
 using FractalExplorerWPF.Core.PercolationMath;
 using FractalExplorerWPF.Infrastructure;
@@ -112,6 +113,8 @@ public partial class MathematicalLaboratoryWindow : Window
             return $"{state.PrimaryValue} × {state.PrimaryValue} · p: {state.Parameter:G7} · Seed: {state.TertiaryValue}";
         if (IsSpidron)
             return $"Поясов: {state.PrimaryValue} · Складка: {state.Parameter:G5} % · Наклон: {state.TertiaryValue}°";
+        if (IsDoyle)
+            return $"Рукавов: {state.PrimaryValue}, {state.PrimaryValue - state.SecondaryValue} и {state.SecondaryValue}";
         if (LaboratoryKind == MathematicalLaboratoryKind.Hofstadter)
             return $"q ≤ {state.PrimaryValue} · подсветка: {state.TertiaryValue}/{state.SecondaryValue} · свечение: {state.Parameter:G3}";
 
@@ -150,6 +153,8 @@ public partial class MathematicalLaboratoryWindow : Window
             throw new InvalidOperationException("Для гиперболической мозаики должно выполняться (p−2)(q−2) > 4.");
         if (LaboratoryKind == MathematicalLaboratoryKind.Hofstadter && secondary > 0 && tertiary > secondary)
             throw new InvalidOperationException("Числитель подсветки не может превышать знаменатель.");
+        if (IsDoyle && secondary > primary / 2)
+            throw new InvalidOperationException(DoylePacking.ArmRangeMessage);
 
         return new MathematicalLaboratoryState
         {
@@ -175,7 +180,8 @@ public partial class MathematicalLaboratoryWindow : Window
             PrimaryColor = PrimaryColorSelector.SelectedColor,
             SecondaryColor = SecondaryColorSelector.SelectedColor,
             AccentColor = AccentColorSelector.SelectedColor,
-            InputPoints = [.. _inputPoints]
+            InputPoints = [.. _inputPoints],
+            SelectedDoyleCircle = IsDoyle ? DoyleSelection(primary, secondary) : null
         };
     }
 
@@ -205,6 +211,9 @@ public partial class MathematicalLaboratoryWindow : Window
             _anchorY = state.AnchorY;
             _inputPoints.Clear();
             _inputPoints.AddRange(state.InputPoints ?? []);
+            if (IsDoyle)
+                _doyleSelection = state.SelectedDoyleCircle is { } circle && ReadDoyleCounts() is { } counts
+                    && DoylePacking.Get(counts.Q, counts.P).IsDisplayable(circle) ? (counts.Q, counts.P, circle) : null;
             BackgroundColorSelector.SelectedColor = state.BackgroundColor;
             PrimaryColorSelector.SelectedColor = state.PrimaryColor;
             SecondaryColorSelector.SelectedColor = state.SecondaryColor;
@@ -245,6 +254,7 @@ public partial class MathematicalLaboratoryWindow : Window
             AnimateCheck.Content = "Анимация заполнения p";
         }
         if (IsSpidron) ConfigureSpidronControls();
+        if (IsDoyle) ConfigureDoyleControls();
         if (LaboratoryKind == MathematicalLaboratoryKind.Hofstadter)
         {
             RotationBox.IsEnabled = false;
@@ -340,6 +350,7 @@ public partial class MathematicalLaboratoryWindow : Window
             or MathematicalLaboratoryKind.Rauzy
             or MathematicalLaboratoryKind.Spidron
             or MathematicalLaboratoryKind.Hofstadter
+            or MathematicalLaboratoryKind.DoyleSpirals
             or MathematicalLaboratoryKind.KleinianSchottky;
         if (LaboratoryKind == MathematicalLaboratoryKind.Percolation &&
             ReadDouble(ParameterBox.Text, out double probability) && double.IsFinite(probability) &&
@@ -349,6 +360,8 @@ public partial class MathematicalLaboratoryWindow : Window
             TertiaryBox.IsEnabled = ModeBox.SelectedIndex == 4;
         if (IsSpidron)
             UpdateSpidronControls();
+        else if (IsDoyle)
+            UpdateDoyleControls();
         else if (LaboratoryKind == MathematicalLaboratoryKind.Percolation)
         {
             ShowGuidesCheck.Content = "Границы ячеек при увеличении";
@@ -568,6 +581,12 @@ public partial class MathematicalLaboratoryWindow : Window
             BitmapSource bitmap = await MathematicalLaboratoryRenderer.RenderBitmapAsync(
                 state, surface.PixelWidth, surface.PixelHeight, token, progress, statistics);
             if (token.IsCancellationRequested) return;
+            if (IsDoyle)
+            {
+                if (ReadDoyleCounts() != (state.PrimaryValue, state.SecondaryValue)
+                    || DoyleSelection(state.PrimaryValue, state.SecondaryValue) != state.SelectedDoyleCircle) return;
+                _displayedDoyleCounts = (state.PrimaryValue, state.SecondaryValue);
+            }
             CanvasImage.Source = bitmap;
             _renderedCenterX = state.ViewCenterX;
             _renderedCenterY = state.ViewCenterY;
@@ -578,6 +597,7 @@ public partial class MathematicalLaboratoryWindow : Window
             ProgressBar.Value = 100;
             ProgressText.Text = "Рендер завершён";
             StatusText.Text = $"Готово за {stopwatch.Elapsed.TotalSeconds:F3} сек.";
+            if (IsDoyle && state.SelectedDoyleCircle is not null) StatusText.Text += " · 6 касаний";
         }
         catch (OperationCanceledException)
         {
@@ -715,6 +735,7 @@ public partial class MathematicalLaboratoryWindow : Window
         }
 
         _panning = true;
+        _doyleClickPending = IsDoyle;
         _pointerStart = point;
         _worldStart = ScreenToWorld(point);
         CanvasHost.CaptureMouse();
@@ -743,6 +764,11 @@ public partial class MathematicalLaboratoryWindow : Window
             return;
         }
         if (!_panning) return;
+        if (_doyleClickPending)
+        {
+            if (WithinDoyleClick(point)) return;
+            _doyleClickPending = false;
+        }
         LaboratoryPoint current = ScreenToWorld(point);
         _viewCenterX += _worldStart.X - current.X;
         _viewCenterY += _worldStart.Y - current.Y;
@@ -754,6 +780,9 @@ public partial class MathematicalLaboratoryWindow : Window
     private void CanvasHost_OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (!_panning && !_drawing) return;
+        Point point = e.GetPosition(CanvasHost);
+        if (_doyleClickPending && WithinDoyleClick(point)) PickDoyleCircle(point);
+        _doyleClickPending = false;
         _panning = _drawing = false;
         CanvasHost.ReleaseMouseCapture();
         ScheduleRender();

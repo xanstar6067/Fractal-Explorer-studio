@@ -82,14 +82,14 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 | `DomainColoringWindow` | Раскраска комплексных функций с циклической палитрой аргумента. |
 | `DynamicSystemWindow` | Ляпунов, Лоренц, Рёсслер, логистическое отображение, бифуркации, Хенон, Икэда, 2D-аттракторы, Спротт, Symmetric Icons (`SYMMETRIC_ICONS.md`), Popcorn (`POPCORN.md`), Hopalong (`HOPALONG.md`), Чириков и Заславский (`HAMILTONIAN_MAPS.md`, проверка `hamiltonian`). |
 | `FlameWindow` | Fractal Flame. |
-| `Fractal3DWindow` | 53 трёхмерных режима (`Fractal3DKind`): поверхности по оценке расстояния, объёмы плотности, десять живых моделирований на ГП, аналитические сцены. Общие камера и навигация (`Fractal3DWindow.Navigation.cs`), сохраняемые настройки качества, теней и управления (`Fractal3DPreferencesStore`), подготовка, палитры, сохранения, экспорт; рендер — `Core/Rendering3D/Fractal3DRenderer*.cs`. Документы режимов — `FractalExplorerWPF/*3D*.md`, `HOPF.md`, `KIFS.md`, `KLEINIAN3D.md`, `ANTOINE_NECKLACE.md`, `NEWTON3D.md`, `TERRAIN.md`, `ABC_FLOW.md`, `JERUSALEM_CUBE.md` и др. |
+| `Fractal3DWindow` | 54 трёхмерных режима (`Fractal3DKind`): поверхности по оценке расстояния, объёмы плотности, десять живых моделирований на ГП, аналитические сцены. Общие камера и навигация (`Fractal3DWindow.Navigation.cs`), сохраняемые настройки качества, теней и управления (`Fractal3DPreferencesStore`), подготовка, палитры, сохранения, экспорт; рендер — `Core/Rendering3D/Fractal3DRenderer*.cs`. Документы режимов — `FractalExplorerWPF/*3D*.md`, `HOPF.md`, `KIFS.md`, `KLEINIAN3D.md`, `ANTOINE_NECKLACE.md`, `NEWTON3D.md`, `TERRAIN.md`, `ABC_FLOW.md`, `JERUSALEM_CUBE.md` и др. |
 | `Fractal3DConstantPickerWindow` | Выбор константы C Жюлиабульба и горящего корабля 3D — Жюлиа на карте исходного фрактала. |
 | `GrayScottWindow` | Gray–Scott 2D на ЦП/ГП с поиском узоров (`GRAY_SCOTT.md`). |
 | `IfsWindow` | IFS Барнсли/Хейуэя. |
 | `InverseCollatzTreeWindow` | Обратное дерево целочисленного Коллатца. |
 | `LSystemWindow` | L-системы и черепашья графика, генератор форм. |
 | `MandelbrotWindow` | 61 режим семейства Мандельброта и 61 — Жюлиа, гибриды; глубокий зум до 1e1000 (`FOLDED_*.md`, `PERPENDICULAR_FRACTALS.md`, `JULIA_GPU.md`). |
-| `MathematicalLaboratoryWindow` | Математические лаборатории (модульная арифметика, Паскаль, Рекаман, филлотаксис, мозаики, фрактал Раузи (`RAUZY.md`), складная мозаика спидронов (`SPIDRONS.md`, проверка `spidron`), критическая перколяция (`PERCOLATION.md`, панель `PercolationEditor`, проверка `percolation`), Вороной, узлы, Фурье, Хладни, бабочка Хофштадтера (`HOFSTADTER.md`) и др.). |
+| `MathematicalLaboratoryWindow` | Математические лаборатории (модульная арифметика, Паскаль, Рекаман, филлотаксис, мозаики, фрактал Раузи (`RAUZY.md`), складная мозаика спидронов (`SPIDRONS.md`, проверка `spidron`), спирали Дойла (`DOYLE_SPIRALS.md`, проверка `doyle`), критическая перколяция (`PERCOLATION.md`, панель `PercolationEditor`, проверка `percolation`), Вороной, узлы, Фурье, Хладни, бабочка Хофштадтера (`HOFSTADTER.md`) и др.). |
 | `McMullenWindow` | Семейство Макмаллена zᵖ + λ/zᑫ: Жюлиа, карта λ, орбиты, ловушки и палитры (`MCMULLEN.md`); проверка — `mcmullen`. |
 | `NewtonPoolsWindow` | Бассейны Ньютона/Галлея/Хаусхолдера, глубокий зум до 1e1000. |
 | `NovaWindow` | Семейство Nova, глубокий зум до 1e50. |
@@ -210,6 +210,8 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 Додекаэдр из спидронов: `Fractal3DKind.DodecaSpidron` — замкнутая оболочка из двенадцати спиральных участков (`DODECA_SPIDRON.md`, проверка `dodeca-spidron`).
 
 Квазикристалл 3D: `Quasicrystal3DEditor` — пара золотых ромбоэдров, апериодическая мозаика и подвижный срез (`QUASICRYSTAL3D.md`, проверка `quasicrystal-3d`).
+
+Оригами 3D · Миура: `MiuraEditor` — жёсткое складывание листа из параллелограммов с ползунком и окраской сгибов (`MIURA_ORIGAMI_3D.md`, проверка `miura-origami`).
 
 Квантовые орбитали: `QuantumOrbitalEditor` — базисы n/l/m, плотность, фаза и суперпозиции (`QUANTUM_ORBITALS.md`, проверка `quantum-orbitals`).
 

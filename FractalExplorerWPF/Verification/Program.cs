@@ -99,7 +99,8 @@ internal static partial class Program
                 if (group == "spidron-3d") return;
                 if (group is "all" or "dodeca-spidron") await VerifyDodecaSpidronAsync(args);
                 if (group is "all" or "quasicrystal-3d") await VerifyQuasicrystalAsync(args);
-                if (group is "dodeca-spidron" or "quasicrystal-3d") return;
+                if (group is "all" or "miura-origami") await VerifyMiuraAsync(args);
+                if (group is "dodeca-spidron" or "quasicrystal-3d" or "miura-origami") return;
                 if (group is "all" or "percolation3d") await VerifyPercolation3DAsync(args);
                 if (group == "percolation3d") return;
                 if (group == "ui-computation") { await VerifyUiComputationAsync(); return; }
@@ -126,6 +127,8 @@ internal static partial class Program
                 if (group == "rauzy") return;
                 if (group is "all" or "spidron") await VerifySpidronAsync(args);
                 if (group == "spidron") return;
+                if (group is "all" or "doyle") await VerifyDoyleAsync(args);
+                if (group == "doyle") return;
                 if (group is "all" or "percolation") await VerifyPercolationAsync(args);
                 if (group == "percolation") return;
                 if (group == "transcendental-rays")

@@ -31,7 +31,7 @@
                     <TextBlock x:Name="DescriptionText" Margin="0,6,0,12" TextWrapping="Wrap"
                                Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
 
-                    <TextBlock Text="Режим"/>
+                    <TextBlock x:Name="ModeLabel" Text="Режим"/>
                     <ComboBox x:Name="ModeBox" Margin="0,3,0,8" SelectionChanged="Parameter_OnChanged"/>
 
                     <Grid Margin="0,3">

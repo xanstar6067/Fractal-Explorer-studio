@@ -95,6 +95,9 @@ public sealed class Fractal3DState
 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Quasicrystal3DSettings? Quasicrystal3D { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? MiuraFoldPercent { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Percolation3DSettings? Percolation3D { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
