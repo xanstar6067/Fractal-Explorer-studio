@@ -21,6 +21,7 @@ internal static partial class Program
         VerifyPaletteFileProtection();
         VerifyTypedSaveRoundTrip();
         VerifySaveFormatUpgrades();
+        VerifyNewerSaveFormat();
         VerifyUserDataMigrator();
         VerifyLegacyImport();
         Console.WriteLine("[diag] User data: per-file saves, atomic replacement/rollback, palette failure protection, format versions, migrations and legacy import OK");
@@ -357,6 +358,41 @@ internal static partial class Program
         SaveLoadResult<State> result = store.LoadSlots();
         Check(result.DamagedFiles.Count == 1 && result.Slots.Count == 2,
             "A failing upgrade must mark only that file as unreadable.");
+    }
+
+    private static void VerifyNewerSaveFormat()
+    {
+        using var sandbox = DataSandbox.Create("newer-save-format");
+        var store = new FractalSaveStore<State>("Format", state => state.Name);
+        var current = new State("Original", new DateTime(2026, 1, 1));
+        SaveSlot<State> staleSlot = store.Save(current);
+        int newerVersion = SaveFormat.CurrentVersion + 3;
+        File.WriteAllText(staleSlot.FilePath, $$"""{ "{{SaveFormat.VersionProperty}}": {{newerVersion}}, "Name": "Original", "Timestamp": "2026-01-01T00:00:00", "Unknown": { "Enabled": true } }""",
+            System.Text.Encoding.UTF8);
+        File.WriteAllBytes(staleSlot.PreviewPath, [1, 2, 3]);
+        byte[] original = File.ReadAllBytes(staleSlot.FilePath);
+        byte[] preview = File.ReadAllBytes(staleSlot.PreviewPath);
+
+        SaveSlot<State> slot = store.LoadSlots().Slots.Single();
+        Check(slot.IsFromNewerVersion && slot.State.Name == current.Name,
+            "The manager must be able to open a newer save and recognize its version.");
+        var edited = current with { Timestamp = current.Timestamp.AddDays(1) };
+        foreach (SaveSlot<State> replacing in new[] { slot, staleSlot })
+        {
+            bool rejected = false;
+            try { store.Save(edited, replacing); }
+            catch (NewerSaveFormatException) { rejected = true; }
+            Check(rejected, "Overwriting a newer save must fail even with a slot read before the file changed.");
+        }
+
+        SaveSlot<State> copy = store.Save(edited with { Name = "Copy" });
+        Check(store.Load().Single(state => state.Name == "Copy").Timestamp == edited.Timestamp &&
+              SaveFormat.ReadVersion(JsonNode.Parse(File.ReadAllText(copy.FilePath))!.AsObject()) == SaveFormat.CurrentVersion,
+            "Saving under a different name must write the edited state in the current format.");
+        Check(File.ReadAllBytes(slot.FilePath).SequenceEqual(original) &&
+              File.ReadAllBytes(slot.PreviewPath).SequenceEqual(preview) && sandbox.Recycled.Count == 0 &&
+              !Directory.EnumerateFiles(store.DirectoryPath, "*.tmp").Any(),
+            "The original JSON and PNG must stay byte-for-byte identical, without recycling or temporary files.");
     }
 
     private static void VerifyUserDataMigrator()

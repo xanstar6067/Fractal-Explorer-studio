@@ -162,9 +162,14 @@ public sealed class SaveManagerController<TState> : IDisposable where TState : c
             return;
         }
 
-        int existingIndex = _slots.FindIndex(slot =>
+        SaveSlot<TState>? replacing = _slots.Find(slot =>
             _configuration.GetName(slot.State).Equals(name, StringComparison.OrdinalIgnoreCase));
-        if (existingIndex >= 0 && MessageBox.Show(_window,
+        if (replacing is { IsFromNewerVersion: true })
+        {
+            PromptForAnotherSaveName();
+            return;
+        }
+        if (replacing is not null && MessageBox.Show(_window,
                 $"Сохранение с именем «{name}» уже существует. Перезаписать?", "Подтверждение",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
         {
@@ -188,7 +193,7 @@ public sealed class SaveManagerController<TState> : IDisposable where TState : c
             }
 
             // Save освобождает путь превью перед публикацией нового состояния.
-            SaveSlot<TState> slot = _configuration.Store.Save(state, existingIndex >= 0 ? _slots[existingIndex] : null);
+            SaveSlot<TState> slot = _configuration.Store.Save(state, replacing);
             bool previewSaved = snapshot is not null && SaveCachedPreview(slot.PreviewPath, snapshot);
             RefreshStates(name);
             if (snapshot is not null) _view.SetPreview(snapshot);
@@ -197,10 +202,20 @@ public sealed class SaveManagerController<TState> : IDisposable where TState : c
                 : snapshot is null ? "Сохранено без превью: на полотне нет кадра."
                 : "Состояние сохранено, но PNG-превью записать не удалось.");
         }
+        catch (NewerSaveFormatException)
+        {
+            PromptForAnotherSaveName();
+        }
         catch (Exception ex)
         {
             MessageBox.Show(_window, ex.Message, "Ошибка сохранения", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private void PromptForAnotherSaveName()
+    {
+        MessageBox.Show(_window, NewerSaveFormatException.SaveAsMessage, "Сохранение", MessageBoxButton.OK, MessageBoxImage.Warning);
+        _view.FocusSaveName();
     }
 
     private void View_OnDeleteRequested(object? sender, EventArgs e)

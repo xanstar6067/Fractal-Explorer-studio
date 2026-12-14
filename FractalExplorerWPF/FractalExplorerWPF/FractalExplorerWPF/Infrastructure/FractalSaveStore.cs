@@ -9,6 +9,7 @@ namespace FractalExplorerWPF.Infrastructure;
 public sealed record SaveSlot<TState>(TState State, string FilePath) where TState : class
 {
     public string PreviewPath => Path.ChangeExtension(FilePath, ".png");
+    public bool IsFromNewerVersion { get; init; }
 }
 
 /// <summary>Прочитанные сохранения и файлы, которые прочитать не удалось (они не трогаются).</summary>
@@ -60,10 +61,12 @@ public class FractalSaveStore<TState> where TState : class
                     damaged.Add(path);
                     continue;
                 }
+                bool isFromNewerVersion = SaveFormat.ReadVersion(save) > SaveFormat.CurrentVersion;
                 SaveFormat.UpgradeInPlace(Category, save);
                 TState? state = save.Deserialize<TState>(options);
                 if (state is null) damaged.Add(path);
-                else if (_prepareLoaded?.Invoke(state) ?? true) slots.Add(new SaveSlot<TState>(state, path));
+                else if (_prepareLoaded?.Invoke(state) ?? true)
+                    slots.Add(new SaveSlot<TState>(state, path) { IsFromNewerVersion = isFromNewerVersion });
             }
             catch (Exception exception)
             {

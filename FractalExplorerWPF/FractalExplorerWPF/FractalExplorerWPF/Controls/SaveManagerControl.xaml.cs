@@ -54,6 +54,12 @@ public partial class SaveManagerControl : UserControl
         set => SaveNameBox.Text = value;
     }
 
+    internal void FocusSaveName()
+    {
+        SaveNameBox.Focus();
+        SaveNameBox.SelectAll();
+    }
+
     public bool IsPointsOfInterestMode => PointsOfInterestCheckBox.IsChecked == true;
 
     public void SetItems(IEnumerable items)
