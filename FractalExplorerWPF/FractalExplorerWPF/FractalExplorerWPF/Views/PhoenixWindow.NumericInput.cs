@@ -27,6 +27,6 @@ public partial class PhoenixWindow
         NumericInput.Decimal(this, InitialZImaginaryBox, "InitialZImaginaryBox", decimal.MinValue, decimal.MaxValue);
         NumericInput.Decimal(this, PreviousRealBox, "PreviousRealBox", decimal.MinValue, decimal.MaxValue);
         NumericInput.Decimal(this, PreviousImaginaryBox, "PreviousImaginaryBox", decimal.MinValue, decimal.MaxValue);
-        NumericInput.Zoom(this, ZoomBox, MinZoom, MaxZoom, () => _viewport.Zoom);
+        NumericInput.Zoom(this, ZoomBox, MinZoom, MaxZoom, () => Viewport.Zoom);
     }
 }

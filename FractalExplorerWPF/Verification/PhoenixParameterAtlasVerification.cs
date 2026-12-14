@@ -22,6 +22,10 @@ internal static partial class Program
         object? Invoke(object target, string method, params object[] args) => target.GetType()
             .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(target, args);
         T Field<T>(FrameworkElement window, string name) where T : class => (T)window.FindName(name);
+        void CheckView(PhoenixState actual, PhoenixState expected, string message) =>
+            Check(actual.PlaneMode == expected.PlaneMode && actual.Zoom == expected.Zoom &&
+                actual.CenterX == expected.CenterX && actual.CenterY == expected.CenterY &&
+                actual.CenterXExact == expected.CenterXExact && actual.CenterYExact == expected.CenterYExact, message);
         var source = new PhoenixState { Iterations = 30, C1Real = .56667m, C1Imaginary = .12m, C2Real = -.5m, C2Imaginary = -.03m,
             PlaneMode = PhoenixPlaneMode.ParameterC1, Zoom = FloatExp.Pow10(1000),
             CenterXExact = ".123456789012345678901234567890123456789", InitialPreviousReal = .07m, SecondaryPower = 1 };
@@ -53,17 +57,50 @@ internal static partial class Program
         {
             var input = main.CaptureState("input");
             input.CenterXExact = source.CenterXExact;
+            input.CenterYExact = "-.23456789012345678901234567890123456789";
             input.Zoom = FloatExp.Pow10(1000); input.CenterX = .123m; input.CenterY = -.2m;
             input.Iterations = 30; input.PrimaryPower = 3; input.SecondaryPower = 1;
-            input.InitialPreviousReal = .07m; input.PlaneMode = PhoenixPlaneMode.ParameterC1;
+            input.InitialPreviousReal = .07m;
+            main.LoadState(input);
+            var juliaView = main.CaptureState("julia");
+            var planes = Field<ComboBox>(main, "PlaneModeBox");
+            planes.SelectedIndex = 1;
+            var firstMap = main.CaptureState("default-map");
+            Check(firstMap.PlaneMode == PhoenixPlaneMode.ParameterC1 && firstMap.Zoom == FloatExp.One &&
+                firstMap.CenterX == 0 && firstMap.CenterY == 0, "The first visit to the map inherited the Julia view.");
+
+            planes.SelectedIndex = 0;
+            input.PlaneMode = PhoenixPlaneMode.ParameterC1;
+            input.CenterX = .38m; input.CenterY = -.15m;
+            input.CenterXExact = input.CenterYExact = null;
+            input.Zoom = FloatExp.FromDouble(24.123456789123);
             main.LoadState(input);
             var before = main.CaptureState("before");
+            CheckView(before, input, "Loading a map save misplaced its view.");
+            var layout = (FrameworkElement)main.Content;
+            layout.Measure(new System.Windows.Size(940, 600));
+            layout.Arrange(new Rect(0, 0, 940, 600));
+            var canvas = Field<Border>(main, "CanvasHost");
+            Invoke(main, "ShowJuliaAt", new System.Windows.Point(canvas.ActualWidth / 2, canvas.ActualHeight / 2));
+            var opened = main.CaptureState("opened");
+            Check(opened.C1Real == before.CenterX && opened.C1Imaginary == before.CenterY,
+                "Opening Julia from the map interpreted the point in the wrong view.");
+            CheckView(opened, juliaView, "Opening Julia from the map changed the Julia view.");
+            planes.SelectedIndex = 1;
+            CheckView(main.CaptureState("back-to-map"), before, "Returning to the map changed its view.");
+
             new System.Windows.Interop.WindowInteropHelper(main).EnsureHandle();
             atlas = (PhoenixParameterAtlasWindow)Invoke(main, "CreateParameterAtlas")!;
             Check(atlas.Owner == main, "Atlas does not belong to the source Phoenix window.");
-            Check(Field<Button>(main, "ParameterAtlasButton").Content is System.Windows.Shapes.Path, "Atlas icon missing.");
             Invoke(main, "ToggleControlsButton_OnClick", main, new RoutedEventArgs());
-            Check(Field<Button>(main, "ParameterAtlasButton").Visibility == Visibility.Visible, "Hiding the menu hid the atlas.");
+            layout.UpdateLayout();
+            foreach ((string name, string label) in new[] { ("ParameterMapsButton", "Карты C₁/C₂"), ("ParameterAtlasButton", "Атлас форм") })
+            {
+                var button = Field<Button>(main, name);
+                var position = button.TranslatePoint(new System.Windows.Point(0, button.ActualHeight), canvas);
+                Check(Equals(button.Content, label) && button.ActualWidth > 0 && position.Y <= 0,
+                    $"The {name} command is missing from above the canvas with the panel hidden.");
+            }
             Field<ComboBox>(atlas, "GridSizeBox").SelectedIndex = 0;
             var xAxis = Field<ComboBox>(atlas, "XAxisBox");
             var yAxis = Field<ComboBox>(atlas, "YAxisBox");
@@ -100,11 +137,13 @@ internal static partial class Program
             var applied = main.CaptureState("applied");
             Check(PhoenixAtlasParameters.From(applied) == selected && applied.PlaneMode == PhoenixPlaneMode.Julia,
                 "Applying did not transfer all four components to the dynamic plane.");
-            Check(Application.Current.Windows.Count == windowsBefore && applied.Zoom == before.Zoom
-                && applied.CenterXExact == before.CenterXExact && applied.CenterY == before.CenterY
+            CheckView(applied, juliaView, "Applying from the atlas changed the Julia view.");
+            Check(Application.Current.Windows.Count == windowsBefore
                 && applied.PrimaryPower == before.PrimaryPower && applied.SecondaryPower == before.SecondaryPower
                 && applied.InitialPreviousReal == before.InitialPreviousReal && applied.Palette.Name == before.Palette.Name,
-                "Applying opened a new window or changed the viewport/formula/palette.");
+                "Applying opened a new window or changed the formula/palette.");
+            planes.SelectedIndex = 1;
+            CheckView(main.CaptureState("back-after-atlas"), before, "Applying from the atlas changed the map view.");
 
             var bitmap = (BitmapSource)Field<Image>(atlas, "SelectedPreview").Source;
             var bytes = new byte[144 * 108 * 4]; bitmap.CopyPixels(bytes, 144 * 4, 0);
@@ -130,6 +169,6 @@ internal static partial class Program
             Check(!atlas.IsRendering, "Closing the owner left the atlas rendering.");
         }
         finally { atlas?.Close(); main.Close(); }
-        Console.WriteLine("PASS (phoenix-atlas): five formulas, six axis pairs, fixed components, exact apply, dynamic plane, 1e1000 viewport, stale generations, cancellation and owner close.");
+        Console.WriteLine("PASS (phoenix-atlas): formulas, axis pairs, exact apply, independent viewports up to 1e1000, toolbar, stale generations, cancellation and owner close.");
     }
 }

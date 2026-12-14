@@ -57,14 +57,24 @@ public partial class PhoenixWindow : Window
     /// </summary>
     private static readonly FloatExp MaxZoom = FloatExp.Pow10(1000);
 
-    private readonly DecimalDeepZoomViewport _viewport = new((double)BaseScale, MinZoom, MaxZoom, DeepZoomThreshold);
+    private sealed class PlaneView
+    {
+        public DecimalDeepZoomViewport Viewport { get; } = new((double)BaseScale, MinZoom, MaxZoom, DeepZoomThreshold);
+        public ImageSource? Preview { get; set; }
+    }
+
+    private readonly PlaneView _juliaView = new();
+    private readonly PlaneView _parameterView = new();
+    private PhoenixPlaneMode _planeMode = PhoenixPlaneMode.Julia;
+    private PlaneView ActiveView => _planeMode == PhoenixPlaneMode.ParameterC1 ? _parameterView : _juliaView;
+    private DecimalDeepZoomViewport Viewport => ActiveView.Viewport;
     private TiledRenderSession? _activeSession;
     private readonly FullscreenToggle _fullscreen = new();
 
     public PhoenixWindow()
     {
         InitializeComponent();
-        _viewport.AttachPreview(StablePreviewImage, CanvasHost);
+        Viewport.AttachPreview(StablePreviewImage, CanvasHost);
         _renderTimer.Tick += RenderTimer_OnTick;
         C1RealBox.Text = "0.56667"; C1ImaginaryBox.Text = "0"; C2RealBox.Text = "-0.5"; C2ImaginaryBox.Text = "0";
         PrimaryPowerBox.Text = "2"; SecondaryPowerBox.Text = "0";
@@ -100,14 +110,14 @@ public partial class PhoenixWindow : Window
             !TryRead(CycleToleranceBox.Text, out decimal cycleTolerance) || cycleTolerance is <= 0 or > 0.1m ||
             !int.TryParse(MaximumPeriodBox.Text, out int maximumPeriod) || maximumPeriod is < 1 or > 64)
             throw new InvalidOperationException("Проверьте C1/C2, степени a (2–12) и b (0–12), итерации, радиус выхода и параметры окраски.");
-        (decimal centerX, decimal centerY, string? exactX, string? exactY) = _viewport.CaptureCenter();
+        (decimal centerX, decimal centerY, string? exactX, string? exactY) = Viewport.CaptureCenter();
         return new PhoenixState
         {
             SaveName = name, Timestamp = DateTime.Now,
             CenterX = centerX, CenterY = centerY, CenterXExact = exactX, CenterYExact = exactY,
-            Zoom = _viewport.Zoom,
+            Zoom = Viewport.Zoom,
             Threshold = threshold, Iterations = iterations, C1Real = c1r, C1Imaginary = c1i, C2Real = c2r, C2Imaginary = c2i,
-            PlaneMode = GetSelectedEnum(PlaneModeBox, PhoenixPlaneMode.Julia),
+            PlaneMode = _planeMode,
             Variant = GetSelectedEnum(VariantBox, PhoenixVariant.Classic),
             PrimaryPower = primaryPower, SecondaryPower = secondaryPower,
             InitialZReal = initialZr, InitialZImaginary = initialZi,
@@ -124,7 +134,8 @@ public partial class PhoenixWindow : Window
     public void LoadState(PhoenixState state)
     {
         _renderCts?.Cancel();
-        _viewport.Restore(state.CenterX, state.CenterY, state.CenterXExact, state.CenterYExact, state.Zoom);
+        SelectByTag(PlaneModeBox, state.PlaneMode);
+        Viewport.Restore(state.CenterX, state.CenterY, state.CenterXExact, state.CenterYExact, state.Zoom);
         C1RealBox.Text = Format(state.C1Real); C1ImaginaryBox.Text = Format(state.C1Imaginary); C2RealBox.Text = Format(state.C2Real); C2ImaginaryBox.Text = Format(state.C2Imaginary);
         PrimaryPowerBox.Text = state.PrimaryPower.ToString(CultureInfo.InvariantCulture); SecondaryPowerBox.Text = state.SecondaryPower.ToString(CultureInfo.InvariantCulture);
         InitialZRealBox.Text = Format(state.InitialZReal); InitialZImaginaryBox.Text = Format(state.InitialZImaginary);
@@ -137,7 +148,7 @@ public partial class PhoenixWindow : Window
         StripeStrengthBox.Text = state.StripeStrength.ToString("G15", CultureInfo.InvariantCulture);
         CycleToleranceBox.Text = state.CycleTolerance.ToString("G15", CultureInfo.InvariantCulture);
         MaximumPeriodBox.Text = state.MaximumDetectedPeriod.ToString(CultureInfo.InvariantCulture);
-        SelectByTag(PlaneModeBox, state.PlaneMode); SelectByTag(VariantBox, state.Variant);
+        SelectByTag(VariantBox, state.Variant);
         SelectByTag(ColoringBox, state.ColoringMode); SelectByTag(OrbitTrapBox, state.OrbitTrapMode);
         MandelbrotPalette palette = ResolveSavedPalette(state);
         _paletteManager.ActivePalette = palette.Clone(palette.Name);
@@ -172,6 +183,7 @@ public partial class PhoenixWindow : Window
 
     private void ParameterSelector_OnClick(object sender, RoutedEventArgs e)
     {
+        NumericInput.CommitAll(this);
         PhoenixState state;
         try { state = CaptureState("parameter-explorer"); }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Параметры Phoenix", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
@@ -180,19 +192,35 @@ public partial class PhoenixWindow : Window
         C1RealBox.Text = Format(dialog.SelectedC1Real); C1ImaginaryBox.Text = Format(dialog.SelectedC1Imaginary);
         C2RealBox.Text = Format(dialog.SelectedC2Real); C2ImaginaryBox.Text = Format(dialog.SelectedC2Imaginary);
         if (dialog.OpenC1AsJulia)
-        {
             SelectByTag(PlaneModeBox, PhoenixPlaneMode.Julia);
-            ResetView(); UpdatePlaneUi();
-        }
         ScheduleRender();
     }
 
-    private void PlaneModeBox_OnChanged(object sender, SelectionChangedEventArgs e) { UpdatePlaneUi(); ScheduleRender(); }
+    private void PlaneModeBox_OnChanged(object sender, SelectionChangedEventArgs e)
+    {
+        PhoenixPlaneMode selected = GetSelectedEnum(PlaneModeBox, PhoenixPlaneMode.Julia);
+        if (selected != _planeMode)
+        {
+            NumericInput.Commit(ZoomBox);
+            CommitAndBakePreview();
+            EndPan();
+            ActiveView.Preview = StablePreviewImage.Source;
+
+            _planeMode = selected;
+            Viewport.AttachPreview(StablePreviewImage, CanvasHost);
+            StablePreviewImage.Source = ActiveView.Preview;
+            ActiveView.Preview = null;
+            SetZoomText();
+            UpdatePreviewTransform();
+        }
+        UpdatePlaneUi();
+        ScheduleRender();
+    }
     private void ColoringBox_OnChanged(object sender, SelectionChangedEventArgs e) { UpdateColoringPanels(); ScheduleRender(); }
     private void UpdatePlaneUi()
     {
         if (NavigationHint is null) return;
-        bool parameterPlane = GetSelectedEnum(PlaneModeBox, PhoenixPlaneMode.Julia) == PhoenixPlaneMode.ParameterC1;
+        bool parameterPlane = _planeMode == PhoenixPlaneMode.ParameterC1;
         NavigationHint.Text = parameterPlane
             ? "Колесо: масштаб (Ctrl — ×10, Shift — точно). ЛКМ: перемещение. Двойной щелчок открывает выбранный C1 как динамическую плоскость. F11: полный экран." +
               (UsesAutomaticParameterStartFromInputs()
@@ -226,7 +254,7 @@ public partial class PhoenixWindow : Window
         if (_updatingControls) return;
         if (FloatExp.TryParse(ZoomBox.Text.Trim().Replace(',', '.'), out FloatExp zoom) && zoom.Sign > 0)
         {
-            _viewport.SetZoom(zoom);
+            Viewport.SetZoom(zoom);
             UpdatePreviewTransform();
             ScheduleRender();
         }
@@ -286,7 +314,7 @@ public partial class PhoenixWindow : Window
         if (TiledRenderSession.TryCaptureLayer(SavePreviewLayer) is { } baked)
         {
             StablePreviewImage.Source = baked;
-            _viewport.MarkRendered();
+            Viewport.MarkRendered();
             UpdatePreviewTransform();
         }
         CanvasImage.Source = null;
@@ -327,7 +355,7 @@ public partial class PhoenixWindow : Window
             CanvasImage.Source = null;
             // Центр берём из состояния, которым кадр посчитан, а не из текущего: пока шёл
             // рендер, пользователь мог уже сдвинуть вид.
-            _viewport.MarkRendered(state.CenterX, state.CenterY, state.CenterXExact, state.CenterYExact, state.Zoom);
+            Viewport.MarkRendered(state.CenterX, state.CenterY, state.CenterXExact, state.CenterYExact, state.Zoom);
             UpdatePreviewTransform();
             session.End();
             _activeSession = null;
@@ -354,8 +382,8 @@ public partial class PhoenixWindow : Window
     {
         // Запекаем до изменения зума: снимок должен соответствовать прежнему виду.
         CommitAndBakePreview();
-        _viewport.ZoomAt(e.GetPosition(CanvasHost), CanvasHost.ActualWidth, CanvasHost.ActualHeight,
-            _viewport.WheelFactor(e.Delta));
+        Viewport.ZoomAt(e.GetPosition(CanvasHost), CanvasHost.ActualWidth, CanvasHost.ActualHeight,
+            Viewport.WheelFactor(e.Delta));
         UpdatePreviewTransform();
         SetZoomText();
         ScheduleRender();
@@ -366,34 +394,43 @@ public partial class PhoenixWindow : Window
     {
         CommitAndBakePreview();
         Point point = e.GetPosition(CanvasHost);
-        if (e.ClickCount >= 2 && GetSelectedEnum(PlaneModeBox, PhoenixPlaneMode.Julia) == PhoenixPlaneMode.ParameterC1)
+        if (e.ClickCount >= 2 && _planeMode == PhoenixPlaneMode.ParameterC1)
         {
-            (decimal X, decimal Y) selected = _viewport.ScreenToWorld(point, CanvasHost.ActualWidth, CanvasHost.ActualHeight);
-            C1RealBox.Text = Format(selected.X); C1ImaginaryBox.Text = Format(selected.Y);
-            SelectByTag(PlaneModeBox, PhoenixPlaneMode.Julia);
-            ResetView();
-            UpdatePlaneUi(); UpdatePreviewTransform(); ScheduleRender(); e.Handled = true;
+            ShowJuliaAt(point);
+            e.Handled = true;
             return;
         }
-        _viewport.BeginPan(point); CanvasHost.CaptureMouse(); Mouse.OverrideCursor = Cursors.SizeAll;
+        Viewport.BeginPan(point); CanvasHost.CaptureMouse(); Mouse.OverrideCursor = Cursors.SizeAll;
     }
     private void CanvasHost_OnMouseMove(object sender, MouseEventArgs e)
     {
-        if (_viewport.PanTo(e.GetPosition(CanvasHost), CanvasHost.ActualWidth)) UpdatePreviewTransform();
+        if (Viewport.PanTo(e.GetPosition(CanvasHost), CanvasHost.ActualWidth)) UpdatePreviewTransform();
     }
-    private void CanvasHost_OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e) { if (!_viewport.EndPan()) return; CanvasHost.ReleaseMouseCapture(); Mouse.OverrideCursor = null; ScheduleRender(); }
+    private void CanvasHost_OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (EndPan()) ScheduleRender();
+    }
 
-    private void UpdatePreviewTransform() => _viewport.UpdatePreview();
+    private bool EndPan()
+    {
+        if (!Viewport.EndPan()) return false;
+        CanvasHost.ReleaseMouseCapture();
+        Mouse.OverrideCursor = null;
+        return true;
+    }
+
+    private void ShowJuliaAt(Point point)
+    {
+        (decimal real, decimal imaginary) = Viewport.ScreenToWorld(point, CanvasHost.ActualWidth, CanvasHost.ActualHeight);
+        C1RealBox.Text = real.ToString(CultureInfo.InvariantCulture);
+        C1ImaginaryBox.Text = imaginary.ToString(CultureInfo.InvariantCulture);
+        SelectByTag(PlaneModeBox, PhoenixPlaneMode.Julia);
+    }
+
+    private void UpdatePreviewTransform() => Viewport.UpdatePreview();
     private void ToggleControlsButton_OnClick(object sender, RoutedEventArgs e) => FractalControlPanel.Toggle(ref _controlsVisible, ControlsColumn, ControlsHost, ToggleControlsButton, 310, ScheduleRender);
     private void Window_OnKeyDown(object sender, KeyEventArgs e) { _fullscreen.HandleKey(this, e.Key); }
     private void Window_OnClosing(object? sender, System.ComponentModel.CancelEventArgs e) { _parameterAtlas?.Close(); _renderTimer.Stop(); _activeSession?.End(); _renderCts?.Cancel(); _renderCts?.Dispose(); }
-    /// <summary>Возврат к исходному виду: центр в нуле, зум 1.</summary>
-    private void ResetView()
-    {
-        _viewport.Reset(0, 0, FloatExp.One);
-        _updatingControls = true; ZoomBox.Text = "1"; _updatingControls = false;
-    }
-
     private static bool TryRead(string text, out decimal value) => decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) || decimal.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value);
     private static string Format(decimal value) => value.ToString("G15", CultureInfo.InvariantCulture);
 
@@ -404,7 +441,7 @@ public partial class PhoenixWindow : Window
     private void SetZoomText()
     {
         _updatingControls = true;
-        ZoomBox.Text = FloatExpJsonConverter.ToDisplay(_viewport.Zoom);
+        ZoomBox.Text = FloatExpJsonConverter.ToDisplay(Viewport.Zoom);
         _updatingControls = false;
     }
 

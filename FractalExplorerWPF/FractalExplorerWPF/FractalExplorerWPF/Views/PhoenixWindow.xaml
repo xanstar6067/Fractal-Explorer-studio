@@ -13,7 +13,8 @@
     </Window.Resources>
     <Grid Background="{DynamicResource Theme.BaseBackgroundBrush}">
         <Grid.ColumnDefinitions><ColumnDefinition x:Name="ControlsColumn" Width="310"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <Border x:Name="ControlsHost" Margin="10" Padding="14" Background="{DynamicResource Theme.PanelBackgroundBrush}"
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Border x:Name="ControlsHost" Grid.RowSpan="2" Margin="10" Padding="14" Background="{DynamicResource Theme.PanelBackgroundBrush}"
                 BorderBrush="{DynamicResource Theme.BorderBrush}" BorderThickness="1" CornerRadius="7">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
@@ -43,8 +44,6 @@
                         <StackPanel Margin="0,0,5,0"><TextBlock Text="C2 Re (память)"/><TextBox numeric:NumericSpinner.IsEnabled="True" x:Name="C2RealBox" TextChanged="Parameter_OnChanged"/></StackPanel>
                         <StackPanel Grid.Column="1" Margin="5,0,0,0"><TextBlock Text="C2 Im"/><TextBox numeric:NumericSpinner.IsEnabled="True" x:Name="C2ImaginaryBox" TextChanged="Parameter_OnChanged"/></StackPanel>
                     </Grid>
-                    <Button Content="Исследовать плоскости C1/C2…" Click="ParameterSelector_OnClick"/>
-
                     <Grid Margin="0,4,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="82"/><ColumnDefinition Width="12"/><ColumnDefinition Width="82"/></Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource ParameterRowLabelStyle}" Text="Степени a / b"/>
                         <TextBox numeric:NumericSpinner.IsEnabled="True" numeric:NumericSpinner.IsInteger="True" x:Name="PrimaryPowerBox" Grid.Column="1" TextChanged="Parameter_OnChanged"/>
@@ -120,7 +119,13 @@
                 </StackPanel>
             </ScrollViewer>
         </Border>
-        <Border x:Name="CanvasHost" Grid.Column="1" Margin="0,10,10,10" Background="Black" BorderBrush="{DynamicResource Theme.BorderBrush}"
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="50,10,10,8">
+            <Button x:Name="ParameterMapsButton" Content="Карты C₁/C₂" Margin="0,0,8,0" Padding="12,4"
+                    ToolTip="Выбрать C₁ и C₂ на картах параметров" Click="ParameterSelector_OnClick"/>
+            <Button x:Name="ParameterAtlasButton" Content="Атлас форм" Margin="0" Padding="12,4"
+                    ToolTip="Сравнить формы Феникса при разных C₁ и C₂" Click="ParameterAtlasButton_OnClick"/>
+        </StackPanel>
+        <Border x:Name="CanvasHost" Grid.Column="1" Grid.Row="1" Margin="0,0,10,10" Background="Black" BorderBrush="{DynamicResource Theme.BorderBrush}"
                 BorderThickness="1" CornerRadius="7" ClipToBounds="True" theme:ThemeContract.IgnoreAudit="True" SizeChanged="CanvasHost_OnSizeChanged"
                 MouseWheel="CanvasHost_OnMouseWheel" MouseLeftButtonDown="CanvasHost_OnMouseLeftButtonDown" MouseMove="CanvasHost_OnMouseMove" MouseLeftButtonUp="CanvasHost_OnMouseLeftButtonUp">
             <Grid>
@@ -132,15 +137,6 @@
             </Grid>
         </Border>
         <Button x:Name="ToggleControlsButton" Grid.Column="1" Style="{StaticResource FractalPanelToggleButtonStyle}"
-                Content="✕" ToolTip="Скрыть панель параметров" Click="ToggleControlsButton_OnClick"/>
-        <Button x:Name="ParameterAtlasButton" Grid.Column="1" Style="{StaticResource FractalPanelToggleButtonStyle}"
-                Margin="50,18,0,0" ToolTip="Атлас параметров Phoenix — C₁/C₂" AutomationProperties.Name="Атлас параметров"
-                Click="ParameterAtlasButton_OnClick">
-            <Path Width="18" Height="18" Stretch="Uniform" IsHitTestVisible="False"
-                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                  Data="M0,0 H4 V4 H0 Z M7,0 H11 V4 H7 Z M14,0 H18 V4 H14 Z
-                        M0,7 H4 V11 H0 Z M7,7 H11 V11 H7 Z M14,7 H18 V11 H14 Z
-                        M0,14 H4 V18 H0 Z M7,14 H11 V18 H7 Z M14,14 H18 V18 H14 Z"/>
-        </Button>
+                Margin="8,10,0,0" Content="✕" ToolTip="Скрыть панель параметров" Click="ToggleControlsButton_OnClick"/>
     </Grid>
 </Window>

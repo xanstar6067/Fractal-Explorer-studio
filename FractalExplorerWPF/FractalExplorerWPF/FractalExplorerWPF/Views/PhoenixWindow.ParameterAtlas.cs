@@ -29,8 +29,8 @@ public partial class PhoenixWindow
         C1ImaginaryBox.Text = point.C1Imaginary.ToString(CultureInfo.InvariantCulture);
         C2RealBox.Text = point.C2Real.ToString(CultureInfo.InvariantCulture);
         C2ImaginaryBox.Text = point.C2Imaginary.ToString(CultureInfo.InvariantCulture);
-        SelectByTag(PlaneModeBox, PhoenixPlaneMode.Julia);
         _updatingControls = false;
+        SelectByTag(PlaneModeBox, PhoenixPlaneMode.Julia);
         UpdatePlaneUi(); ScheduleRender();
     }
     private void RefreshParameterAtlas()
