@@ -210,11 +210,28 @@ internal static partial class Program
         Check(server.Saves.Values.Count(s => s.Name.EndsWith("Spiral")) == 2 && asked.Single().Kind == CloudCollisionKind.SameName,
             "Keep both on upload creates a new cloud record next to the existing one.");
 
+        SaveSlot<CloudTestState> galaxy = store.LoadSlots().Slots.Single(s => s.State.SaveName == "Galaxy");
+        File.WriteAllText(galaxy.PreviewPath, "GALAXY PREVIEW");
+        using (File.Open(galaxy.PreviewPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            decisions.Enqueue(new(CloudCollisionAction.UseCloud));
+            result = await sync.TransferAsync([Entry(snapshot, "Galaxy")], CloudTransferMode.Download,
+                true, Resolve, null, default);
+            Check(result.Downloaded == 0 && result.Failures.Single().Contains(galaxy.PreviewPath) &&
+                  store.Load().Single(s => s.SaveName == "Galaxy") == galaxy.State,
+                "A cloud replacement must preserve the local state when its preview is locked.");
+            result = await sync.DeleteLocalAsync([Entry(snapshot, "Galaxy")], null, default);
+            Check(result.Deleted == 0 && result.Failures.Single().Contains(galaxy.PreviewPath) &&
+                  File.Exists(galaxy.FilePath) && File.ReadAllText(galaxy.PreviewPath) == "GALAXY PREVIEW",
+                "A local delete from the cloud manager must preserve both files when the preview is locked.");
+        }
+
         int recycled = sandbox.Recycled.Count;
         decisions.Enqueue(new(CloudCollisionAction.UseCloud));
         await TransferAsync(sync, [Entry(snapshot, "Galaxy")], CloudTransferMode.Download, explicitSelection: true);
-        Check(store.Load().Single(s => s.SaveName == "Galaxy").Iterations == 2 && sandbox.Recycled.Count > recycled,
-            "Taking the cloud version replaces the local file through the Recycle Bin.");
+        Check(store.Load().Single(s => s.SaveName == "Galaxy").Iterations == 2 &&
+              !File.Exists(galaxy.PreviewPath) && sandbox.Recycled.Count == recycled + 2,
+            "Retrying a cloud replacement recycles both local files and publishes the new JSON.");
 
         asked.Clear();
         decisions.Enqueue(new(CloudCollisionAction.Skip, ApplyToAll: true));

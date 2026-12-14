@@ -91,20 +91,18 @@ public class FractalSaveStore<TState> where TState : class
         try
         {
             File.WriteAllText(temporaryPath, SaveFormat.Serialize(state, JsonOptionsFactory.Create()));
-            RecycleBin.ReplaceWith(temporaryPath, path);
+            SaveFilePair.Publish(temporaryPath, path, replacing is not null);
         }
         finally
         {
             if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
         }
 
-        var slot = new SaveSlot<TState>(state, path);
-        if (replacing is not null) RecycleBin.TrySend(replacing.PreviewPath);
-        return slot;
+        return new SaveSlot<TState>(state, path);
     }
 
     /// <summary>Отправляет сохранение и его превью в Корзину.</summary>
-    public void Delete(SaveSlot<TState> slot) => RecycleBin.Send(slot.FilePath, slot.PreviewPath);
+    public void Delete(SaveSlot<TState> slot) => SaveFilePair.Delete(slot.FilePath);
 
     public string GetPointOfInterestPreviewPath(string name) =>
         Path.Combine(AppPaths.GetPointsOfInterestDirectory(Category), AppPaths.ToSafeFileName(name) + ".png");

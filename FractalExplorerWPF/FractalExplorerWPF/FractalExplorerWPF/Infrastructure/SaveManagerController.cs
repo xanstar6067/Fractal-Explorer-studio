@@ -187,11 +187,9 @@ public sealed class SaveManagerController<TState> : IDisposable where TState : c
                 captureError = ex.Message;
             }
 
-            // При перезаписи прежние JSON и превью уходят в Корзину внутри Save.
+            // Save освобождает путь превью перед публикацией нового состояния.
             SaveSlot<TState> slot = _configuration.Store.Save(state, existingIndex >= 0 ? _slots[existingIndex] : null);
             bool previewSaved = snapshot is not null && SaveCachedPreview(slot.PreviewPath, snapshot);
-            // Без свежего кадра под тем же именем не должна остаться чужая картинка.
-            if (!previewSaved) RecycleBin.TrySend(slot.PreviewPath);
             RefreshStates(name);
             if (snapshot is not null) _view.SetPreview(snapshot);
             _view.SetStatus(previewSaved ? "Сохранено с текущим кадром."

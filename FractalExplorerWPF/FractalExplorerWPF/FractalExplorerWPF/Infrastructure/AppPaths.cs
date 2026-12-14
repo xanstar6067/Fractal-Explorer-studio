@@ -63,13 +63,13 @@ public static class AppPaths
 
     /// <summary>
     /// Свободный путь «Имя.json», «Имя (2).json», … — разные имена сохранений могут дать одно
-    /// безопасное имя файла.
+    /// безопасное имя файла. Оставшееся без JSON превью также занимает имя.
     /// </summary>
     public static string GetFreeSaveFilePath(string directory, string saveName)
     {
         string stem = ToSafeFileName(saveName);
         string path = Path.Combine(directory, stem + ".json");
-        for (int index = 2; File.Exists(path); index++)
+        for (int index = 2; File.Exists(path) || File.Exists(Path.ChangeExtension(path, ".png")); index++)
             path = Path.Combine(directory, $"{stem} ({index}).json");
         return path;
     }

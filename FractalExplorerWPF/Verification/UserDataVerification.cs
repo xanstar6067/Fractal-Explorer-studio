@@ -15,6 +15,7 @@ internal static partial class Program
     private static void VerifyUserData()
     {
         VerifySaveStoreFiles();
+        VerifySavePreviewFailures();
         VerifyReplacementFailures();
         VerifyPalettePersistence();
         VerifyPaletteFileProtection();
@@ -88,6 +89,50 @@ internal static partial class Program
         finally
         {
             sandbox.InstallRecycleBin();
+        }
+    }
+
+    private static void VerifySavePreviewFailures()
+    {
+        using var sandbox = DataSandbox.Create("save-preview-failures");
+        var store = new FractalSaveStore<State>("Store", state => state.Name);
+        var original = new State("Example", new DateTime(2026, 2, 1));
+        var edited = new State("Example", new DateTime(2026, 3, 1));
+        SaveSlot<State> slot = store.Save(original);
+        File.WriteAllText(slot.PreviewPath, "old preview");
+
+        using (File.Open(slot.PreviewPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Check(PreviewRejected(() => store.Delete(slot)), "Deleting with a locked PNG must report the preview error.");
+            Check(store.Load().Single() == original, "A failed deletion must leave the save in the list.");
+            Check(PreviewRejected(() => store.Save(edited, slot)), "Overwriting with a locked PNG must report the preview error.");
+            Check(store.Load().Single() == original && File.ReadAllText(slot.PreviewPath) == "old preview" &&
+                  sandbox.Recycled.Count == 0 && !Directory.EnumerateFiles(store.DirectoryPath, "*.tmp").Any(),
+                "A locked PNG must leave both originals intact without a temporary file.");
+        }
+
+        slot = store.Save(edited, slot);
+        Check(store.Load().Single() == edited && !File.Exists(slot.PreviewPath),
+            "Retrying the overwrite must save the new state without the old PNG.");
+        File.WriteAllText(slot.PreviewPath, "new preview");
+        store.Delete(slot);
+        Check(!File.Exists(slot.FilePath) && !File.Exists(slot.PreviewPath) && sandbox.Recycled.Count == 4,
+            "After releasing the lock, both revisions and their previews must go to the Recycle Bin.");
+
+        File.WriteAllText(slot.PreviewPath, "orphan preview");
+        using (File.Open(slot.PreviewPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            SaveSlot<State> fresh = store.Save(original);
+            Check(Path.GetFileName(fresh.FilePath) == "Example (2).json" && !File.Exists(fresh.PreviewPath) &&
+                  File.ReadAllText(slot.PreviewPath) == "orphan preview",
+                "A new save must not adopt a leftover PNG, even if it is locked.");
+        }
+
+        bool PreviewRejected(Action operation)
+        {
+            try { operation(); }
+            catch (IOException ex) { return ex.Message.Contains(slot.PreviewPath); }
+            return false;
         }
     }
 

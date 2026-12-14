@@ -100,8 +100,7 @@ public static class CloudSaveRepository
         try
         {
             File.WriteAllText(temporary, state.ToJsonString(JsonOptionsFactory.Create()));
-            RecycleBin.ReplaceWith(temporary, path);
-            if (replacing is not null) RecycleBin.TrySend(Path.ChangeExtension(path, ".png"));
+            SaveFilePair.Publish(temporary, path, replacing is not null);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
         return ReadLocal(path);
@@ -151,7 +150,7 @@ public static class CloudSaveRepository
     public static void DeleteLocal(LocalCloudSave local)
     {
         EnsureSavePath(local.FilePath);
-        RecycleBin.Send(local.FilePath, Path.ChangeExtension(local.FilePath, ".png"));
+        SaveFilePair.Delete(local.FilePath);
     }
 
     public static string WithSaveName(string jsonData, string name)
