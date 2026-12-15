@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
 using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Core.NewtonMath;
 using FractalExplorerWPF.Core.Rendering;
@@ -50,6 +51,7 @@ internal static partial class Program
             catch (OperationCanceledException) { }
         }
         Check(ParameterAtlasRange.Around(decimal.MinValue, decimal.MaxValue, .4m, .4m).IsValid, "Extreme source values overflowed range initialization.");
+        VerifyPhoenixMapCentering();
 
         var main = new PhoenixWindow();
         PhoenixParameterAtlasWindow? atlas = null;
@@ -94,7 +96,10 @@ internal static partial class Program
             Check(atlas.Owner == main, "Atlas does not belong to the source Phoenix window.");
             Invoke(main, "ToggleControlsButton_OnClick", main, new RoutedEventArgs());
             layout.UpdateLayout();
-            foreach ((string name, string label) in new[] { ("ParameterMapsButton", "Карты C₁/C₂"), ("ParameterAtlasButton", "Атлас форм") })
+            foreach ((string name, string label) in new[]
+            {
+                ("ParameterMapsButton", "Карты C₁/C₂"), ("ParameterAtlasButton", "Атлас форм"), ("OverviewButton", "Обзор")
+            })
             {
                 var button = Field<Button>(main, name);
                 var position = button.TranslatePoint(new System.Windows.Point(0, button.ActualHeight), canvas);
@@ -163,12 +168,90 @@ internal static partial class Program
             Task cancelledBuild = (Task)Invoke(atlas, "BuildAtlasAsync")!;
             Field<Button>(atlas, "CancelAtlasButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await cancelledBuild;
+
+            var overview = Field<Button>(main, "OverviewButton");
+            foreach (PhoenixPlaneMode plane in new[] { PhoenixPlaneMode.ParameterC1, PhoenixPlaneMode.Julia })
+            {
+                var previous = main.CaptureState("before-overview");
+                Check(previous.PlaneMode == plane && previous.Zoom != FloatExp.One, "Overview was not tested on a zoomed plane.");
+                overview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var reset = main.CaptureState("overview");
+                CheckView(reset, new PhoenixState { PlaneMode = plane }, "Overview did not restore the active plane's starting view.");
+                Check(Field<TextBox>(main, "ZoomBox").Text == "1" && PhoenixAtlasParameters.From(reset) == PhoenixAtlasParameters.From(previous),
+                    "Overview left stale zoom text or changed the selected parameters.");
+
+                int otherIndex = 1 - planes.SelectedIndex;
+                planes.SelectedIndex = otherIndex;
+                CheckView(main.CaptureState("other-view"), plane == PhoenixPlaneMode.ParameterC1 ? juliaView : before,
+                    "Overview changed the other plane's view.");
+                main.LoadState(previous);
+                planes.SelectedIndex = otherIndex;
+            }
+
             Task closingBuild = (Task)Invoke(atlas, "BuildAtlasAsync")!;
             main.Close();
             await closingBuild;
             Check(!atlas.IsRendering, "Closing the owner left the atlas rendering.");
         }
         finally { atlas?.Close(); main.Close(); }
-        Console.WriteLine("PASS (phoenix-atlas): formulas, axis pairs, exact apply, independent viewports up to 1e1000, toolbar, stale generations, cancellation and owner close.");
+        Console.WriteLine("PASS (phoenix-atlas): formulas, axis pairs, exact apply, independent viewports up to 1e1000, overview, map centering, toolbar, stale generations, cancellation and owner close.");
+    }
+
+    private static void VerifyPhoenixMapCentering()
+    {
+        var source = new PhoenixState { C1Real = 3.25m, C1Imaginary = -4.5m, C2Real = -5.75m, C2Imaginary = 6.125m };
+        var window = new PhoenixParameterExplorerWindow(source);
+        try
+        {
+            PhoenixSliceRange Range(string field) => (PhoenixSliceRange)typeof(PhoenixParameterExplorerWindow)
+                .GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
+            static (double, double, double, double) Bounds(PhoenixSliceRange range) => (range.MinX, range.MaxX, range.MinY, range.MaxY);
+            var c1Range = Range("_c1Range");
+            var c2Range = Range("_c2Range");
+            c1Range.MaxX = c1Range.MaxY = -1;
+            var root = (FrameworkElement)window.Content;
+            root.Measure(new System.Windows.Size(820, 580));
+            root.Arrange(new Rect(0, 0, 820, 580));
+            root.UpdateLayout();
+            typeof(PhoenixParameterExplorerWindow).GetMethod("UpdateMarkers", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(window, null);
+
+            foreach (string plane in new[] { "C1", "C2" })
+            {
+                var button = (Button)window.FindName(plane + "CenterButton");
+                var host = (Border)window.FindName(plane + "PlaneHost");
+                var marker = (Canvas)window.FindName(plane + "MarkerLayer");
+                var vertical = (Line)window.FindName(plane + "MarkerVertical");
+                var horizontal = (Line)window.FindName(plane + "MarkerHorizontal");
+                bool c1 = plane == "C1";
+                var range = c1 ? c1Range : c2Range;
+                var otherRange = c1 ? c2Range : c1Range;
+                var otherBounds = Bounds(otherRange);
+                double width = range.MaxX - range.MinX, height = range.MaxY - range.MinY;
+                if (!Equals(button.Content, "К выбранной точке") || button.ActualWidth <= 0 || host.ActualWidth <= 0 ||
+                    marker.Visibility != Visibility.Collapsed)
+                    throw new Exception($"The {plane} centering test did not start with the selected point offscreen.");
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (marker.Visibility != Visibility.Visible || vertical.X1 != host.ActualWidth / 2 || horizontal.Y1 != host.ActualHeight / 2 ||
+                    range.MaxX - range.MinX != width || range.MaxY - range.MinY != height || Bounds(otherRange) != otherBounds)
+                    throw new Exception($"Centering {plane} did not place its marker in the middle or moved or zoomed the wrong map.");
+            }
+
+            if (window.SelectedC1Real != source.C1Real || window.SelectedC1Imaginary != source.C1Imaginary ||
+                window.SelectedC2Real != source.C2Real || window.SelectedC2Imaginary != source.C2Imaginary)
+                throw new Exception("Centering the maps changed the selected parameters.");
+
+            var c1Button = (Button)window.FindName("C1CenterButton");
+            ((TextBox)window.FindName("C1RealBox")).Text = decimal.MaxValue.ToString(CultureInfo.InvariantCulture);
+            c1Button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (!(c1Range.MinX < (double)decimal.MaxValue && c1Range.MaxX > (double)decimal.MaxValue))
+                throw new Exception("Centering on an extreme decimal coordinate collapsed the map's visible range.");
+
+            ((RadioButton)window.FindName("Mode3D")).IsChecked = true;
+            if (c1Button.Visibility != Visibility.Collapsed ||
+                ((Button)window.FindName("C2CenterButton")).Visibility != Visibility.Collapsed)
+                throw new Exception("The 2D centering controls remained visible on the 3D slices.");
+        }
+        finally { window.Close(); }
     }
 }

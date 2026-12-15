@@ -378,6 +378,16 @@ public partial class PhoenixWindow : Window
     private void SetRendering(bool value, string? status = null) { _isRendering = value; CancelButton.IsEnabled = value; if (!value) RenderProgress.Value = 0; if (status is not null) StatusText.Text = status; }
     private void CanvasHost_OnSizeChanged(object sender, SizeChangedEventArgs e) { UpdatePreviewTransform(); ScheduleRender(); }
 
+    private void Overview_OnClick(object sender, RoutedEventArgs e)
+    {
+        CommitAndBakePreview();
+        EndPan();
+        Viewport.Reset(0, 0, FloatExp.One);
+        SetZoomText();
+        UpdatePreviewTransform();
+        ScheduleRender();
+    }
+
     private void CanvasHost_OnMouseWheel(object sender, MouseWheelEventArgs e)
     {
         // Запекаем до изменения зума: снимок должен соответствовать прежнему виду.

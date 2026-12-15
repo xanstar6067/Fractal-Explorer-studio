@@ -220,6 +220,28 @@ public partial class PhoenixParameterExplorerWindow : Window
 
     private static bool IsC1Plane(object sender) => sender is FrameworkElement { Tag: "C1" };
 
+    private void CenterPlane_OnClick(object sender, RoutedEventArgs e)
+    {
+        bool c1Plane = IsC1Plane(sender);
+        PhoenixSliceRange range = c1Plane ? _c1Range : _c2Range;
+        double real = (double)(c1Plane ? SelectedC1Real : SelectedC2Real);
+        double imaginary = (double)(c1Plane ? SelectedC1Imaginary : SelectedC2Imaginary);
+        (range.MinX, range.MaxX) = CenterAxis(range.MinX, range.MaxX, real);
+        (range.MinY, range.MaxY) = CenterAxis(range.MinY, range.MaxY, imaginary);
+        UpdateMarkers();
+        UpdatePlaneTransform(c1Plane);
+        SchedulePlane(c1Plane);
+    }
+
+    private static (double Min, double Max) CenterAxis(double min, double max, double center)
+    {
+        double halfSpan = (max - min) / 2;
+        // На больших координатах границы должны отличаться от центра и после округления double.
+        double minHalfSpan = Math.Max(center - Math.BitDecrement(center), Math.BitIncrement(center) - center);
+        halfSpan = Math.Max(halfSpan, minHalfSpan);
+        return (center - halfSpan, center + halfSpan);
+    }
+
     private void PlaneHost_OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (_panning) return;
@@ -227,8 +249,8 @@ public partial class PhoenixParameterExplorerWindow : Window
         Border host = (Border)sender;
         PhoenixSliceRange range = c1Plane ? _c1Range : _c2Range;
         Point point = e.GetPosition(host);
-        decimal real = (decimal)(range.MinX + point.X / Math.Max(1, host.ActualWidth) * (range.MaxX - range.MinX));
-        decimal imaginary = (decimal)(range.MaxY - point.Y / Math.Max(1, host.ActualHeight) * (range.MaxY - range.MinY));
+        decimal real = decimal.CreateSaturating(range.MinX + point.X / Math.Max(1, host.ActualWidth) * (range.MaxX - range.MinX));
+        decimal imaginary = decimal.CreateSaturating(range.MaxY - point.Y / Math.Max(1, host.ActualHeight) * (range.MaxY - range.MinY));
         if (c1Plane)
         {
             SelectedC1Real = real; SelectedC1Imaginary = imaginary; SchedulePlane(false);
@@ -403,6 +425,7 @@ public partial class PhoenixParameterExplorerWindow : Window
         Visibility plane = Is3D ? Visibility.Collapsed : Visibility.Visible;
         Visibility slice = Is3D ? Visibility.Visible : Visibility.Collapsed;
         C1PlaneHost.Visibility = C2PlaneHost.Visibility = C1Progress.Visibility = C2Progress.Visibility = plane;
+        C1CenterButton.Visibility = C2CenterButton.Visibility = plane;
         C1Slice.Visibility = C2Slice.Visibility = SliceOptions.Visibility = slice;
         C1Group.Header = Is3D ? "3D-срез C1 · фиксировано Im C2" : "Плоскость C1 — seed";
         C2Group.Header = Is3D ? "3D-срез C2 · фиксировано Im C1" : "Плоскость C2 — память zₙ₋₁";

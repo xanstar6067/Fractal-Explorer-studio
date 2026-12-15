@@ -122,8 +122,10 @@
         <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="50,10,10,8">
             <Button x:Name="ParameterMapsButton" Content="Карты C₁/C₂" Margin="0,0,8,0" Padding="12,4"
                     ToolTip="Выбрать C₁ и C₂ на картах параметров" Click="ParameterSelector_OnClick"/>
-            <Button x:Name="ParameterAtlasButton" Content="Атлас форм" Margin="0" Padding="12,4"
+            <Button x:Name="ParameterAtlasButton" Content="Атлас форм" Margin="0,0,8,0" Padding="12,4"
                     ToolTip="Сравнить формы Феникса при разных C₁ и C₂" Click="ParameterAtlasButton_OnClick"/>
+            <Button x:Name="OverviewButton" Content="Обзор" Margin="0" Padding="12,4"
+                    ToolTip="Вернуть центр (0, 0) и масштаб 1 на текущей плоскости" Click="Overview_OnClick"/>
         </StackPanel>
         <Border x:Name="CanvasHost" Grid.Column="1" Grid.Row="1" Margin="0,0,10,10" Background="Black" BorderBrush="{DynamicResource Theme.BorderBrush}"
                 BorderThickness="1" CornerRadius="7" ClipToBounds="True" theme:ThemeContract.IgnoreAudit="True" SizeChanged="CanvasHost_OnSizeChanged"

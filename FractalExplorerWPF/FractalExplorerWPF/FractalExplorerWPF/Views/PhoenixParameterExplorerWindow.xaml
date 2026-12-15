@@ -34,7 +34,12 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <GroupBox x:Name="C1Group" Header="Плоскость C1 — seed">
                 <Grid Margin="7"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <TextBlock x:Name="C1FixedText" Foreground="{DynamicResource Theme.SecondaryTextBrush}" TextWrapping="Wrap"/>
+                    <DockPanel>
+                        <Button x:Name="C1CenterButton" DockPanel.Dock="Right" Tag="C1" Content="К выбранной точке"
+                                Margin="8,0,0,0" Padding="8,3" VerticalAlignment="Top"
+                                ToolTip="Поместить выбранное значение C₁ в центр карты" Click="CenterPlane_OnClick"/>
+                        <TextBlock x:Name="C1FixedText" Foreground="{DynamicResource Theme.SecondaryTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
                     <Border x:Name="C1PlaneHost" Grid.Row="1" Tag="C1" Margin="0,6" Background="Black" BorderBrush="{DynamicResource Theme.InteractiveBorderBrush}"
                             BorderThickness="1" CornerRadius="6" ClipToBounds="True" theme:ThemeContract.IgnoreAudit="True"
                             SizeChanged="PlaneHost_OnSizeChanged" MouseWheel="PlaneHost_OnMouseWheel" MouseLeftButtonUp="PlaneHost_OnMouseLeftButtonUp"
@@ -49,7 +54,12 @@
             </GroupBox>
             <GroupBox x:Name="C2Group" Grid.Column="2" Header="Плоскость C2 — память zₙ₋₁">
                 <Grid Margin="7"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <TextBlock x:Name="C2FixedText" Foreground="{DynamicResource Theme.SecondaryTextBrush}" TextWrapping="Wrap"/>
+                    <DockPanel>
+                        <Button x:Name="C2CenterButton" DockPanel.Dock="Right" Tag="C2" Content="К выбранной точке"
+                                Margin="8,0,0,0" Padding="8,3" VerticalAlignment="Top"
+                                ToolTip="Поместить выбранное значение C₂ в центр карты" Click="CenterPlane_OnClick"/>
+                        <TextBlock x:Name="C2FixedText" Foreground="{DynamicResource Theme.SecondaryTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
                     <Border x:Name="C2PlaneHost" Grid.Row="1" Tag="C2" Margin="0,6" Background="Black" BorderBrush="{DynamicResource Theme.InteractiveBorderBrush}"
                             BorderThickness="1" CornerRadius="6" ClipToBounds="True" theme:ThemeContract.IgnoreAudit="True"
                             SizeChanged="PlaneHost_OnSizeChanged" MouseWheel="PlaneHost_OnMouseWheel" MouseLeftButtonUp="PlaneHost_OnMouseLeftButtonUp"
