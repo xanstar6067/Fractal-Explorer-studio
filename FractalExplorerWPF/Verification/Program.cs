@@ -95,6 +95,8 @@ internal static partial class Program
                 if (group == "sierpinski-dodecahedron") return;
                 if (group is "all" or "parametric-surface") await VerifyParametricSurfaceAsync(args);
                 if (group == "parametric-surface") return;
+                if (group is "all" or "riemann-surface") await VerifyRiemannSurfaceAsync(args);
+                if (group == "riemann-surface") return;
                 if (group is "all" or "spidron-3d") await VerifySpidron3DAsync(args);
                 if (group == "spidron-3d") return;
                 if (group is "all" or "dodeca-spidron") await VerifyDodecaSpidronAsync(args);

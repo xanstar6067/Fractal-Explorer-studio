@@ -5,6 +5,18 @@ namespace FractalExplorerWPF.Views;
 public partial class Fractal3DWindow
 {
     private ParametricSurfaceSettings? _displayedParametricSurface;
+    private RiemannSurfaceSettings? _displayedRiemannSurface;
+
+    private bool IsCurrentRiemannFrame(RiemannSurfaceSettings? settings) =>
+        Kind != Fractal3DKind.RiemannSurface || RiemannEditor.Capture() == settings;
+
+    private void RiemannSurface_OnChanged(object? sender, EventArgs e)
+    {
+        if (_updatingUi) return;
+        _surfaceDistance = double.NaN;
+        _renderCts?.Cancel();
+        ScheduleRender();
+    }
 
     private void ParametricSurface_OnChanged(object sender, EventArgs e)
     {

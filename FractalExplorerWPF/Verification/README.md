@@ -1184,6 +1184,20 @@ dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.c
 
 `--out <папка>` сохраняет четыре контрольных PNG. Модель и ручные сценарии — [PARAMETRIC_SURFACES.md](../PARAMETRIC_SURFACES.md).
 
+### `riemann-surface`
+
+Проверяет уравнения четырёх семейств, значения отдельных ветвей при z = ½,
+непрерывность переходов, замыкание корней, приращение логарифма и отмену.
+Проверки Direct3D 11 охватывают шесть готовых видов, сетку, окраску и кэш.
+Также сверяются панель WPF и попиксельное восстановление сохранённого листа.
+
+```powershell
+dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.csproj -- riemann-surface
+```
+
+С ключом `--out <папка>` проверка сохраняет PNG. Ручные сценарии приведены
+в [RIEMANN_SURFACES.md](../RIEMANN_SURFACES.md).
+
 ### `dodeca-spidron`
 
 Проверяет равенство сторон и углов пространственных десятиугольников, общие

@@ -58,7 +58,8 @@ public enum Fractal3DKind
     Quasicrystal3D,
     MiuraOrigami,
     DoyleSpirals3D,
-    CoxeterSpiral
+    CoxeterSpiral,
+    RiemannSurface
 }
 
 public sealed record Fractal3DDefinition(

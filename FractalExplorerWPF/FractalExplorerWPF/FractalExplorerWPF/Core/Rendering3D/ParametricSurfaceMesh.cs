@@ -6,7 +6,7 @@ namespace FractalExplorerWPF.Core.Rendering3D;
 /// <summary>Samples the equation domain and builds a stackless BVH for exact GPU triangle intersections.</summary>
 internal static class ParametricSurfaceMesh
 {
-    private readonly record struct Sample(double X, double Y, double Z)
+    internal readonly record struct Sample(double X, double Y, double Z)
     {
         public bool IsValid => Valid(X) && Valid(Y) && Valid(Z);
         private static bool Valid(double value) => double.IsFinite(value) && Math.Abs(value) <= ParametricSurfaceSettings.CoordinateLimit;
@@ -16,36 +16,50 @@ internal static class ParametricSurfaceMesh
     public static TriangleSurfaceMesh Build(ParametricSurfaceSettings settings, CancellationToken token)
     {
         settings.Validate();
-        int nu = settings.USegments, nv = settings.VSegments, stride = nu + 1;
-        var samples = new Sample[stride * (nv + 1)];
+        int nu = settings.USegments, nv = settings.VSegments;
         var domain = settings.ActiveDomain;
         var formulas = settings.Family == ParametricSurfaceFamily.Equations ? settings.Equations.Compile() : null;
-        int skipped = 0;
-        Sample low = new(double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity);
-        Sample high = new(double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity);
-
         // A superformula separates u and v, so compute each angular profile only once per axis.
         var longitude = formulas is null ? AngularProfile(nu, domain.UMin, domain.UMax, settings.Longitude) : null;
         var latitude = formulas is null ? AngularProfile(nv, domain.VMin, domain.VMax,
             settings.LinkProfiles ? settings.Longitude : settings.Latitude) : null;
+        return BuildGrid(nu, nv, SamplePoint, settings.Fit, token);
+
+        Sample SamplePoint(int i, int j)
+        {
+            if (formulas is not null)
+            {
+                double u = At(i, nu, domain.UMin, domain.UMax);
+                double v = At(j, nv, domain.VMin, domain.VMax);
+                return new(Evaluate(formulas[0], u, v), Evaluate(formulas[1], u, v), Evaluate(formulas[2], u, v));
+            }
+            var (x, z) = longitude![i];
+            var (r, y) = latitude![j];
+            return new(x * r, y, z * r);
+        }
+
+        double Evaluate(Core.NewtonMath.CompiledRealSpaceExpression formula, double u, double v) =>
+            formula.Evaluate(u, v, 0, settings.A, settings.B, settings.C);
+    }
+
+    // Fit and UVs always use the full domain. Restricting the displayed columns
+    // isolates a sheet in place, without changing its scale or palette coordinates.
+    internal static TriangleSurfaceMesh BuildGrid(int nu, int nv, Func<int, int, Sample> sample,
+        bool fit, CancellationToken token, Range? visibleColumns = null)
+    {
+        int stride = nu + 1;
+        var (first, count) = (visibleColumns ?? Range.All).GetOffsetAndLength(nu);
+        var samples = new Sample[stride * (nv + 1)];
+        int skipped = 0;
+        Sample low = new(double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity);
+        Sample high = new(double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity);
+
         for (int j = 0; j <= nv; j++)
         {
             token.ThrowIfCancellationRequested();
-            double v = At(j, nv, domain.VMin, domain.VMax);
             for (int i = 0; i <= nu; i++)
             {
-                Sample point;
-                if (formulas is not null)
-                {
-                    double u = At(i, nu, domain.UMin, domain.UMax);
-                    point = new(Evaluate(formulas[0], u, v), Evaluate(formulas[1], u, v), Evaluate(formulas[2], u, v));
-                }
-                else
-                {
-                    var (x, z) = longitude![i];
-                    var (r, y) = latitude![j];
-                    point = new(x * r, y, z * r);
-                }
+                Sample point = sample(i, j);
                 samples[j * stride + i] = point;
                 if (!point.IsValid) { skipped++; continue; }
                 low = new(Math.Min(low.X, point.X), Math.Min(low.Y, point.Y), Math.Min(low.Z, point.Z));
@@ -64,16 +78,16 @@ internal static class ParametricSurfaceMesh
         {
             Sample p = samples[i];
             if (!p.IsValid) continue;
-            points[i] = settings.Fit
+            points[i] = fit
                 ? new(Fit(p.X, center.X), Fit(p.Y, center.Y), Fit(p.Z, center.Z))
                 : p.ToVector();
         }
 
-        var triangles = new List<TriangleSurfaceBvh.Triangle>(2 * nu * nv);
+        var triangles = new List<TriangleSurfaceBvh.Triangle>(2 * count * nv);
         for (int j = 0; j < nv; j++)
         {
             token.ThrowIfCancellationRequested();
-            for (int i = 0; i < nu; i++)
+            for (int i = first; i < first + count; i++)
             {
                 int a = j * stride + i, b = a + 1, c = a + stride, d = c + 1;
                 // Omit the whole cell around an undefined sample, without stretching a triangle across the hole.
@@ -85,7 +99,7 @@ internal static class ParametricSurfaceMesh
         if (triangles.Count == 0)
             throw new ArgumentException("Уравнения вырождаются в линию или точку либо не дают связных участков. Проверьте формулы и область.");
 
-        float tolerance = (float)((settings.Fit ? 2.25 : width) * 1e-6);
+        float tolerance = (float)((fit ? 2.25 : width) * 1e-6);
         for (int j = 0; j <= nv; j++) Weld(j * stride, j * stride + nu);
         for (int i = 0; i <= nu; i++) Weld(i, nv * stride + i);
 
@@ -102,9 +116,6 @@ internal static class ParametricSurfaceMesh
 
         var (nodes, packed) = TriangleSurfaceBvh.Build(triangles.ToArray(), token);
         return new(vertices, packed, nodes, radius, skipped);
-
-        double Evaluate(Core.NewtonMath.CompiledRealSpaceExpression formula, double u, double v) =>
-            formula.Evaluate(u, v, 0, settings.A, settings.B, settings.C);
 
         float Fit(double value, double middle) => (float)((value - middle) / width * 2.25);
 

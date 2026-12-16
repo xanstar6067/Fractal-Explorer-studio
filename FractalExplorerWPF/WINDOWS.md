@@ -801,8 +801,17 @@ null от своей маски. Свои правила ограничены 12
 `Controls/ParametricSurfaceEditor.xaml` / `.xaml.cs`. Панель переключает
 суперформулу с двумя профилями и три уравнения в параметрах u/v. В ней
 настраиваются область, разбиение, линии координат и нормирование размера.
-Геометрия — `ParametricSurfaceMesh.cs`, GPU — `Fractal3DRenderer.ParametricSurface.cs`
+Геометрия — `ParametricSurfaceMesh.cs`, GPU — `Fractal3DRenderer.TriangleSurface.cs`
 и `Shaders/ParametricSurface.hlsl`. Подробности — [PARAMETRIC_SURFACES.md](PARAMETRIC_SURFACES.md).
+
+### Поверхности Римана
+
+Режим `Fractal3DKind.RiemannSurface` в общем `Fractal3DWindow` находится в
+«Математические лаборатории → Комплексный анализ». Панель `Controls/RiemannSurfaceEditor`
+задаёт функцию, число листов, видимую ветвь, проекцию и масштаб высоты. В ней
+можно сопоставить значения функции при z = ½. Сетку строит `RiemannSurfaceMesh`
+через `ParametricSurfaceMesh.BuildGrid`. Окно использует общую трассировку треугольников
+и шейдер `ParametricSurface.hlsl`. Подробнее в [RIEMANN_SURFACES.md](RIEMANN_SURFACES.md).
 
 ### Объёмные стоячие волны
 

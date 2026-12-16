@@ -48,6 +48,8 @@
                     </StackPanel>
                     <controls:ParametricSurfaceEditor x:Name="ParametricEditor" Visibility="Collapsed"
                                                       SettingsChanged="ParametricSurface_OnChanged" Margin="0,8,0,4"/>
+                    <controls:RiemannSurfaceEditor x:Name="RiemannEditor" Visibility="Collapsed"
+                                                   SettingsChanged="RiemannSurface_OnChanged" Margin="0,8,0,4"/>
                     <controls:Spidron3DEditor x:Name="SpidronEditor" Visibility="Collapsed"
                                               SettingsChanged="Spidron3D_OnChanged" Margin="0,8,0,4"/>
                     <controls:Quasicrystal3DEditor x:Name="QuasicrystalEditor" Visibility="Collapsed"
