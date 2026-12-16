@@ -24,7 +24,8 @@ public enum MathematicalLaboratoryKind
     Percolation,
     Spidron,
     Hofstadter,
-    DoyleSpirals
+    DoyleSpirals,
+    Superformula
 }
 
 public readonly record struct LaboratoryPoint(double X, double Y);
@@ -57,6 +58,8 @@ public sealed class MathematicalLaboratoryState
     public List<LaboratoryPoint> InputPoints { get; set; } = [];
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DoyleCircleIndex? SelectedDoyleCircle { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SuperformulaProfile? Superformula { get; set; }
 
     public MathematicalLaboratoryState Clone(string? name = null) => new()
     {
@@ -83,7 +86,8 @@ public sealed class MathematicalLaboratoryState
         SecondaryColor = SecondaryColor,
         AccentColor = AccentColor,
         InputPoints = [.. InputPoints],
-        SelectedDoyleCircle = SelectedDoyleCircle
+        SelectedDoyleCircle = SelectedDoyleCircle,
+        Superformula = Superformula
     };
 }
 
@@ -256,6 +260,13 @@ public static class MathematicalLaboratoryCatalog
             "Макс. знаменатель q", "Подсветка: знаменатель", "Подсветка: числитель", "Свечение",
             "Колесо: масштаб. ЛКМ: перемещение. Подсветка рисует спектр потока p/q поверх бабочки. Поворот отключён. Большие q считают дольше.",
             8, 160, 0, 160, 0, 160, 0.2, 3),
+        MathematicalLaboratoryKind.Superformula => new(
+            "Суперформула Гилиса · 2D",
+            "Полярная кривая. m задаёт повторение, n₁ — глубину изгибов, n₂ и n₃ — форму лепестков.",
+            ["По радиусу", "По углу", "Одним цветом"],
+            "Обороты", "", "", "Толщина линии",
+            "Для дробного m попробуйте несколько оборотов. Контур вписан по максимальному радиусу. Колесо меняет масштаб, перетаскивание двигает вид.",
+            1, 8, 0, 0, 0, 0, .5, 8),
         MathematicalLaboratoryKind.DoyleSpirals => new(
             "Спирали Дойла",
             "Касающиеся окружности образуют три семейства спиральных рукавов. У каждой окружности ровно шесть соседей.",
@@ -352,6 +363,14 @@ public static class MathematicalLaboratoryCatalog
                 state.PrimaryColor = Color.FromRgb(56, 189, 248);
                 state.SecondaryColor = Color.FromRgb(232, 121, 249);
                 state.AccentColor = Color.FromRgb(250, 204, 21);
+                break;
+            case MathematicalLaboratoryKind.Superformula:
+                state.Superformula = SuperformulaPreset.Default.Profile;
+                state.PrimaryValue = SuperformulaPreset.Default.Turns;
+                state.Parameter = 2.5;
+                state.PrimaryColor = Color.FromRgb(66, 227, 216);
+                state.SecondaryColor = Color.FromRgb(151, 117, 255);
+                state.AccentColor = Color.FromRgb(255, 164, 99);
                 break;
             case MathematicalLaboratoryKind.DoyleSpirals:
                 state.Mode = 2;

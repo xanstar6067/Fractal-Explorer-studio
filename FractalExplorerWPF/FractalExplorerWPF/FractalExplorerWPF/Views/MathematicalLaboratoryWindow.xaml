@@ -31,6 +31,15 @@
                     <TextBlock x:Name="DescriptionText" Margin="0,6,0,12" TextWrapping="Wrap"
                                Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
 
+                    <StackPanel x:Name="SuperformulaPanel" Visibility="Collapsed">
+                        <TextBlock Text="Форма"/>
+                        <Grid Margin="0,3,0,4">
+                            <ComboBox x:Name="SuperformulaPresets" DisplayMemberPath="Name"
+                                      AutomationProperties.Name="Готовая форма" SelectionChanged="SuperformulaPreset_OnChanged"/>
+                            <TextBlock x:Name="CustomProfileLabel" Text="Свой профиль" Margin="9,0,30,0"
+                                       VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        </Grid>
+                    </StackPanel>
                     <TextBlock x:Name="ModeLabel" Text="Режим"/>
                     <ComboBox x:Name="ModeBox" Margin="0,3,0,8" SelectionChanged="Parameter_OnChanged"/>
 

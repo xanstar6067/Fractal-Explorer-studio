@@ -116,6 +116,9 @@ public static class MathematicalLaboratoryRenderer
             case MathematicalLaboratoryKind.Hofstadter:
                 HofstadterLaboratory.Render(canvas, state, token, progress);
                 break;
+            case MathematicalLaboratoryKind.Superformula:
+                SuperformulaLaboratory.Render(canvas, state, token);
+                break;
             case MathematicalLaboratoryKind.DoyleSpirals:
                 DoyleLaboratory.Render(canvas, state, token);
                 break;

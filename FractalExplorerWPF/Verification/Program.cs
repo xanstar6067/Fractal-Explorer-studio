@@ -129,6 +129,8 @@ internal static partial class Program
                 if (group == "rauzy") return;
                 if (group is "all" or "spidron") await VerifySpidronAsync(args);
                 if (group == "spidron") return;
+                if (group is "all" or "superformula") await VerifySuperformulaAsync(args);
+                if (group == "superformula") return;
                 if (group is "all" or "doyle") await VerifyDoyleAsync(args);
                 if (group == "doyle") return;
                 if (group is "all" or "percolation") await VerifyPercolationAsync(args);

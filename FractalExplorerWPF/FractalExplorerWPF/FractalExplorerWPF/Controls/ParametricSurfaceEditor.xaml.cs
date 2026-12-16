@@ -1,9 +1,7 @@
-using System.Globalization;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Controls.Primitives;
+using static FractalExplorerWPF.Controls.ParametricFields;
 using FractalExplorerWPF.Models;
 
 namespace FractalExplorerWPF.Controls;
@@ -19,18 +17,19 @@ public partial class ParametricSurfaceEditor : UserControl
     private bool UsesEquations => FamilyBox.SelectedIndex == (int)ParametricSurfaceFamily.Equations;
     private bool Linked => LinkBox.IsChecked == true;
     private bool ShowsGrid => GridBox.IsChecked == true;
-    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+    private readonly ParametricFields _fields;
 
     public event EventHandler? SettingsChanged;
 
     public ParametricSurfaceEditor()
     {
         InitializeComponent();
+        _fields = new(this, RaiseChanged);
         _formulas = [XBox, YBox, ZBox];
-        _longitude = CreateProfileFields(LongitudePanel, "Долгота", _saved.Longitude, () => !UsesEquations);
-        _latitude = CreateProfileFields(LatitudePanel, "Широта", _saved.Latitude, () => !UsesEquations && !Linked);
+        _longitude = _fields.CreateProfileFields(LongitudePanel, "Долгота", _saved.Longitude, () => !UsesEquations);
+        _latitude = _fields.CreateProfileFields(LatitudePanel, "Широта", _saved.Latitude, () => !UsesEquations && !Linked);
         _coefficients = new[] { _saved.A, _saved.B, _saved.C }.Select((value, i) =>
-            AddField(CoefficientsPanel, $"{(char)('a' + i)}", value, -ParametricSurfaceSettings.CoefficientLimit,
+            _fields.AddField(CoefficientsPanel, $"{(char)('a' + i)}", value, -ParametricSurfaceSettings.CoefficientLimit,
                 ParametricSurfaceSettings.CoefficientLimit, () => UsesEquations && UsesCoefficient(i), slider: true)).ToArray();
         _domain =
         [
@@ -41,15 +40,15 @@ public partial class ParametricSurfaceEditor : UserControl
         RegisterDomainPair(_domain[2], _domain[3]);
         _segments =
         [
-            AddField(MeshPanel, "Разбиение u", _saved.USegments, ParametricSurfaceSettings.MinSegments, ParametricSurfaceSettings.MaxSegments, integer: true),
-            AddField(MeshPanel, "Разбиение v", _saved.VSegments, ParametricSurfaceSettings.MinSegments, ParametricSurfaceSettings.MaxSegments, integer: true)
+            _fields.AddField(MeshPanel, "Разбиение u", _saved.USegments, ParametricSurfaceSettings.MinSegments, ParametricSurfaceSettings.MaxSegments, integer: true),
+            _fields.AddField(MeshPanel, "Разбиение v", _saved.VSegments, ParametricSurfaceSettings.MinSegments, ParametricSurfaceSettings.MaxSegments, integer: true)
         ];
-        _gridLines = AddField(GridPanel, "Делений вдоль каждой оси", _saved.GridLines,
+        _gridLines = _fields.AddField(GridPanel, "Делений вдоль каждой оси", _saved.GridLines,
             ParametricSurfaceSettings.MinGridLines, ParametricSurfaceSettings.MaxGridLines, () => ShowsGrid, integer: true);
         Load(_saved);
     }
 
-    private TextBox DomainField(string title, double value) => AddField(DomainPanel, title, value,
+    private TextBox DomainField(string title, double value) => _fields.AddField(DomainPanel, title, value,
         -ParametricDomain.Limit, ParametricDomain.Limit, () => UsesEquations);
 
     private void RegisterDomainPair(TextBox lower, TextBox upper) =>
@@ -57,73 +56,6 @@ public partial class ParametricSurfaceEditor : UserControl
             NumericInput.TryReadReal(min, out double low) && NumericInput.TryReadReal(max, out double high) &&
             high - low >= ParametricDomain.MinimumSpan,
             "Верхняя граница должна быть больше нижней хотя бы на 0.00001.");
-
-    private TextBox[] CreateProfileFields(StackPanel panel, string profile, SuperformulaProfile initial, Func<bool> active)
-    {
-        var advanced = new UniformGrid { Columns = 2 };
-        TextBox[] fields =
-        [
-            AddField(panel, "m · повторение", initial.M, 0, SuperformulaProfile.MaxSymmetry, active, slider: true, accessible: profile),
-            Exponent("n₁ · сила", initial.N1), Exponent("n₂ · косинус", initial.N2), Exponent("n₃ · синус", initial.N3),
-            AddField(advanced, "a · масштаб cos", initial.A, SuperformulaProfile.MinScale, SuperformulaProfile.MaxScale, active, accessible: profile),
-            AddField(advanced, "b · масштаб sin", initial.B, SuperformulaProfile.MinScale, SuperformulaProfile.MaxScale, active, accessible: profile)
-        ];
-        panel.Children.Add(new Expander { Header = "Масштабы профиля a/b", Content = advanced, Margin = new Thickness(0, 4, 0, 0) });
-        return fields;
-
-        TextBox Exponent(string title, double value) => AddField(panel, title, value, SuperformulaProfile.MinExponent,
-            SuperformulaProfile.MaxExponent, active, slider: true, logarithmic: true, accessible: profile);
-    }
-
-    private TextBox AddField(Panel parent, string title, double initial, double min, double max,
-        Func<bool>? active = null, bool slider = false, bool integer = false, bool logarithmic = false, string? accessible = null)
-    {
-        string name = accessible is null ? title : $"{accessible}, {title}";
-        var row = new StackPanel { Margin = new Thickness(0, 0, parent is UniformGrid ? 5 : 0, 4) };
-        var box = new TextBox { Text = initial.ToString("R", Invariant), MinWidth = 66 };
-        NumericSpinner.SetIsEnabled(box, true);
-        AutomationProperties.SetName(box, name);
-        row.Children.Add(new Label { Content = title, Target = box, Padding = new Thickness(0, 3, 0, 2) });
-        if (integer) NumericInput.Integer(this, box, name, (int)min, (int)max, active: active, roundFractional: true);
-        else NumericInput.Real(this, box, name, min, max, active, clampOverflow: true);
-        if (slider)
-        {
-            double ToSlider(double value) => logarithmic ? Math.Log(value) : value;
-            var track = new Slider
-            {
-                Minimum = ToSlider(min), Maximum = ToSlider(max), Value = ToSlider(initial),
-                SmallChange = logarithmic ? .055 : (max - min) / 100, LargeChange = (ToSlider(max) - ToSlider(min)) / 10,
-                Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
-                IsMoveToPointEnabled = true
-            };
-            AutomationProperties.SetName(track, name);
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new() { Width = new GridLength(84) });
-            Grid.SetColumn(box, 1);
-            grid.Children.Add(track);
-            grid.Children.Add(box);
-            row.Children.Add(grid);
-
-            bool syncing = false;
-            track.ValueChanged += (_, _) =>
-            {
-                if (syncing) return;
-                Write(box, Math.Round(logarithmic ? Math.Exp(track.Value) : track.Value, 3));
-            };
-            box.TextChanged += (_, _) =>
-            {
-                if (!PanelFields.TryReadDouble(box.Text, out var value) || !double.IsFinite(value) || value < min || value > max) return;
-                syncing = true;
-                track.Value = ToSlider(value);
-                syncing = false;
-            };
-        }
-        else row.Children.Add(box);
-        box.TextChanged += (_, _) => RaiseChanged();
-        parent.Children.Add(row);
-        return box;
-    }
 
     public void Load(ParametricSurfaceSettings settings)
     {
@@ -364,12 +296,7 @@ public partial class ParametricSurfaceEditor : UserControl
 
     private void RandomizeProfiles(object sender, RoutedEventArgs e)
     {
-        var random = Random.Shared;
-        SuperformulaProfile Profile(int max) => new(2 * random.Next(2, max),
-            Math.Round(.35 + random.NextDouble() * 2, 2),
-            Math.Round(1.1 + random.NextDouble() * 3.4, 2),
-            Math.Round(1.1 + random.NextDouble() * 3.4, 2));
-        ChangeProfiles(Profile(11), Profile(7), Linked);
+        ChangeProfiles(RandomProfile(11), RandomProfile(7), Linked);
     }
 
     private void ChangeProfiles(SuperformulaProfile longitude, SuperformulaProfile latitude, bool link)
@@ -396,23 +323,5 @@ public partial class ParametricSurfaceEditor : UserControl
     private void RaiseChanged()
     {
         if (!_loading) SettingsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    private static double Read(TextBox box, double min, double max) =>
-        PanelFields.ReadDouble(box, AutomationProperties.GetName(box), min, max);
-    private static int ReadInt(TextBox box, int min, int max) =>
-        PanelFields.ReadInt(box, AutomationProperties.GetName(box), min, max);
-    private static void Write(TextBox box, double value) => box.Text = value.ToString("R", Invariant);
-    private static void WriteMany(TextBox[] boxes, params double[] values)
-    {
-        for (int i = 0; i < boxes.Length; i++) Write(boxes[i], values[i]);
-    }
-    private static void WriteProfile(TextBox[] boxes, SuperformulaProfile p) => WriteMany(boxes, p.M, p.N1, p.N2, p.N3, p.A, p.B);
-    private static SuperformulaProfile ReadProfile(TextBox[] boxes)
-    {
-        return new(Read(boxes[0], 0, SuperformulaProfile.MaxSymmetry), Exponent(1), Exponent(2), Exponent(3),
-            Read(boxes[4], SuperformulaProfile.MinScale, SuperformulaProfile.MaxScale),
-            Read(boxes[5], SuperformulaProfile.MinScale, SuperformulaProfile.MaxScale));
-        double Exponent(int index) => Read(boxes[index], SuperformulaProfile.MinExponent, SuperformulaProfile.MaxExponent);
     }
 }

@@ -113,6 +113,8 @@ public partial class MathematicalLaboratoryWindow : Window
             return $"{state.PrimaryValue} × {state.PrimaryValue} · p: {state.Parameter:G7} · Seed: {state.TertiaryValue}";
         if (IsSpidron)
             return $"Поясов: {state.PrimaryValue} · Складка: {state.Parameter:G5} % · Наклон: {state.TertiaryValue}°";
+        if (IsSuperformula && state.Superformula is { } p)
+            return $"m = {p.M:G5} · n₁/n₂/n₃ = {p.N1:G5}/{p.N2:G5}/{p.N3:G5} · a/b = {p.A:G5}/{p.B:G5} · оборотов: {state.PrimaryValue}";
         if (IsDoyle)
             return $"Рукавов: {state.PrimaryValue}, {state.PrimaryValue - state.SecondaryValue} и {state.SecondaryValue}";
         if (LaboratoryKind == MathematicalLaboratoryKind.Hofstadter)
@@ -181,6 +183,7 @@ public partial class MathematicalLaboratoryWindow : Window
             SecondaryColor = SecondaryColorSelector.SelectedColor,
             AccentColor = AccentColorSelector.SelectedColor,
             InputPoints = [.. _inputPoints],
+            Superformula = IsSuperformula ? ParametricFields.ReadProfile(_profileFields) : null,
             SelectedDoyleCircle = IsDoyle ? DoyleSelection(primary, secondary) : null
         };
     }
@@ -196,6 +199,7 @@ public partial class MathematicalLaboratoryWindow : Window
             ModeBox.SelectedIndex = Math.Clamp(state.Mode, 0, _definition.Modes.Length - 1);
             _lastModeIndex = ModeBox.SelectedIndex;
             PrimaryBox.Text = state.PrimaryValue.ToString(CultureInfo.InvariantCulture);
+            if (IsSuperformula) LoadSuperformula(state.Superformula ?? SuperformulaPreset.Default.Profile, state.PrimaryValue);
             SecondaryBox.Text = state.SecondaryValue.ToString(CultureInfo.InvariantCulture);
             TertiaryBox.Text = state.TertiaryValue.ToString(CultureInfo.InvariantCulture);
             ParameterBox.Text = Format(state.Parameter);
@@ -255,6 +259,7 @@ public partial class MathematicalLaboratoryWindow : Window
         }
         if (IsSpidron) ConfigureSpidronControls();
         if (IsDoyle) ConfigureDoyleControls();
+        if (IsSuperformula) ConfigureSuperformula();
         if (LaboratoryKind == MathematicalLaboratoryKind.Hofstadter)
         {
             RotationBox.IsEnabled = false;
@@ -264,6 +269,7 @@ public partial class MathematicalLaboratoryWindow : Window
             or MathematicalLaboratoryKind.FourierEpicycles
             or MathematicalLaboratoryKind.VoronoiLloyd ? Visibility.Visible : Visibility.Collapsed;
         NewVariantButton.Visibility = LaboratoryKind is MathematicalLaboratoryKind.VoronoiLloyd
+            or MathematicalLaboratoryKind.Superformula
             or MathematicalLaboratoryKind.Percolation
             or MathematicalLaboratoryKind.StochasticMotion
             or MathematicalLaboratoryKind.KleinianSchottky ? Visibility.Visible : Visibility.Collapsed;
@@ -287,6 +293,7 @@ public partial class MathematicalLaboratoryWindow : Window
         if (_syncing) return;
         if (IsSpidron && ReferenceEquals(sender, ParameterBox)) PauseSpidron();
         if (ReferenceEquals(sender, ModeBox)) ApplyModeDefaults();
+        if (IsSuperformula && ReferenceEquals(sender, PrimaryBox)) ClearSuperformulaPreset();
         UpdateModeUi();
         if (LaboratoryKind == MathematicalLaboratoryKind.Percolation) PercolationPanel.ClearStatistics();
         UpdatePreviewTransform();
@@ -358,7 +365,13 @@ public partial class MathematicalLaboratoryWindow : Window
             PercolationPanel.SetParameters(ModeBox.SelectedIndex, probability, coloring);
         if (LaboratoryKind == MathematicalLaboratoryKind.Rauzy)
             TertiaryBox.IsEnabled = ModeBox.SelectedIndex == 4;
-        if (IsSpidron)
+        if (IsSuperformula)
+        {
+            ShowGuidesCheck.Content = "Полярная сетка";
+            FilledCheck.IsEnabled = int.TryParse(PrimaryBox.Text, out int turns) && turns == 1;
+            FilledCheck.Content = "Заливка при одном обороте";
+        }
+        else if (IsSpidron)
             UpdateSpidronControls();
         else if (IsDoyle)
             UpdateDoyleControls();
@@ -640,6 +653,11 @@ public partial class MathematicalLaboratoryWindow : Window
 
     private void NewVariantButton_OnClick(object sender, RoutedEventArgs e)
     {
+        if (IsSuperformula)
+        {
+            ApplySuperformula(ParametricFields.RandomProfile(11), 1);
+            return;
+        }
         _syncing = true;
         try
         {

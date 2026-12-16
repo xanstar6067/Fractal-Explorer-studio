@@ -499,6 +499,7 @@ internal static class Program
         {
             if (MathematicalLaboratoryCatalog.TryParseLaunchKey(key, out MathematicalLaboratoryKind labKind))
             {
+                // MathLab:Superformula → lab-superformula.png.
                 // Включая MathLab:Spidron → lab-spidron.png и MathLab:DoyleSpirals → lab-doyle-spirals.png.
                 await CaptureAsync(() => new MathematicalLaboratoryWindow(labKind), "lab-" + Kebab(labKind.ToString()), 1600);
                 return;
