@@ -311,6 +311,21 @@ bool TraceCubeCells(float3 origin, float3 direction, float maxDistance,
 // (у вылетающих орбит это итерация вылета, у остальных — итерация минимума),
 // w — радиус на выходе. В тенях и нормалях эти величины не читаются, и компилятор
 // выбрасывает их расчёт вместе с мёртвым кодом.
+#if FRACTAL_KIND == KIND_Tricomplex
+void AddAxis(int axis, float v, inout float4 re, inout float4 im)
+{
+    float4 b = float4(v,-v,v,-v), c = float4(v,v,-v,-v), d = float4(v,-v,-v,v);
+    if (axis == 0) re += v;
+    if (axis == 1) im += v;
+    if (axis == 2) im += b;
+    if (axis == 3) re -= b;
+    if (axis == 4) im += c;
+    if (axis == 5) re -= c;
+    if (axis == 6) re -= d;
+    if (axis == 7) im -= d;
+}
+#endif
+
 float Map(float3 p, out float4 trap)
 {
     int iterations = (int)March.w;
@@ -744,6 +759,45 @@ float Map(float3 p, out float4 trap)
     StepScale = 0.5;
     return 0.5 * log(max(r, 1.000001)) * r / max(derivative, 1e-9);
 
+#elif FRACTAL_KIND == KIND_Tricomplex
+    float4 cr = ShapeB, ci = BoxInversion;
+    AddAxis((int)ShapeA.x, p.x, cr, ci);
+    AddAxis((int)ShapeA.y, p.y, cr, ci);
+    AddAxis((int)ShapeA.z, p.z, cr, ci);
+    // For purely real slices M intersects the real line in [-2, 1/4].
+    if (ShapeC.w > 0.5)
+    {
+        float4 planes = max(cr - 0.25, -2 - cr);
+        trap = float4(length(cr), MinAxis(p), 0, length(p));
+        return max(max(planes.x,planes.y),max(planes.z,planes.w)) * 0.57735027;
+    }
+    float4 x = 0, y = 0, dx = 0, dy = 0, r2 = 0;
+    float estimate = 0;
+    // Intersection of four Mandelbrot sets. Freeze escaped components independently.
+    [loop] for (int k = 0; k < iterations; ++k)
+    {
+        bool4 active = r2 <= 256;
+        float4 nextDx = 2 * (x * dx - y * dy) + 1;
+        dy = active ? 2 * (x * dy + y * dx) : dy;
+        dx = active ? nextDx : dx;
+        float4 nextX = x*x - y*y + cr;
+        y = active ? 2*x*y + ci : y;
+        x = active ? nextX : x;
+        r2 = x*x + y*y;
+        float radius2 = max(max(r2.x,r2.y),max(r2.z,r2.w));
+        trapRadius2 = min(trapRadius2, radius2);
+        trapAxis = min(trapAxis, min(abs(x.x),abs(y.x)));
+        trapIndex = (float)k;
+        if (radius2 > 256 || k + 1 == iterations)
+        {
+            float4 de = 0.25 * log(max(r2,1)) * sqrt(r2 / max(dx*dx + dy*dy, 1e-20));
+            de = r2 > 4 ? de : 0;
+            estimate = max(max(de.x,de.y),max(de.z,de.w)) * 0.57735027;
+            if (estimate > 0.002 || all(r2 > 256)) break;
+        }
+    }
+    trap = float4(sqrt(trapRadius2), trapAxis, trapIndex, length(float4(x.xy,y.xy)));
+    return estimate;
 #elif FRACTAL_KIND == KIND_QuaternionJulia
 
     float bailout = ShapeA.w;

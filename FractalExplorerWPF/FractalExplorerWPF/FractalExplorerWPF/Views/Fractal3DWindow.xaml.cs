@@ -113,6 +113,11 @@ public partial class Fractal3DWindow : Window
         PanelTitleText.Text = _definition.PanelTitle;
         KindDescriptionText.Text = _definition.Description;
         ConfigureKindLayout();
+        if (Kind == Fractal3DKind.Tricomplex)
+        {
+            TriEditor.Visibility = Visibility.Visible;
+            TriEditor.Changed += () => { if (!_updatingUi) ScheduleRender(); };
+        }
         AttachQuaternionEditor();
         AttachPhoenixExplorer();
         HybridEditor.ClassicState = () =>
@@ -221,6 +226,7 @@ public partial class Fractal3DWindow : Window
         PhoenixMemoryY = ReadDouble(PhoenixMemoryYBox, "Координата i константы C₂", -8, 8),
         PhoenixMemoryZ = ReadDouble(PhoenixMemoryZBox, "Координата j константы C₂", -8, 8),
         QuaternionSlice = ReadDouble(SliceBox, "Координата среза", -4, 4),
+        Tricomplex = Kind == Fractal3DKind.Tricomplex ? TriEditor.Capture() : null,
         QuaternionJulia = Kind == Fractal3DKind.QuaternionJulia ? QuaternionEditor.Capture() : null,
         BoxScale = ReadDouble(BoxScaleBox, "Масштаб свёртки", -8, 8),
         BoxMinRadius = ReadDouble(BoxMinRadiusBox, "Минимальный радиус инверсии", 0.01, 4),
@@ -352,6 +358,7 @@ public partial class Fractal3DWindow : Window
         AutoRotateBox.IsChecked = state.AutoRotate;
         AutoRotateSpeedBox.Text = Format(state.AutoRotateSpeed);
 
+        if (Kind == Fractal3DKind.Tricomplex) TriEditor.Apply(state.Tricomplex ?? new());
         PowerBox.Text = state.Power.ToString("R", CultureInfo.InvariantCulture);
         BurningShipFormulaBox.SelectedIndex = (int)state.BurningShipFormula;
         BurningShipThicknessBox.Text = Format(state.BurningShipThickness);

@@ -1184,6 +1184,10 @@ dotnet run --project .\FractalExplorerWPF\Verification\SavePreviewVerification.c
 
 `--out <папка>` сохраняет четыре контрольных PNG. Модель и ручные сценарии — [PARAMETRIC_SURFACES.md](../PARAMETRIC_SURFACES.md).
 
+### `tricomplex [--out папка]`
+
+Проверяет на Direct3D 11 наличие структуры и различие кадров восьми сечений трикомплексного множества Мандельброта.
+
 ### `riemann-surface`
 
 Проверяет уравнения четырёх семейств, значения отдельных ветвей при z = ½,

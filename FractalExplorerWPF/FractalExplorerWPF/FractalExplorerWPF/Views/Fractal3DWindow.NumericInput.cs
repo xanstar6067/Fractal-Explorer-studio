@@ -107,6 +107,7 @@ public partial class Fractal3DWindow
         NumericInput.Include(this, Polytope4DEditor);
         NumericInput.Include(this, GraphEditor);
         NumericInput.Include(this, ParametricEditor);
+        if (Kind == Fractal3DKind.Tricomplex) NumericInput.Include(this, TriEditor);
         NumericInput.Include(this, QuaternionEditor);
         NumericInput.Include(this, PhoenixExplorer);
         NumericInput.Include(this, HybridEditor);
