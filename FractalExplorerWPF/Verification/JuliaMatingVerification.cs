@@ -46,8 +46,23 @@ internal static partial class Program
             main.LoadState(state);
             var holder = (ContentControl)main.FindName("MatingEditorHost");
             var editor = (JuliaMatingEditor)holder.Content;
+            var outside = new JuliaMatingSettings(-.668292682926829, .421609756097561, -1.08170731707317, .275268292682927);
+            Check(editor.TryApplySelection(outside) != null && editor.Current == state.JuliaMating, "Invalid map selection replaced the pair.");
+            Check(editor.TryApplySelection(pair with { RealB = 1, ImagB = 0 }) != null && editor.Current == state.JuliaMating, "Invalid B accepted.");
+            Check(editor.TryApplySelection(pair) == null && editor.RenderPair == pair, "Valid selection after rejection.");
             editor.Apply(new(1, 0));
             Check(editor.Current == null, "Escaping point reached the renderer.");
+            var capture = typeof(Fractal3DWindow).GetMethod("CaptureViewState", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var preview = (Fractal3DState)capture.Invoke(main, ["preview", true])!;
+            Check(preview.JuliaMating == pair, "Invalid manual input blocked camera frames.");
+            bool blocked = false;
+            try { main.CaptureState("invalid"); }
+            catch (InvalidOperationException) { blocked = true; }
+            Check(blocked, "Invalid draft saved.");
+            var pose = new Fractal3DPose(Fractal3DCamera.Orientation(20,15,0), 2.45, new(.2f,.1f,0));
+            var rotated = Fractal3DCamera.Orbit(pose, Vector3.Zero, 35, 18);
+            Check(Vector3.Distance(pose.Position, rotated.Position) > .1 &&
+                Math.Abs(pose.Position.Length() - rotated.Position.Length()) < 1e-5, "Center orbit changed radius.");
             editor.Apply(state.JuliaMating);
             var stage = ((StackPanel)editor.Content).Children.OfType<Slider>().Single();
             stage.Value = 3;

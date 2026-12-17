@@ -24,6 +24,7 @@ public sealed class JuliaMatingEditor : UserControl
     private CancellationTokenSource? _previewCts;
     private string? _error;
     internal JuliaMatingSettings? Current { get; private set; }
+    internal JuliaMatingSettings RenderPair { get; private set; } = new();
     private bool _loading;
     public event Action? Changed;
 
@@ -115,19 +116,35 @@ public sealed class JuliaMatingEditor : UserControl
     private void Pick(string name, int offset)
     {
         NumericInput.CommitAll(this);
-        var p = ReadPair();
+        var p = Current ?? RenderPair;
         var picker = new JuliaConstantPickerWindow(MandelbrotVariant.Mandelbrot,
             (decimal)(offset == 0 ? p.RealA : p.RealB), (decimal)(offset == 0 ? p.ImagA : p.ImagB))
             { Owner = Window.GetWindow(this), Title = $"Julia Mating · выбор {name}" };
-        picker.ConstantApplied += (_, _) =>
+        picker.SelectionFeedback.Visibility = Visibility.Visible;
+        picker.SelectionFeedback.Text = "Выберите точку внутри множества Мандельброта.";
+        picker.CanLivePreview = () => true;
+        picker.LiveConstantChanged += ApplySelection;
+        picker.ConstantApplied += ApplySelection;
+        picker.ShowDialog();
+
+        void ApplySelection(object? sender, EventArgs args)
         {
             var next = offset == 0
                 ? p with { RealA = (double)picker.SelectedReal, ImagA = (double)picker.SelectedImaginary }
                 : p with { RealB = (double)picker.SelectedReal, ImagB = (double)picker.SelectedImaginary };
-            Apply(next);
-            Changed?.Invoke();
-        };
-        picker.ShowDialog();
+            string? error = TryApplySelection(next);
+            picker.SelectionFeedback.Text = error ?? $"Точка {name} применена.";
+        }
+    }
+
+    internal string? TryApplySelection(JuliaMatingSettings next)
+    {
+        if (next == Current) return null;
+        string? error = ValidatePair(next);
+        if (error != null) return error;
+        Apply(next);
+        Changed?.Invoke();
+        return null;
     }
 
     private void OnEdit()
@@ -142,12 +159,20 @@ public sealed class JuliaMatingEditor : UserControl
     private void UpdateNote(JuliaMatingSettings p)
     {
         _caption.Text = $"Стадия склейки   {p.Stage} / {JuliaMatingSettings.MaxStage}";
-        _error = null;
-        RefreshPreviews(p);
-        try { JuliaMating.Build(p); }
-        catch (ArgumentException error) { _error = error.Message; }
+        _error = ValidatePair(p);
         Current = _error == null ? p : null;
-        _note.Text = _error ?? "Показано конечное приближение. Для параметров из сопряжённых ветвей предельная склейка может вырождаться.";
+        if (Current != null)
+        {
+            RenderPair = p;
+            RefreshPreviews(p);
+        }
+        _note.Text = _error != null ? $"{_error} Показана последняя корректная склейка." : "Показано конечное приближение. Для параметров из сопряжённых ветвей предельная склейка может вырождаться.";
+    }
+
+    private static string? ValidatePair(JuliaMatingSettings pair)
+    {
+        try { JuliaMating.Build(pair); return null; }
+        catch (ArgumentException error) { return error.Message; }
     }
 
     public JuliaMatingSettings Capture()

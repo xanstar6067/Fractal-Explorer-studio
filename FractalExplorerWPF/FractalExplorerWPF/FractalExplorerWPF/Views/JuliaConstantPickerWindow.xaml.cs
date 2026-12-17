@@ -401,6 +401,7 @@ public partial class JuliaConstantPickerWindow : Window
 
     private void SetConstantText()
     {
+        SelectionFeedback.Text = "";
         _updatingText = true;
         RealBox.Text = SelectedReal.ToString("G15", CultureInfo.InvariantCulture);
         ImaginaryBox.Text = SelectedImaginary.ToString("G15", CultureInfo.InvariantCulture);
@@ -410,6 +411,7 @@ public partial class JuliaConstantPickerWindow : Window
     private void ConstantText_OnChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
         if (_updatingText || !IsInitialized) return;
+        SelectionFeedback.Text = "";
         if (TryReadDecimal(RealBox.Text, out decimal real) && TryReadDecimal(ImaginaryBox.Text, out decimal imaginary) &&
             real >= _minReal && real <= _maxReal && imaginary >= _minImaginary && imaginary <= _maxImaginary)
         {

@@ -319,6 +319,11 @@ public partial class Fractal3DWindow
         if (IsInteracting) return;
 
         BeginDrag(DragMode.PendingRotate, MouseButton.Left, point, Cursors.ScrollAll);
+        if (_matingEditor != null)
+        {
+            StartRotation(Vector3.Zero);
+            return;
+        }
         if (_mode.UsesSpherePicking) _sphereClickStart = point;
         if (!_probeSupported)
         {
@@ -830,7 +835,7 @@ public partial class Fractal3DWindow
     {
         try
         {
-            state = CaptureViewState("probe");
+            state = CaptureViewState("probe", preview: true);
             _lastGoodState = state;
             return true;
         }
@@ -870,6 +875,7 @@ public partial class Fractal3DWindow
         GameNavigationPanel.Visibility = game ? Visibility.Visible : Visibility.Collapsed;
         NavigationHelpText.Text = game
             ? "Щёлкните по холсту для управления. W/S: вперёд/назад по направлению взгляда, A/D: влево/вправо, Q/E: крен. Удерживайте правую кнопку мыши для обзора; курсор вернётся на место после отпускания. Левая, средняя кнопки и колесо не меняют вид. F11: полноэкранный режим."
+            : _matingEditor != null ? "ЛКМ на сфере или фоне — вращение вокруг центра сферы. ПКМ — перенос, колесо — масштаб, двойной щелчок — подлететь к точке."
             : GraphOrbitActive ? "ЛКМ по фону: вращать граф вокруг центра; Alt+ЛКМ: вращать также поверх вершин. ЛКМ по вершине: выбрать и переместить; Shift+ЛКМ: конец пути. ПКМ или средняя кнопка: перенос. Колесо: приблизить/отдалить от центра (Ctrl — быстро, Shift — точно). Двойной щелчок по вершине / F: фокус; по фону / Home: вписать граф. Ctrl+ЛКМ по фону: добавить вершину своего графа."
             : "Левая кнопка: вращение вокруг точки, за которую схватили; по фону — поворот взгляда на месте. Правая: сдвиг. Средняя: влево-вправо — крен, вверх-вниз — наклон взгляда на месте. Колесо: приближение к точке под курсором (Ctrl — быстро, Shift — точно). Двойной щелчок левой: перелёт к точке, средней: выровнять горизонт. F11: полноэкранный режим.";
         RotationInertiaBox.IsEnabled = !game;

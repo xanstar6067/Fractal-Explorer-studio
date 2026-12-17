@@ -176,9 +176,10 @@ public partial class Fractal3DWindow : Window
         return state;
     }
 
-    private Fractal3DState CaptureViewState(string saveName)
+    private Fractal3DState CaptureViewState(string saveName, bool preview = false)
     {
         Fractal3DState state = CaptureViewFields(saveName);
+        if (!preview && _matingEditor != null) state.JuliaMating = _matingEditor.Capture();
         _simulation?.CaptureInto(state);
         return state;
     }
@@ -241,7 +242,7 @@ public partial class Fractal3DWindow : Window
         PhoenixMemoryZ = ReadDouble(PhoenixMemoryZBox, "Координата j константы C₂", -8, 8),
         QuaternionSlice = ReadDouble(SliceBox, "Координата среза", -4, 4),
         Tricomplex = Kind == Fractal3DKind.Tricomplex ? TriEditor.Capture() : null,
-        JuliaMating = _matingEditor?.Capture(),
+        JuliaMating = _matingEditor?.RenderPair,
         QuaternionJulia = Kind == Fractal3DKind.QuaternionJulia ? QuaternionEditor.Capture() : null,
         BoxScale = ReadDouble(BoxScaleBox, "Масштаб свёртки", -8, 8),
         BoxMinRadius = ReadDouble(BoxMinRadiusBox, "Минимальный радиус инверсии", 0.01, 4),
@@ -321,7 +322,7 @@ public partial class Fractal3DWindow : Window
     public BitmapSource? CaptureCurrentPreview(int width, int height) =>
         IsCurrentParametricFrame(_displayedParametricSurface)
             && IsCurrentRiemannFrame(_displayedRiemannSurface)
-            && _displayedMating == _matingEditor?.Current
+            && _displayedMating == _matingEditor?.RenderPair
             && IsCurrentSpidronFrame(_displayedSpidron3D)
             && IsCurrentQuasicrystalFrame(_displayedQuasicrystal)
             && IsCurrentMiuraFrame(_displayedMiuraFold)
@@ -1130,7 +1131,7 @@ public partial class Fractal3DWindow : Window
         Fractal3DState state;
         try
         {
-            state = CaptureViewState("preview");
+            state = CaptureViewState("preview", preview: true);
             if (Kind == Fractal3DKind.ForceGraph)
                 state.ForceGraph = GraphEditor.CaptureLayoutFrame(state.ForceGraph);
             if (_standingWavesPlaying && state.StandingWave is { } wave)
@@ -1195,7 +1196,7 @@ public partial class Fractal3DWindow : Window
                 cts.Token.ThrowIfCancellationRequested();
                 if (!IsCurrentParametricFrame(state.ParametricSurface) || !IsCurrentSpidronFrame(state.Spidron3D)
                     || !IsCurrentQuasicrystalFrame(state.Quasicrystal3D) || !IsCurrentMiuraFrame(state.MiuraFoldPercent)
-                    || state.JuliaMating != _matingEditor?.Current
+                    || state.JuliaMating != _matingEditor?.RenderPair
                     || !IsCurrentRiemannFrame(state.RiemannSurface) || !IsCurrentSphereFrame(state)) return;
                 if ((Kind == Fractal3DKind.ForceGraph && !GraphEditor.IsCurrentFrame(state.ForceGraph)) || (_mode.UsesPolytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
                 RenderOptions.SetBitmapScalingMode(CanvasImage, BitmapScalingMode.HighQuality);
@@ -1245,7 +1246,7 @@ public partial class Fractal3DWindow : Window
                 }
                 if (!IsCurrentParametricFrame(state.ParametricSurface) || !IsCurrentSpidronFrame(state.Spidron3D)
                     || !IsCurrentQuasicrystalFrame(state.Quasicrystal3D) || !IsCurrentMiuraFrame(state.MiuraFoldPercent)
-                    || state.JuliaMating != _matingEditor?.Current
+                    || state.JuliaMating != _matingEditor?.RenderPair
                     || !IsCurrentRiemannFrame(state.RiemannSurface) || !IsCurrentSphereFrame(state)) return;
                 if ((Kind == Fractal3DKind.ForceGraph && !GraphEditor.IsCurrentFrame(state.ForceGraph)) || (_mode.UsesPolytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
 
