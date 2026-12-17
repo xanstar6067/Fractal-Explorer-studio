@@ -204,4 +204,10 @@ public sealed record Fractal3DField(string Label, string Name, double Minimum, d
 /// вылета), ShapeB, ShapeC.w (ShapeC.xyz — срез кватерниона и масштаб со сдвигом окраски) и
 /// BoxInversion. Шейдер режима читает их по тому же договору.
 /// </summary>
-public readonly record struct Fractal3DShapeConstants(Vector3 ShapeA, Vector4 ShapeB, float ShapeCW, Vector4 BoxInversion);
+public readonly record struct Fractal3DShapeConstants(Vector3 ShapeA, Vector4 ShapeB, float ShapeCW, Vector4 BoxInversion)
+{
+    internal SliceBasis Basis { get; init; }
+}
+
+internal readonly record struct SliceBasis(Vector4 RealX, Vector4 RealY, Vector4 RealZ,
+    Vector4 ImagX, Vector4 ImagY, Vector4 ImagZ);

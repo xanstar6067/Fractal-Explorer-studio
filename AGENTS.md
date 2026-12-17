@@ -130,6 +130,8 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 
 `Lyapunov3DAtlasWindow` — GPU-атлас центров диапазонов A/B/C, начального x, уровня, полосы и среза Ляпунова 3D (`LYAPUNOV3D.md`, проверка `lyapunov3d-atlas`).
 
+`TricomplexAtlasWindow` и `TricomplexEditor` — GPU-атлас пяти смещений и 28 углов поворота 8D (`TRICOMPLEX.md`, проверка `tricomplex`).
+
 `KleinianAtlasWindow` — GPU-атлас радиуса сфер, размера деталей, утолщения и глубины групп Клейна (`KLEINIAN3D.md`, проверка `kleinian-atlas`).
 
 `AntoineAtlasWindow` — GPU-атлас масштаба, толщины, наклона, чётного числа звеньев и поколения ожерелья Антуана (`ANTOINE_NECKLACE.md`, проверка `antoine-atlas`).

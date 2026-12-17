@@ -37,6 +37,7 @@ cbuffer Frame : register(b0)
     float4 PaletteInfo;
     float4 HomeCamera;  // общий буфер кадра: сохраняем смещение Palette
     float4 BoxInversion; // общий буфер кадра: сохраняем смещение Palette
+    float4 SliceRealX, SliceRealY, SliceRealZ, SliceImagX, SliceImagY, SliceImagZ;
     float4 Palette[16];
 };
 

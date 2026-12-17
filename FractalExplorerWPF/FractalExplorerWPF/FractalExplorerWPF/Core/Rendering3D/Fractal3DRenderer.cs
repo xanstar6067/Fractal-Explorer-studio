@@ -440,6 +440,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
                 (float)state.ColorOffset,
                 shape.ShapeCW),
             BoxInversion = shape.BoxInversion,
+            Basis = shape.Basis,
             Light = new Vector4(light, (float)Math.Clamp(state.Specular, 0, 4)),
             Surface = ToLinear(state.SurfaceColor, (float)Math.Clamp(state.AoStrength, 0, 1)),
             BackgroundTop = ToLinear(state.BackgroundTop),
@@ -782,7 +783,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
     private struct FrameConstants
     {
         /// <summary>Размер самой структуры; следом за ней в буфер дописывается палитра.</summary>
-        public const int SizeInBytes = 21 * 16;
+        public const int SizeInBytes = 27 * 16;
 
         /// <summary>Полный размер буфера констант: структура плюс опорные цвета палитры.</summary>
         public const int BufferSizeInBytes = SizeInBytes + Fractal3DPalette.MaxColors * 16;
@@ -808,5 +809,6 @@ public sealed partial class Fractal3DRenderer : IDisposable
         public Vector4 PaletteInfo;
         public Vector4 HomeCamera;
         public Vector4 BoxInversion;
+        public SliceBasis Basis;
     }
 }

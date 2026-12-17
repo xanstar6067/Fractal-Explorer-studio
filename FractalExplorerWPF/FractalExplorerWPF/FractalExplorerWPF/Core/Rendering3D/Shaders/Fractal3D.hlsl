@@ -27,6 +27,7 @@ cbuffer FrameConstants : register(b0)
     float4 PaletteInfo;       // x — число цветов, y — повтор, z — полосы, w — гамма
     float4 HomeCamera;        // xyz — положение камеры в стартовом виде
     float4 BoxInversion;      // x — форма, y — вытяжение Z, z — показатель скругления
+    float4 SliceRealX, SliceRealY, SliceRealZ, SliceImagX, SliceImagY, SliceImagZ;
     float4 Palette[16];       // rgb — опорные цвета градиента
 };
 
@@ -311,21 +312,6 @@ bool TraceCubeCells(float3 origin, float3 direction, float maxDistance,
 // (у вылетающих орбит это итерация вылета, у остальных — итерация минимума),
 // w — радиус на выходе. В тенях и нормалях эти величины не читаются, и компилятор
 // выбрасывает их расчёт вместе с мёртвым кодом.
-#if FRACTAL_KIND == KIND_Tricomplex
-void AddAxis(int axis, float v, inout float4 re, inout float4 im)
-{
-    float4 b = float4(v,-v,v,-v), c = float4(v,v,-v,-v), d = float4(v,-v,-v,v);
-    if (axis == 0) re += v;
-    if (axis == 1) im += v;
-    if (axis == 2) im += b;
-    if (axis == 3) re -= b;
-    if (axis == 4) im += c;
-    if (axis == 5) re -= c;
-    if (axis == 6) re -= d;
-    if (axis == 7) im -= d;
-}
-#endif
-
 float Map(float3 p, out float4 trap)
 {
     int iterations = (int)March.w;
@@ -760,16 +746,14 @@ float Map(float3 p, out float4 trap)
     return 0.5 * log(max(r, 1.000001)) * r / max(derivative, 1e-9);
 
 #elif FRACTAL_KIND == KIND_Tricomplex
-    float4 cr = ShapeB, ci = BoxInversion;
-    AddAxis((int)ShapeA.x, p.x, cr, ci);
-    AddAxis((int)ShapeA.y, p.y, cr, ci);
-    AddAxis((int)ShapeA.z, p.z, cr, ci);
+    float4 cr = ShapeB + p.x * SliceRealX + p.y * SliceRealY + p.z * SliceRealZ;
+    float4 ci = BoxInversion + p.x * SliceImagX + p.y * SliceImagY + p.z * SliceImagZ;
     // For purely real slices M intersects the real line in [-2, 1/4].
     if (ShapeC.w > 0.5)
     {
         float4 planes = max(cr - 0.25, -2 - cr);
         trap = float4(length(cr), MinAxis(p), 0, length(p));
-        return max(max(planes.x,planes.y),max(planes.z,planes.w)) * 0.57735027;
+        return max(max(planes.x,planes.y),max(planes.z,planes.w)) * ShapeA.x;
     }
     float4 x = 0, y = 0, dx = 0, dy = 0, r2 = 0;
     float estimate = 0;
@@ -792,7 +776,7 @@ float Map(float3 p, out float4 trap)
         {
             float4 de = 0.25 * log(max(r2,1)) * sqrt(r2 / max(dx*dx + dy*dy, 1e-20));
             de = r2 > 4 ? de : 0;
-            estimate = max(max(de.x,de.y),max(de.z,de.w)) * 0.57735027;
+            estimate = max(max(de.x,de.y),max(de.z,de.w)) * ShapeA.x;
             if (estimate > 0.002 || all(r2 > 256)) break;
         }
     }

@@ -51,28 +51,35 @@ internal sealed class TricomplexMode() : Fractal3DMode(Fractal3DKind.Tricomplex,
     {
         var s = state.Tricomplex ?? new();
         s.Validate();
-        // Четыре комплексные проекции при i₂ = ±i₁, i₃ = ±i₁.
-        Vector4 real = default, imag = default;
-        foreach (var (axis, value) in s.FixedAxes.Zip(s.Offsets))
+        var origin = new double[8];
+        foreach (var (axis, value) in s.FixedAxes.Zip(s.Offsets)) origin[axis] = value;
+        var (real, imag) = Project(origin);
+        var (rx, ix) = Direction(s.X);
+        var (ry, iy) = Direction(s.Y);
+        var (rz, iz) = Direction(s.Z);
+        bool realOnly = imag == default && ix == default && iy == default && iz == default;
+        // Норма каждой полной проекции равна 2. Для координатного среза достаточно √3.
+        float scale = s.Angles.All(a => a % 90 == 0) ? 1 / MathF.Sqrt(3) : .5f;
+        return new(new(scale, 0, 0), real, realOnly ? 1 : 0, imag)
         {
-            var v = (float)value;
-            var u = new Vector4(v);
-            var b = new Vector4(v, -v, v, -v);
-            var c = new Vector4(v, v, -v, -v);
-            var d = new Vector4(v, -v, -v, v);
-            switch (axis)
-            {
-                case 0: real += u; break;
-                case 1: imag += u; break;
-                case 2: imag += b; break;
-                case 3: real -= b; break;
-                case 4: imag += c; break;
-                case 5: real -= c; break;
-                case 6: real -= d; break;
-                case 7: imag -= d; break;
-            }
+            Basis = new(rx, ry, rz, ix, iy, iz)
+        };
+
+        (Vector4, Vector4) Direction(int axis)
+        {
+            var v = new double[8];
+            v[axis] = 1;
+            return Project(v);
         }
-        bool realOnly = imag == Vector4.Zero && s.Axes.All(i => i is 0 or 3 or 5 or 6);
-        return new(new(s.X, s.Y, s.Z), real, realOnly ? 1 : 0, imag);
+
+        (Vector4, Vector4) Project(double[] v)
+        {
+            s.Rotate(v);
+            // i₂ = ±i₁, i₃ = ±i₁.
+            return (Combine(v[0], -v[3], -v[5], -v[6]), Combine(v[1], v[2], v[4], -v[7]));
+        }
+
+        static Vector4 Combine(double a, double b, double c, double d) =>
+            new((float)(a+b+c+d), (float)(a-b+c-d), (float)(a+b-c-d), (float)(a-b-c+d));
     }
 }

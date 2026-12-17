@@ -116,6 +116,7 @@ public partial class Fractal3DWindow : Window
         if (Kind == Fractal3DKind.Tricomplex)
         {
             TriEditor.Visibility = Visibility.Visible;
+            TriEditor.AtlasRequested += () => OpenShapeAtlas(CreateTricomplexAtlas);
             TriEditor.Changed += () => { if (!_updatingUi) ScheduleRender(); };
         }
         AttachQuaternionEditor();

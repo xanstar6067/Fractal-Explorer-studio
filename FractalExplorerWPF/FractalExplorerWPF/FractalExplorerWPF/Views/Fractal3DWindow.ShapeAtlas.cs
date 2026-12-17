@@ -386,6 +386,10 @@ public partial class Fractal3DWindow
         if (Kind == Fractal3DKind.Kleinian) OpenShapeAtlas(CreateKleinianAtlas);
     }
 
+    private TricomplexAtlasWindow CreateTricomplexAtlas() =>
+        ConnectShapeAtlas(new TricomplexAtlasWindow(CaptureViewState("atlas")), state =>
+            TriEditor.Apply(state.Tricomplex!));
+
     private KleinianAtlasWindow CreateKleinianAtlas() =>
         ConnectShapeAtlas(new KleinianAtlasWindow(CaptureViewState("atlas")), state =>
         {

@@ -361,6 +361,8 @@ public partial class ParameterAtlasWindow : Window
         }
     }
 
+    protected virtual string SelectionDescription(decimal[] point) => Describe(point);
+
     private string Describe(decimal[] point) => string.Join("\n", point.Select((value, i) => $"{_componentNames[i]} = {ComponentValueLabel(i, value, "G29")}"));
     private void SelectTile(Button button, Image image, decimal[] point)
     {
@@ -373,7 +375,7 @@ public partial class ParameterAtlasWindow : Window
         if (_componentBoxes.Count > 0)
         { _componentBoxes[_xAxis].Text = Format(point[_xAxis]); _componentBoxes[_yAxis].Text = Format(point[_yAxis]); }
         _changing = false;
-        SelectedPreview.Source = image.Source; SelectedText.Text = Describe(point);
+        SelectedPreview.Source = image.Source; SelectedText.Text = SelectionDescription(point);
         ApplyButton.IsEnabled = NarrowButton.IsEnabled = true;
     }
 
