@@ -92,6 +92,8 @@ public sealed class Fractal3DState
     public ParametricSurfaceSettings? ParametricSurface { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TricomplexSlice? Tricomplex { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JuliaMatingSettings? JuliaMating { get; set; }
     public RiemannSurfaceSettings? RiemannSurface { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Spidron3DSettings? Spidron3D { get; set; }

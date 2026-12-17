@@ -60,7 +60,8 @@ public enum Fractal3DKind
     DoyleSpirals3D,
     CoxeterSpiral,
     RiemannSurface,
-    Tricomplex
+    Tricomplex,
+    JuliaMating
 }
 
 public sealed record Fractal3DDefinition(

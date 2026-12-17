@@ -68,6 +68,8 @@ public partial class Fractal3DWindow : Window
     private double _lastLoopMs;
     private double _draftScale = 0.5;
     private Fractal3DState? _lastGoodState;
+    private readonly JuliaMatingEditor? _matingEditor;
+    private JuliaMatingSettings? _displayedMating;
     private Fractal3DPalette _palette = Fractal3DPalettes.Classic();
     private byte[]? _draftBuffer;
     private byte[]? _fullBuffer;
@@ -113,6 +115,17 @@ public partial class Fractal3DWindow : Window
         PanelTitleText.Text = _definition.PanelTitle;
         KindDescriptionText.Text = _definition.Description;
         ConfigureKindLayout();
+        if (Kind == Fractal3DKind.JuliaMating)
+        {
+            _matingEditor = new JuliaMatingEditor();
+            MatingEditorHost.Content = _matingEditor;
+            _matingEditor.Changed += () =>
+            {
+                if (_updatingUi) return;
+                _renderCts?.Cancel();
+                ScheduleRender();
+            };
+        }
         if (Kind == Fractal3DKind.Tricomplex)
         {
             TriEditor.Visibility = Visibility.Visible;
@@ -228,6 +241,7 @@ public partial class Fractal3DWindow : Window
         PhoenixMemoryZ = ReadDouble(PhoenixMemoryZBox, "Координата j константы C₂", -8, 8),
         QuaternionSlice = ReadDouble(SliceBox, "Координата среза", -4, 4),
         Tricomplex = Kind == Fractal3DKind.Tricomplex ? TriEditor.Capture() : null,
+        JuliaMating = _matingEditor?.Capture(),
         QuaternionJulia = Kind == Fractal3DKind.QuaternionJulia ? QuaternionEditor.Capture() : null,
         BoxScale = ReadDouble(BoxScaleBox, "Масштаб свёртки", -8, 8),
         BoxMinRadius = ReadDouble(BoxMinRadiusBox, "Минимальный радиус инверсии", 0.01, 4),
@@ -307,6 +321,7 @@ public partial class Fractal3DWindow : Window
     public BitmapSource? CaptureCurrentPreview(int width, int height) =>
         IsCurrentParametricFrame(_displayedParametricSurface)
             && IsCurrentRiemannFrame(_displayedRiemannSurface)
+            && _displayedMating == _matingEditor?.Current
             && IsCurrentSpidronFrame(_displayedSpidron3D)
             && IsCurrentQuasicrystalFrame(_displayedQuasicrystal)
             && IsCurrentMiuraFrame(_displayedMiuraFold)
@@ -360,6 +375,7 @@ public partial class Fractal3DWindow : Window
         AutoRotateSpeedBox.Text = Format(state.AutoRotateSpeed);
 
         if (Kind == Fractal3DKind.Tricomplex) TriEditor.Apply(state.Tricomplex ?? new());
+        _matingEditor?.Apply(state.JuliaMating ?? new());
         PowerBox.Text = state.Power.ToString("R", CultureInfo.InvariantCulture);
         BurningShipFormulaBox.SelectedIndex = (int)state.BurningShipFormula;
         BurningShipThicknessBox.Text = Format(state.BurningShipThickness);
@@ -1179,6 +1195,7 @@ public partial class Fractal3DWindow : Window
                 cts.Token.ThrowIfCancellationRequested();
                 if (!IsCurrentParametricFrame(state.ParametricSurface) || !IsCurrentSpidronFrame(state.Spidron3D)
                     || !IsCurrentQuasicrystalFrame(state.Quasicrystal3D) || !IsCurrentMiuraFrame(state.MiuraFoldPercent)
+                    || state.JuliaMating != _matingEditor?.Current
                     || !IsCurrentRiemannFrame(state.RiemannSurface) || !IsCurrentSphereFrame(state)) return;
                 if ((Kind == Fractal3DKind.ForceGraph && !GraphEditor.IsCurrentFrame(state.ForceGraph)) || (_mode.UsesPolytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
                 RenderOptions.SetBitmapScalingMode(CanvasImage, BitmapScalingMode.HighQuality);
@@ -1228,6 +1245,7 @@ public partial class Fractal3DWindow : Window
                 }
                 if (!IsCurrentParametricFrame(state.ParametricSurface) || !IsCurrentSpidronFrame(state.Spidron3D)
                     || !IsCurrentQuasicrystalFrame(state.Quasicrystal3D) || !IsCurrentMiuraFrame(state.MiuraFoldPercent)
+                    || state.JuliaMating != _matingEditor?.Current
                     || !IsCurrentRiemannFrame(state.RiemannSurface) || !IsCurrentSphereFrame(state)) return;
                 if ((Kind == Fractal3DKind.ForceGraph && !GraphEditor.IsCurrentFrame(state.ForceGraph)) || (_mode.UsesPolytope4D && !Polytope4DEditor.IsCurrentFrame(state.Polytope4D)) || !IsCurrentNewtonFrame(state) || !IsCurrentImplicitFrame(state) || !IsCurrentLyapunovFrame(state) || _simulation?.IsCurrentFrame(state) == false || !IsCurrentLichtenbergFrame(state)) return;
 
@@ -1271,6 +1289,7 @@ public partial class Fractal3DWindow : Window
             OnGraphFrameDisplayed(state);
             OnParametricFrameDisplayed(state.ParametricSurface);
             _displayedRiemannSurface = state.RiemannSurface;
+            _displayedMating = state.JuliaMating;
             _displayedSpidron3D = state.Spidron3D;
             _displayedQuasicrystal = state.Quasicrystal3D;
             _displayedMiuraFold = state.MiuraFoldPercent;

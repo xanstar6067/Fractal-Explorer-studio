@@ -216,6 +216,7 @@
                             <!-- Панель живого моделирования (Gray–Scott, Тьюринг, Lenia…) ставит окно по режиму. -->
                             <ContentControl x:Name="SimulationEditorHost" Focusable="False"/>
                             <controls:TricomplexEditor x:Name="TriEditor" Visibility="Collapsed"/>
+                            <ContentControl x:Name="MatingEditorHost" Focusable="False"/>
                             <StackPanel x:Name="PowerPanel">
                                 <TextBlock x:Name="PowerLabel" Style="{StaticResource FieldCaption}" Text="Степень n"/>
                                 <TextBox numeric:NumericSpinner.IsEnabled="True" x:Name="PowerBox"

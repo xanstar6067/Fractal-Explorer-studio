@@ -516,6 +516,7 @@ internal static class Program
                 // Sierpinski4D использует ту же панель с глубиной и вращением каркаса (fractal3d-sierpinski4-d).
                 // ParametricSurface включает ParametricSurfaceEditor: профили Гилиса и уравнения (fractal3d-parametric-surface).
                 // RiemannSurface включает выбор листа и проекции в RiemannSurfaceEditor (fractal3d-riemann-surface).
+                // JuliaMating включает JuliaMatingEditor с двумя миниатюрами (fractal3d-julia-mating). Карта общая с Жюлиа.
                 // Spidron3D показывает Spidron3DEditor в общем окне (fractal3d-spidron3-d).
                 // DodecaSpidron снимается в общем окне, с полем числа поясов.
                 // Quasicrystal3D снимается в общем окне с Quasicrystal3DEditor (fractal3d-quasicrystal3-d).

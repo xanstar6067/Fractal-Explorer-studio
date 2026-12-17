@@ -18,6 +18,7 @@ internal static class Fractal3DShader
         Fractal3DKind shaderKind = Fractal3DCatalog.Mode(kind).ShaderKind;
         string geometry = shaderKind switch
         {
+            Fractal3DKind.JuliaMating => ShaderSource.Load("JuliaMating.hlsl"),
             Fractal3DKind.Kleinian => ShaderSource.Load("Kleinian.hlsl"),
             Fractal3DKind.AntoineNecklace => ShaderSource.Load("Antoine.hlsl"),
             Fractal3DKind.SierpinskiDodecahedron => ShaderSource.Load("SierpinskiDodecahedron.hlsl"),

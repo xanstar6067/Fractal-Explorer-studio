@@ -59,6 +59,8 @@ public sealed partial class Fractal3DRenderer : IDisposable
     private ID3D11VertexShader? _vertexShader;
     private ID3D11Buffer? _constantBuffer;
     private ID3D11Buffer? _apollonianTreeBuffer;
+    private ID3D11Buffer? _matingBuffer;
+    private JuliaMatingSettings? _matingPair;
     private int _apollonianGeneration = -1;
     private ID3D11Texture2D? _renderTarget;
     private ID3D11Texture2D? _stagingTexture;
@@ -368,6 +370,28 @@ public sealed partial class Fractal3DRenderer : IDisposable
         Marshal.Copy(_palette, 0, IntPtr.Add(mapped.DataPointer, FrameConstants.SizeInBytes), _palette.Length);
         context.Unmap(_constantBuffer!, 0);
         WriteHybridProgram(state);
+        if (state.Kind == Fractal3DKind.JuliaMating)
+            WriteMatingPath(state.JuliaMating ?? new());
+    }
+
+    private void WriteMatingPath(JuliaMatingSettings pair)
+    {
+        if (pair != _matingPair)
+        {
+            Vector4[] path = JuliaMating.Build(pair);
+            _matingBuffer ??= _device!.CreateBuffer(new BufferDescription
+            {
+                ByteWidth = JuliaMating.Capacity * 16,
+                Usage = ResourceUsage.Dynamic,
+                BindFlags = BindFlags.ConstantBuffer,
+                CPUAccessFlags = CpuAccessFlags.Write
+            });
+            var mapped = _context!.Map(_matingBuffer, MapMode.WriteDiscard);
+            Marshal.Copy(MemoryMarshal.Cast<Vector4, float>(path.AsSpan()).ToArray(), 0, mapped.DataPointer, path.Length * 4);
+            _context.Unmap(_matingBuffer, 0);
+            _matingPair = pair;
+        }
+        _context!.PSSetConstantBuffer(1, _matingBuffer!);
     }
 
     /// <summary>Геометрия меняется только при смене числа поколений; камера и свет её не пересоздают.</summary>
@@ -770,6 +794,7 @@ public sealed partial class Fractal3DRenderer : IDisposable
         DisposeAbcFlow();
         _hyperbolicConstants?.Dispose();
         _apollonianTreeBuffer?.Dispose();
+        _matingBuffer?.Dispose();
         _hybridProgramBuffer?.Dispose();
         foreach (ID3D11PixelShader shader in _pixelShaders.Values) shader.Dispose();
         _pixelShaders.Clear();

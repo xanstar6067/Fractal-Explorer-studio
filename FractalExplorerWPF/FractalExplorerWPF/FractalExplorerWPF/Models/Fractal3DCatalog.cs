@@ -22,7 +22,8 @@ public static class Fractal3DCatalog
         new PhaseFieldCrystal3DMode(), new KleinianMode(), new AntoineNecklaceMode(), new Newton3DMode(), new Polytope4DMode(), new QuantumOrbitalsMode(),
         new ParametricSurfaceMode(), new Percolation3DMode(), new StandingWavesMode(), new ForceGraphMode(),
         new Sierpinski4DMode(), new SierpinskiDodecahedronMode(), new Spidron3DMode(), new DodecaSpidronMode(),
-        new Quasicrystal3DMode(), new MiuraOrigamiMode(), new DoyleSpirals3DMode(), new CoxeterSpiralMode(), new RiemannSurfaceMode(), new TricomplexMode());
+        new Quasicrystal3DMode(), new MiuraOrigamiMode(), new DoyleSpirals3DMode(), new CoxeterSpiralMode(),
+        new RiemannSurfaceMode(), new TricomplexMode(), new JuliaMatingMode());
 
     /// <summary>Все режимы в порядке пунктов <see cref="Fractal3DKind"/>.</summary>
     public static IReadOnlyList<Fractal3DMode> Modes => ModesByKind;
