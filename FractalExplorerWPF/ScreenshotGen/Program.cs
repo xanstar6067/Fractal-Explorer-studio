@@ -863,6 +863,9 @@ internal static class Program
                     SafeCloseIfAny(w);
                     break;
                 }
+                case "Lbm":
+                    await CaptureAsync(() => new LbmWindow(), "lbm", 15000);
+                    return;
                 case "Sandpile":
                     await CaptureAsync(() => new SandpileWindow(), "sandpile", 15000);
                     return;

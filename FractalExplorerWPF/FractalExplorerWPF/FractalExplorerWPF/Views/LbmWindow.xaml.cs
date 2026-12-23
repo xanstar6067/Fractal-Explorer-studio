@@ -1,0 +1,235 @@
+using System.Windows;
+using Point = System.Windows.Point;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using FractalExplorerWPF.Controls;
+using FractalExplorerWPF.Core.Rendering;
+using FractalExplorerWPF.Infrastructure;
+using FractalExplorerWPF.Models;
+using static FractalExplorerWPF.Core.Rendering.LbmSimulation;
+
+namespace FractalExplorerWPF.Views;
+
+public partial class LbmWindow : Window
+{
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
+    private readonly FullscreenToggle _fullscreen = new();
+    private readonly CancellationTokenSource _closing = new();
+    private readonly WriteableBitmap _image = new(LbmSimulation.Width, LbmSimulation.Height, 96, 96, PixelFormats.Bgr32, null);
+    private readonly int[] _pixels = new int[Count];
+    private readonly List<(int X, int Y, int Radius, LbmTool Tool)> _strokes = [];
+    private LbmSimulation _flow = null!;
+    private Task _pending = Task.CompletedTask;
+    private bool _ready, _running = true, _visible = true, _closed;
+    private Point? _last;
+    private LbmTool _tool;
+    private string? _error;
+    private LbmView View => (LbmView)ViewBox.SelectedIndex;
+
+    public LbmWindow()
+    {
+        InitializeComponent();
+        Field.Source = _image;
+        SceneBox.SelectedIndex = 0;
+        _ready = true;
+        Restart();
+        _timer.Tick += (_, _) =>
+        {
+            if (_running && _pending.IsCompleted && WindowState != WindowState.Minimized)
+                _pending = AdvanceAsync((int)Batch.Value);
+        };
+        Loaded += (_, _) => _timer.Start();
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            _timer.Stop();
+            _closing.Cancel();
+            _closing.Dispose();
+        };
+    }
+
+    private void Restart()
+    {
+        _flow = new LbmSimulation((LbmScene)SceneBox.SelectedIndex, (float)Speed.Value);
+        _strokes.Clear();
+        _error = null;
+        Present();
+    }
+
+    private void Present()
+    {
+        foreach (var stroke in _strokes) _flow.Paint(stroke.X, stroke.Y, stroke.Radius, stroke.Tool);
+        _strokes.Clear();
+        LbmRenderer.Draw(_flow, View, _pixels);
+        _image.WritePixels(new Int32Rect(0, 0, _image.PixelWidth, _image.PixelHeight), _pixels, _image.PixelWidth * 4, 0);
+        Status.Text = _error ?? $"Шаг {_flow.Step:N0}    ·    {(_running ? "Расчёт" : "Пауза")}";
+        Legend.Text = View switch
+        {
+            LbmView.Speed => "От тёмного к светлому · 0 … 0,18 клетки за шаг",
+            LbmView.Pressure => "Синий — ниже фонового, красный — выше. Диапазон ±0,0067.",
+            LbmView.Dye => "Две краски смешиваются в потоке. На входе постоянно подаются новые полосы.",
+            _ => "Голубой — против часовой стрелки, оранжевый — по часовой. Диапазон ±0,01."
+        };
+    }
+
+    // Only the worker accesses this instance during an advance. A reset replaces the
+    // instance, and brushes are queued until the next publication on the dispatcher.
+    private async Task AdvanceAsync(int steps)
+    {
+        var flow = _flow;
+        float speed = (float)Speed.Value, viscosity = (float)Viscosity.Value;
+        var token = _closing.Token;
+        StepButton.IsEnabled = false;
+        try
+        {
+            await Task.Run(() => flow.Advance(steps, speed, viscosity, token), token);
+            if (flow == _flow) _error = null;
+        }
+        catch (OperationCanceledException) when (_closed) { return; }
+        catch (InvalidOperationException ex)
+        {
+            if (flow == _flow)
+            {
+                _error = ex.Message;
+                SetRunning(false);
+            }
+        }
+        if (_closed) return;
+        Present();
+        StepButton.IsEnabled = !_running;
+    }
+
+    private void SetRunning(bool run)
+    {
+        _running = run;
+        RunButton.Content = run ? "Пауза" : "Пуск";
+        StepButton.IsEnabled = !run && _pending.IsCompleted;
+        if (_pending.IsCompleted) Present();
+    }
+
+    private void ToggleRun(object sender, RoutedEventArgs e) => SetRunning(!_running);
+    private void SingleStep(object sender, RoutedEventArgs e)
+    {
+        if (!_running && _pending.IsCompleted) _pending = AdvanceAsync(1);
+    }
+    private void Reset(object sender, RoutedEventArgs e) => Restart();
+    private void SceneChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready) Restart();
+    }
+    private void ViewChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready && _pending.IsCompleted) Present();
+    }
+    private void ToolChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready && ToolBox.SelectedIndex >= 2) ViewBox.SelectedIndex = (int)LbmView.Dye;
+    }
+
+    private void StartStroke(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton is not (MouseButton.Left or MouseButton.Right)) return;
+        _tool = e.ChangedButton == MouseButton.Right ? LbmTool.Erase : (LbmTool)ToolBox.SelectedIndex;
+        if (Field.CaptureMouse()) Stroke(e.GetPosition(Field));
+    }
+
+    private void MoveStroke(object sender, MouseEventArgs e)
+    {
+        if (Field.IsMouseCaptured) Stroke(e.GetPosition(Field));
+    }
+
+    private void Stroke(Point point)
+    {
+        if (point.X < 0 || point.Y < 0 || point.X >= Field.Width || point.Y >= Field.Height)
+        {
+            _last = null;
+            return;
+        }
+        Point start = _last ?? point;
+        int n = Math.Max(1, (int)Math.Ceiling((point - start).Length));
+        for (int k = 1; k <= n; k++)
+        {
+            Point p = start + (point - start) * (k / (double)n);
+            _strokes.Add(((int)p.X, (int)p.Y, (int)Radius.Value, _tool));
+        }
+        _last = point;
+        if (_pending.IsCompleted) Present();
+    }
+
+    private void EndStroke(object sender, MouseButtonEventArgs e) => Field.ReleaseMouseCapture();
+    private void LostStroke(object sender, MouseEventArgs e) => _last = null;
+
+    internal LbmState CaptureState(string name) =>
+        _flow.Capture((float)Speed.Value, (float)Viscosity.Value, View) with { SaveName = name, Timestamp = DateTime.Now };
+
+    internal void LoadState(LbmState state)
+    {
+        _flow = new LbmSimulation(state);
+        _ready = false;
+        SceneBox.SelectedIndex = (int)state.Scene;
+        ViewBox.SelectedIndex = (int)state.View;
+        Speed.Value = state.Speed;
+        Viscosity.Value = state.Viscosity;
+        _strokes.Clear();
+        _error = null;
+        _ready = true;
+        SetRunning(false);
+    }
+
+    private async Task<bool> FreezeAsync()
+    {
+        IsEnabled = false;
+        SetRunning(false);
+        try { await _pending; }
+        finally { IsEnabled = true; }
+        return !_closed;
+    }
+
+    private async void Saves(object sender, RoutedEventArgs e)
+    {
+        if (!await FreezeAsync()) return;
+        SaveManagerWindow.Open(this, new SaveManagerConfiguration<LbmState>
+        {
+            WindowTitle = "Сохранение/Загрузка · Гидродинамика LBM",
+            Store = new LbmSaveStore(),
+            CaptureState = CaptureState, LoadState = LoadState,
+            CapturePreview = (w, h) => LbmRenderer.Render(_flow, View, w, h, default),
+            RenderPreviewAsync = LbmRenderer.RenderAsync,
+            GetName = s => s.SaveName, GetTimestamp = s => s.Timestamp,
+            GetDetails = s => $"{s.Timestamp:g} · шаг {s.Step:N0} · скорость {s.Speed:G3} · ν {s.Viscosity:G3}",
+            PreviewHeight = 240
+        });
+    }
+
+    private async void Export(object sender, RoutedEventArgs e)
+    {
+        if (!await FreezeAsync()) return;
+        var state = CaptureState("export");
+        ImageExportManagerWindow.Open(this, new ImageExportConfiguration
+        {
+            WindowTitle = "Экспорт потока LBM", FileNamePrefix = "lbm",
+            InitialWidth = 1728, InitialHeight = 864, HasNativeSsaa = false,
+            RenderAsync = (request, token, progress) => LbmRenderer.RenderAsync(state, request.Width, request.Height, token, progress)
+        });
+    }
+
+    private void TogglePanel(object sender, RoutedEventArgs e) =>
+        FractalControlPanel.Toggle(ref _visible, ControlsColumn, ControlsHost, ToggleButton, 320);
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Space && Keyboard.FocusedElement is not ComboBox { IsDropDownOpen: true })
+        {
+            SetRunning(!_running);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F11 || e.Key == Key.Escape && _fullscreen.IsActive)
+        {
+            _fullscreen.Toggle(this);
+            e.Handled = true;
+        }
+    }
+}

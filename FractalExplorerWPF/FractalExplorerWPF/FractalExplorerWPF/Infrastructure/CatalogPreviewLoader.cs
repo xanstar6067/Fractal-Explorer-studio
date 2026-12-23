@@ -56,7 +56,7 @@ internal sealed class CatalogPreviewLoader
             or "PerpendicularMandelbrot" or "PerpendicularBurningShip" or "PerpendicularCeltic" or "PerpendicularBuffalo" or "JuliaPerpendicularMandelbrot" or "JuliaPerpendicularBurningShip" or "JuliaPerpendicularCeltic" or "JuliaPerpendicularBuffalo"
             or "CelticMandelbar" or "CubicQuasiBurningShip" or "CubicFlyingSquirrel"
             or "JuliaCelticMandelbar" or "JuliaCubicQuasiBurningShip" or "JuliaCubicFlyingSquirrel"
-            or GrayScottLaunchKey or "TuringPatterns" or "SprottQuadratic" or "SymmetricIcon" or "Popcorn" or "SnowCrystal" or "Hopalong" or "Sandpile"
+            or GrayScottLaunchKey or "TuringPatterns" or "SprottQuadratic" or "SymmetricIcon" or "Popcorn" or "SnowCrystal" or "Hopalong" or "Sandpile" or "Lbm"
             or nameof(DynamicSystemKind.ChirikovStandardMap) or nameof(DynamicSystemKind.ZaslavskyWebMap);
 
     /// <summary>Встроенный ресурс по пути из каталога; работает и вне самого приложения (проверки, генератор скриншотов).</summary>
@@ -130,6 +130,8 @@ internal sealed class CatalogPreviewLoader
             return SnowCrystalRenderer.RenderStateAsync(
                 SnowCrystalPresets.All[0].CreateState(), RenderedPixelSize, RenderedPixelSize, token);
         }
+        if (item.LaunchKey == "Lbm")
+            return LbmRenderer.PreviewAsync(RenderedPixelSize, token);
         if (item.LaunchKey == "Sandpile")
         {
             return SandpileRenderer.RenderStateAsync(SandpilePresets.All[0].CreateState(), RenderedPixelSize, RenderedPixelSize, token);

@@ -564,6 +564,7 @@ public partial class MainWindow : Window
             "GrayScott" => () => new GrayScottWindow(),
             "TuringPatterns" => () => new TuringWindow(),
             "SnowCrystal" => () => new SnowCrystalWindow(),
+            "Lbm" => () => new LbmWindow(),
             "Sandpile" => () => new SandpileWindow(),
             "McMullen" => () => new McMullenWindow(),
             "SprottQuadratic" => () => new DynamicSystemWindow(DynamicSystemKind.Attractors2D, Attractor2DKind.SprottQuadratic),

@@ -87,6 +87,7 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 | `GrayScottWindow` | Gray–Scott 2D на ЦП/ГП с поиском узоров (`GRAY_SCOTT.md`). |
 | `IfsWindow` | IFS Барнсли/Хейуэя. |
 | `InverseCollatzTreeWindow` | Обратное дерево целочисленного Коллатца. |
+| `LbmWindow` | Гидродинамика LBM 2D на ЦП, D2Q9, препятствия и краситель (`LBM.md`, проверка `lbm`). |
 | `LSystemWindow` | L-системы и черепашья графика, генератор форм. |
 | `MandelbrotWindow` | 61 режим семейства Мандельброта и 61 — Жюлиа, гибриды; глубокий зум до 1e1000 (`FOLDED_*.md`, `PERPENDICULAR_FRACTALS.md`, `JULIA_GPU.md`). |
 | `MathematicalLaboratoryWindow` | Математические лаборатории (модульная арифметика, Паскаль, Рекаман, филлотаксис, мозаики, фрактал Раузи (`RAUZY.md`), складная мозаика спидронов (`SPIDRONS.md`, проверка `spidron`), спирали Дойла (`DOYLE_SPIRALS.md`, проверка `doyle`), суперформула Гилиса 2D (`SUPERFORMULA.md`, проверка `superformula`), критическая перколяция (`PERCOLATION.md`, панель `PercolationEditor`, проверка `percolation`), Вороной, узлы, Фурье, Хладни, бабочка Хофштадтера (`HOFSTADTER.md`) и др.). |
