@@ -575,6 +575,9 @@ public sealed partial class Fractal3DRenderer : IDisposable
     private static ShaderCacheEntry GrayScottPixelShaderEntry() =>
         new("gray-scott3d-pixel", VolumeShader.Build(Fractal3DKind.GrayScott3D), "PSMain", "ps_5_0");
 
+    private static ShaderCacheEntry LbmPixelShaderEntry() =>
+        new("lbm3d-pixel", VolumeShader.Build(Fractal3DKind.Lbm3D), "PSMain", "ps_5_0");
+
     private static ShaderCacheEntry CahnHilliardPixelShaderEntry() =>
         new("cahn-hilliard3d-pixel", VolumeShader.Build(Fractal3DKind.CahnHilliard3D), "PSMain", "ps_5_0");
 
@@ -664,6 +667,8 @@ public sealed partial class Fractal3DRenderer : IDisposable
         entries.AddRange(PhaseFieldCrystal3DComputeShader.CacheEntries);
         entries.Add(GrayScottPixelShaderEntry());
         entries.Add(TuringPixelShaderEntry());
+        entries.Add(LbmPixelShaderEntry());
+        entries.AddRange(Lbm3DGpuSimulation.CacheEntries);
         entries.Add(CahnHilliardPixelShaderEntry());
         entries.Add(GpuFft3D.CacheEntry);
         entries.Add(GpuFft3D.TiledCacheEntry);

@@ -4,7 +4,7 @@
 
 // Живые моделирования: срез по оси (ShapeB.x — ось, ShapeB.y — положение), грани куба
 // как поверхность, размер сетки — ShapeA.x, уровень поверхности — ShapeA.y.
-#define VOLUME_GPU_FIELD (VOLUME_KIND == KIND_GrayScott3D || VOLUME_KIND == KIND_CahnHilliard3D || \
+#define VOLUME_GPU_FIELD (VOLUME_KIND == KIND_Lbm3D || VOLUME_KIND == KIND_GrayScott3D || VOLUME_KIND == KIND_CahnHilliard3D || \
     VOLUME_KIND == KIND_Excitable3D || VOLUME_KIND == KIND_GinzburgLandau3D || \
     VOLUME_KIND == KIND_Kobayashi3D || VOLUME_KIND == KIND_PhaseFieldCrystal3D || \
     VOLUME_KIND == KIND_SwiftHohenberg3D || VOLUME_KIND == KIND_Lenia3D || VOLUME_KIND == KIND_QuantumOrbitals || \
@@ -43,7 +43,7 @@ cbuffer Frame : register(b0)
 
 #if VOLUME_KIND == KIND_Percolation3D
 Texture3D<uint4> Density : register(t0);
-#elif VOLUME_FLAME || VOLUME_KIND == KIND_Excitable3D || VOLUME_KIND == KIND_GinzburgLandau3D || VOLUME_KIND == KIND_Newton3D || VOLUME_KIND == KIND_QuantumOrbitals
+#elif VOLUME_FLAME || VOLUME_KIND == KIND_Lbm3D || VOLUME_KIND == KIND_Excitable3D || VOLUME_KIND == KIND_GinzburgLandau3D || VOLUME_KIND == KIND_Newton3D || VOLUME_KIND == KIND_QuantumOrbitals
 Texture3D<float4> Density : register(t0);
 #elif VOLUME_KIND == KIND_StandingWaves || VOLUME_KIND == KIND_Dla3D || VOLUME_KIND == KIND_Turing3D || \
     VOLUME_KIND == KIND_Kobayashi3D || VOLUME_KIND == KIND_PhaseFieldCrystal3D
@@ -192,6 +192,11 @@ float SampleDensity(float3 samplePosition)
     if (axis > 0 && samplePosition[axis - 1] > ShapeB.y + .0001) return 0.0;
 #if VOLUME_KIND == KIND_QuantumOrbitals
     return Density.SampleLevel(DensitySampler, saturate(samplePosition * .5 + .5), 0).x;
+#elif VOLUME_KIND == KIND_Lbm3D
+    float4 flow = Density.SampleLevel(DensitySampler, saturate(samplePosition*.5+.5), 0);
+    float field = ShapeB.z < .5 ? flow.x : ShapeB.z < 1.5 ? flow.y :
+        ShapeB.z < 2.5 ? abs(flow.z) : max(0, 1-flow.w-flow.y);
+    return max(field, ShapeB.w * flow.w);
 #elif VOLUME_KIND == KIND_CahnHilliard3D
     // ShapeB.z — показ дополнительной фазы.
     float c = Density.SampleLevel(DensitySampler, saturate(samplePosition * 0.5 + 0.5), 0); return ShapeB.z > .5 ? 1.0-c : c;
@@ -300,6 +305,12 @@ float3 SurfaceAlbedo(float3 normal, float3 surfacePoint, float3 rayDirection,
     }
     else if (mode == 4) value = orbital.x;
     else if (mode == 5) value = orbital.w;
+#elif VOLUME_KIND == KIND_Lbm3D
+    float4 flow = Density.SampleLevel(DensitySampler, saturate(surfacePoint*.5+.5), 0);
+    if (ShapeB.w > .5 && flow.w > .15) return float3(.36,.42,.49);
+    if (mode == 2) value = .5 + .5*flow.z;
+    else if (mode == 4) value = flow.y;
+    else if (mode == 5) value = flow.x;
 #elif VOLUME_KIND == KIND_Excitable3D || VOLUME_KIND == KIND_GinzburgLandau3D
     if (mode == 2) {
         float4 field = Density.SampleLevel(DensitySampler, saturate(surfacePoint * .5 + .5), 0);
@@ -515,6 +526,25 @@ float4 PSMain(PSInput input) : SV_TARGET
     float entry = max(0.0, max(lo.x, max(lo.y, lo.z)));
     float exitDistance = min(hi.x, min(hi.y, hi.z));
     float3 sky = SkyAt(direction);
+#if VOLUME_KIND == KIND_Lbm3D
+    if (ShapeA.z > .5 && cutAxis > 0)
+    {
+        int axis = cutAxis - 1;
+        if (abs(direction[axis]) < 1e-7)
+            return Probe.x > .5 ? PackFloat(-1) : float4(LinearToSrgb(sky),1);
+        float hit = (ShapeB.y-origin[axis])/direction[axis];
+        float3 p = origin + hit*direction;
+        if (hit < 0 || any(abs(p) > 1.0001))
+            return Probe.x > .5 ? PackFloat(-1) : float4(LinearToSrgb(sky),1);
+        if (Probe.x > .5) return PackFloat(hit);
+        float4 flow = Density.SampleLevel(DensitySampler, saturate(p*.5+.5), 0);
+        float value = ShapeB.z < .5 ? flow.x : ShapeB.z < 1.5 ? flow.y*.65 :
+            ShapeB.z < 2.5 ? .5+.5*flow.z : max(0,1-flow.w-flow.y);
+        float3 tint = SamplePalette(value*ShapeC.y+ShapeC.z,(int)PaletteInfo.y);
+        if (ShapeB.w > .5 && flow.w > .5) tint = float3(.36,.42,.49);
+        return float4(LinearToSrgb(tint),1);
+    }
+#endif
 #if VOLUME_KIND == KIND_StandingWaves
     if ((int)ShapeB.z == 3)
     {

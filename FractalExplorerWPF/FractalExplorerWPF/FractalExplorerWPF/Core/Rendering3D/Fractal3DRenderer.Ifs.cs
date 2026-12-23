@@ -28,6 +28,7 @@ public sealed partial class Fractal3DRenderer
     private ID3D11PixelShader? _leniaPixelShader;
     private ID3D11PixelShader? _physarumPixelShader;
     private ID3D11PixelShader? _turingPixelShader;
+    private ID3D11PixelShader? _lbmPixelShader;
     private ID3D11PixelShader? _cahnHilliardPixelShader;
     private int _volumeSide;
     private Dla3DCluster? _dlaCluster;
@@ -69,6 +70,8 @@ public sealed partial class Fractal3DRenderer
             return _phaseFieldCrystalPixelShader ??= _device!.CreatePixelShader(Compile(PhaseFieldCrystalPixelShaderEntry()).Span);
         if (kind == Fractal3DKind.GrayScott3D)
             return _grayScottPixelShader ??= _device!.CreatePixelShader(Compile(GrayScottPixelShaderEntry()).Span);
+        if (kind == Fractal3DKind.Lbm3D)
+            return _lbmPixelShader ??= _device!.CreatePixelShader(Compile(LbmPixelShaderEntry()).Span);
         if (kind == Fractal3DKind.CahnHilliard3D)
             return _cahnHilliardPixelShader ??= _device!.CreatePixelShader(Compile(CahnHilliardPixelShaderEntry()).Span);
         if (kind == Fractal3DKind.Turing3D)
@@ -242,6 +245,8 @@ public sealed partial class Fractal3DRenderer
             return first.GrayScott.Live == second.GrayScott.Live && first.GrayScott.SameEvolution(second.GrayScott);
         if (first.Kind == Fractal3DKind.Lenia3D)
             return first.Lenia.Live == second.Lenia.Live && first.Lenia.SameEvolution(second.Lenia);
+        if (first.Kind == Fractal3DKind.Lbm3D)
+            return first.Lbm.Live == second.Lbm.Live && first.Lbm.SameEvolution(second.Lbm);
         if (first.Kind == Fractal3DKind.CahnHilliard3D)
             return first.CahnHilliard.Live == second.CahnHilliard.Live && first.CahnHilliard.SameEvolution(second.CahnHilliard);
         if (first.Kind == Fractal3DKind.Turing3D)
@@ -304,6 +309,7 @@ public sealed partial class Fractal3DRenderer
         _swiftHohenbergPixelShader?.Dispose(); _swiftHohenbergPixelShader = null;
         _phaseFieldCrystalPixelShader?.Dispose(); _phaseFieldCrystalPixelShader = null;
         _turingPixelShader?.Dispose();
+        _lbmPixelShader?.Dispose();
         _cahnHilliardPixelShader?.Dispose();
         _leniaPixelShader?.Dispose();
         DisposeLyapunov();

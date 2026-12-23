@@ -9,6 +9,10 @@ namespace FractalExplorerWPF.Core.Rendering3D;
 /// </summary>
 public sealed partial class Fractal3DRenderer
 {
+    private readonly GpuSimulationPreview<Lbm3DSettings, Lbm3DField, Lbm3DVolume> _lbmPreview = new(
+        "LBM 3D", Lbm3DGpuSimulation.CreateLocked, s => s.Live,
+        s => s.Field is null ? s.WarmupSteps : null, (a, b) => a.SameEvolution(b));
+
     private readonly GpuSimulationPreview<GrayScott3DSettings, GrayScott3DField, GrayScott3DVolume> _grayScottPreview = new(
         "Gray–Scott 3D", GrayScott3DGpuSimulation.CreateLocked, s => s.Live,
         s => s.Field is null ? s.InitialSteps : null, (a, b) => a.SameEvolution(b));
@@ -52,6 +56,7 @@ public sealed partial class Fractal3DRenderer
     /// <summary>Объём моделирования для кадра или null, если режим не моделируется на ГП. Под очередью устройства.</summary>
     private ID3D11ShaderResourceView? SimulationVolumeView(Fractal3DState state, CancellationToken token) => state.Kind switch
     {
+        Fractal3DKind.Lbm3D => _lbmPreview.View(_host, state.Lbm, token),
         Fractal3DKind.GrayScott3D => _grayScottPreview.View(_host, state.GrayScott, token),
         Fractal3DKind.Turing3D => _turingPreview.View(_host, state.Turing, token),
         Fractal3DKind.CahnHilliard3D => _cahnHilliardPreview.View(_host, state.CahnHilliard, token),
@@ -67,6 +72,7 @@ public sealed partial class Fractal3DRenderer
 
     private void DisposeSimulationPreviews()
     {
+        _lbmPreview.DisposeLocked();
         _grayScottPreview.DisposeLocked();
         _turingPreview.DisposeLocked();
         _cahnHilliardPreview.DisposeLocked();

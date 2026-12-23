@@ -18,6 +18,7 @@ internal static class CatalogPreviewCache
                 ? kind switch
                 {
         Fractal3DKind.ForceGraph => "v3-force-graph-navigation",
+                    Fractal3DKind.Lbm3D => "v1-lbm3d-d3q19",
                     Fractal3DKind.QuantumOrbitals => "v1-quantum-orbitals",
                     Fractal3DKind.RiemannSurface => "v1-riemann-surface",
                     Fractal3DKind.ParametricSurface => "v1-parametric-surface",

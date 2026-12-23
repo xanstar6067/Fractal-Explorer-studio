@@ -67,6 +67,14 @@ public sealed class Fractal3DState
     public PhaseFieldCrystal3DSettings PhaseFieldCrystal { get; set; } = new();
     public GrayScott3DSettings GrayScott { get; set; } = new();
     public Turing3DSettings Turing { get; set; } = new();
+    // Снимок D3Q19 принадлежит только режиму LBM. Остальные JSON остаются прежними.
+    [JsonIgnore] public Lbm3DSettings Lbm { get; set; } = new();
+    [JsonInclude, JsonPropertyName("Lbm"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal Lbm3DSettings? SavedLbm
+    {
+        get => Kind == Fractal3DKind.Lbm3D ? Lbm : null;
+        set => Lbm = value ?? new();
+    }
     public CahnHilliard3DSettings CahnHilliard { get; set; } = new();
     public Physarum3DSettings Physarum { get; set; } = new();
     public Lenia3DSettings Lenia { get; set; } = new();
@@ -228,6 +236,7 @@ public sealed class Fractal3DState
         clone.StandingWave = StandingWave?.Validated();
         clone.QuantumOrbital = QuantumOrbital is null ? new() : QuantumOrbital with { };
         clone.Newton = Newton is null ? new() : Newton with { };
+        clone.Lbm = Lbm is null ? new() : Lbm with { };
         clone.CahnHilliard = CahnHilliard is null ? new() : CahnHilliard with { };
         clone.IfsTransforms = IfsTransforms.Select(transform => transform.Clone()).ToList();
         clone.Attractor = Attractor?.Clone() ?? Attractor3DSystems.Default(Attractor3DSystem.Lorenz);

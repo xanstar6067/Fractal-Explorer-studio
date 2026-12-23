@@ -48,9 +48,9 @@ internal sealed class GpuVolumeTexture : IDisposable
 /// <summary>Слот публикации: точная копия поля для сохранения и его объём для рендера.</summary>
 internal sealed class GpuFieldSlot : IDisposable
 {
-    public GpuFieldSlot(ID3D11Device device, int side, int stride, Format displayFormat)
+    public GpuFieldSlot(ID3D11Device device, int side, int stride, Format displayFormat, int planes = 1)
     {
-        Field = new(device, side * side * side, stride);
+        Field = new(device, checked(side * side * side * planes), stride);
         try { Display = new(device, side, displayFormat); }
         catch { Field.Dispose(); throw; }
     }

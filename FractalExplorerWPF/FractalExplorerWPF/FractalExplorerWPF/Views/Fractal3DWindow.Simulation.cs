@@ -17,6 +17,7 @@ public partial class Fractal3DWindow : IFractal3DSimulationHost
 {
     private IFractal3DSimulationMode? CreateSimulation() => Kind switch
     {
+        Fractal3DKind.Lbm3D => new Lbm3DEditor(this).Simulation,
         Fractal3DKind.GrayScott3D => CreateGrayScottSimulation(),
         Fractal3DKind.Turing3D => CreateTuringSimulation(),
         Fractal3DKind.CahnHilliard3D => CreateCahnHilliardSimulation(),

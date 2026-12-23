@@ -303,6 +303,8 @@ internal static partial class Program
                 if (group is "all" or "snow-crystal") await VerifySnowCrystalAsync(args);
                 if (group is "all" or "lbm") await VerifyLbmAsync(ReadOption(args, "--out"));
                 if (group == "lbm") return;
+                if (group is "all" or "lbm3d") await VerifyLbm3DAsync(ReadOption(args, "--out"));
+                if (group == "lbm3d") return;
                 if (group is "all" or "sandpile") await VerifySandpileAsync(args);
                 if (group is "all" or "turing-reactions") await VerifyTuringReactionsAsync(args);
                 if (group is "all" or "turing") await VerifyTuringAsync(args);
