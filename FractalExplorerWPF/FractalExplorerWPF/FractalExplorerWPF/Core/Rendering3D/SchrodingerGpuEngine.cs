@@ -81,25 +81,28 @@ internal sealed class SchrodingerGpuEngine : IDisposable
 
     internal void Upload(Complex[] wave, Complex[] phase)
     {
-        Write(wave, _field);
+        UploadWave(wave);
         Write(phase, _phase);
-        void Write(Complex[] source, GpuStructuredBuffer target)
-        {
-            for (int i = 0; i < source.Length; i++)
-            {
-                _transfer[2 * i] = (float)source[i].Real;
-                _transfer[2 * i + 1] = (float)source[i].Imaginary;
-            }
-            _host.Context.UpdateSubresource(_transfer, target.Buffer);
-        }
     }
 
-    internal void Advance(int steps, Complex[] wave, CancellationToken token, Action<int> report)
+    internal void UploadWave(Complex[] wave) => Write(wave, _field);
+
+    private void Write(Complex[] source, GpuStructuredBuffer target)
+    {
+        for (int i = 0; i < source.Length; i++)
+        {
+            _transfer[2 * i] = (float)source[i].Real;
+            _transfer[2 * i + 1] = (float)source[i].Imaginary;
+        }
+        _host.Context.UpdateSubresource(_transfer, target.Buffer);
+    }
+
+    internal void Advance(long steps, Complex[] wave, CancellationToken token, Action<long> report)
     {
         var context = _host.Context;
         context.CSSetShaderResource(1, _phase.View);
         context.CSSetShaderResource(2, _factors.View);
-        for (int i = 0; i < steps; i++)
+        for (long i = 0; i < steps; i++)
         {
             token.ThrowIfCancellationRequested();
             Pass(_solveX, _field, _scratch);

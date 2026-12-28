@@ -590,7 +590,7 @@ public partial class MathematicalLaboratoryWindow : Window
         {
             state = CaptureState("preview");
             if (advanceWave && state.Schrodinger is { } wave)
-                state.Schrodinger = wave with { Step = Math.Min(wave.Step + wave.StepsPerFrame, SchrodingerSimulation.LastStep) };
+                state.Schrodinger = wave with { Step = checked(wave.Step + wave.StepsPerFrame) };
         }
         catch (Exception exception)
         {
@@ -644,7 +644,6 @@ public partial class MathematicalLaboratoryWindow : Window
                 WavePanel.Publish(_wave);
                 _canProbe = true;
                 UpdateWaveProbe(Mouse.GetPosition(CanvasHost));
-                if (_wave.Step == SchrodingerSimulation.LastStep) PauseWave();
             }
             _renderedCenterX = state.ViewCenterX;
             _renderedCenterY = state.ViewCenterY;

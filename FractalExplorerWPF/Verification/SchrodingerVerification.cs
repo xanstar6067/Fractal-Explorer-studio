@@ -62,7 +62,7 @@ internal static partial class Program
         state.Schrodinger = defaults;
         simulation.Calculate(state, default);
         Check(simulation.Wave.SequenceEqual(original), "Incremental evolution matches direct replay.");
-        state.Schrodinger = defaults with { Step = SchrodingerSimulation.LastStep };
+        state.Schrodinger = defaults with { Step = 450 };
         simulation.Calculate(state, default);
         Check(Math.Abs(simulation.Probability - 1) < 1e-10, "Norm remains one through wall reflections.");
         try
@@ -99,7 +99,7 @@ internal static partial class Program
             var trial = state.Clone();
             trial.SecondaryValue = 17;
             trial.Mode = (int)QuantumPotential.Oscillator;
-            trial.Schrodinger = defaults with { GridSize = n, Step = n == 145 ? 400 : n >= 512 ? 9 : 21 };
+            trial.Schrodinger = defaults with { GridSize = n, Step = n == 145 ? 450 : n >= 512 ? 9 : 21 };
             simulation.Calculate(trial, default);
             Check(simulation.Size == n && Math.Abs(simulation.Spacing * simulation.Radius - 72) < 1e-12 &&
                 Math.Abs(simulation.Probability - 1) < 1e-10, "Grid geometry and normalization.");
@@ -116,6 +116,19 @@ internal static partial class Program
             trial.Schrodinger = target with { Step = 5 };
             gpu.Calculate(trial, default);
             trial.Schrodinger = target;
+            if (n == 145)
+            {
+                using var cancellation = new CancellationTokenSource();
+                try
+                {
+                    gpu.Calculate(trial, cancellation.Token, new SyncProgress<int>(_ => cancellation.Cancel()));
+                    Check(false, "Cancelled GPU batch completed.");
+                }
+                catch (OperationCanceledException)
+                {
+                    Check(gpu.Step == 5 && gpu.AdapterName != null, "Keep the last complete GPU frame on cancellation.");
+                }
+            }
             gpu.Calculate(trial, default);
             Check(gpu.Wave.SequenceEqual(field), "GPU rewind and replay.");
             if (n == 2048)
@@ -178,16 +191,29 @@ internal static partial class Program
             editor.StepsPerFrameBox.Text = "999";
             NumericInput.CommitAll(window);
             Check(editor.Read().StepsPerFrame == SchrodingerSettings.MaxStepsPerFrame, "Clamp steps per frame.");
+            editor.SetStep(393);
             editor.StepsPerFrameBox.Text = "7";
             editor.PlayButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await (Task)typeof(MathematicalLaboratoryWindow).GetMethod("RenderFrameAsync", flags)!.Invoke(window, [true])!;
-            Check(editor.Step == defaults.Step + 7, "Playback publishes the next frame and time together.");
+            Check(editor.Step == 400 && window.CaptureState("playing").Animate,
+                "Playback stays active at the previous limit.");
+            await (Task)typeof(MathematicalLaboratoryWindow).GetMethod("RenderFrameAsync", flags)!.Invoke(window, [true])!;
+            Check(editor.Step == 407 && editor.Timeline.Maximum >= 407,
+                "Playback and the timeline extend past step 400.");
             editor.PlayButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(!window.CaptureState("pause").Animate, "Pause at the published step.");
+            editor.PlayButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await (Task)typeof(MathematicalLaboratoryWindow).GetMethod("RenderFrameAsync", flags)!.Invoke(window, [true])!;
+            Check(editor.Step == 414, "Resume from the paused step.");
+            editor.PlayButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var later = window.CaptureState("Длинный опыт");
+            store.Save(later);
+            window.LoadState(store.Load().Single(s => s.SaveName == later.SaveName));
+            Check(editor.Step == 414, "Load a time beyond the previous slider maximum.");
             editor.BackendBox.SelectedIndex = 1;
             editor.GridSizeBox.SelectedIndex = 3;
             await (Task)typeof(MathematicalLaboratoryWindow).GetMethod("RenderAsync", flags)!.Invoke(window, null)!;
-            Check(editor.Read() == defaults with { UseGpu = true, GridSize = 289, Step = defaults.Step + 7, StepsPerFrame = 7 } &&
+            Check(editor.Read() == defaults with { UseGpu = true, GridSize = 289, Step = 414, StepsPerFrame = 7 } &&
                 editor.Statistics.Text.Contains("P(x > 0)"), "Switch device and grid at the current time.");
         }
         finally { window.Close(); }

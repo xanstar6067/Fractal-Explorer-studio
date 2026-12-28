@@ -31,7 +31,7 @@ public enum MathematicalLaboratoryKind
 
 public enum QuantumPotential { Free, Barrier, SingleSlit, DoubleSlit, Disk, Oscillator }
 public enum WaveDisplay { Density, Phase, Real, Imaginary }
-public sealed record SchrodingerSettings(int Step, double Height, WaveDisplay Display,
+public sealed record SchrodingerSettings(long Step, double Height, WaveDisplay Display,
     int GridSize = 145, bool UseGpu = false, int StepsPerFrame = 3)
 {
     internal const int MaxStepsPerFrame = 400;

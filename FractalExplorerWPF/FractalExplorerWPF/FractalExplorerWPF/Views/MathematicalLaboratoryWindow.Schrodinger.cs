@@ -49,7 +49,6 @@ public partial class MathematicalLaboratoryWindow
             NumericInput.CommitAll(this);
             _renderTimer.Stop();
             _renderCts?.Cancel();
-            if (WavePanel.Step == SchrodingerSimulation.LastStep) WavePanel.SetStep(0);
             AnimateCheck.IsChecked = true;
         };
     }
@@ -72,7 +71,7 @@ public partial class MathematicalLaboratoryWindow
         FilledCheck.Content = "Усилить слабые волны";
     }
 
-    private void SeekWave(int step)
+    private void SeekWave(long step)
     {
         PauseWave();
         NumericInput.CommitAll(this);

@@ -8,17 +8,18 @@ namespace FractalExplorerWPF.Controls;
 
 public partial class SchrodingerEditor : UserControl
 {
+    private const int InitialTimelineMaximum = 400;
     private bool _syncing;
     internal event Action? Changed;
     internal event Action? TogglePlayback;
-    internal event Action<int>? Seek;
-    internal int Step => (int)Timeline.Value;
+    internal event Action<long>? Seek;
+    internal long Step { get; private set; }
 
     public SchrodingerEditor()
     {
         InitializeComponent();
         foreach (int n in SchrodingerSettings.GridSizes) GridSizeBox.Items.Add($"{n} × {n}");
-        Timeline.Maximum = SchrodingerSimulation.LastStep;
+        Timeline.Maximum = InitialTimelineMaximum;
     }
 
     internal void RegisterInput(FrameworkElement scope)
@@ -36,7 +37,7 @@ public partial class SchrodingerEditor : UserControl
         HeightBox.Text = settings.Height.ToString("R", CultureInfo.InvariantCulture);
         DisplayBox.SelectedIndex = (int)settings.Display;
         StepsPerFrameBox.Text = settings.StepsPerFrame.ToString(CultureInfo.InvariantCulture);
-        SetStep(settings.Step);
+        SetStep(settings.Step, resetTimeline: true);
         ClearStatistics();
     }
 
@@ -60,14 +61,20 @@ public partial class SchrodingerEditor : UserControl
         };
     }
 
-    internal void SetStep(int step)
+    internal void SetStep(long step, bool resetTimeline = false)
     {
+        Step = Math.Max(0, step);
         _syncing = true;
-        try { Timeline.Value = step; }
+        try
+        {
+            double maximum = resetTimeline ? InitialTimelineMaximum : Timeline.Maximum;
+            Timeline.Maximum = Math.Max(maximum, Step);
+            Timeline.Value = Step;
+        }
         finally { _syncing = false; }
         TimeLabel.Text = $"t = {Step * SchrodingerSimulation.Dt:F1}";
-        StepLabel.Text = $"Шаг {Step} / {SchrodingerSimulation.LastStep}";
-        StepButton.IsEnabled = Step < SchrodingerSimulation.LastStep;
+        StepLabel.Text = $"Шаг {Step}";
+        StepButton.IsEnabled = Step < long.MaxValue;
     }
 
     internal void ClearStatistics() => Statistics.Text = "Ожидание расчёта…";
@@ -83,7 +90,7 @@ public partial class SchrodingerEditor : UserControl
     private void SettingsChanged(object sender, RoutedEventArgs e) => Changed?.Invoke();
     private void TimelineChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (!_syncing) Seek?.Invoke((int)Math.Round(e.NewValue));
+        if (!_syncing) Seek?.Invoke(e.NewValue >= (double)long.MaxValue ? long.MaxValue : (long)Math.Round(e.NewValue));
     }
     private void RewindClick(object sender, RoutedEventArgs e) => Seek?.Invoke(0);
     private void StepClick(object sender, RoutedEventArgs e) => Seek?.Invoke(Step + 1);

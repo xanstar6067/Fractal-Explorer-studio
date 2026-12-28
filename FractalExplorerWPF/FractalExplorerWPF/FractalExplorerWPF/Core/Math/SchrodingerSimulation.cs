@@ -10,7 +10,6 @@ public sealed class SchrodingerSimulation : IDisposable
     internal int Size { get; private set; }
     internal double Radius => (Size - 1) / 2.0;
     internal double Spacing => 72.0 / Radius;
-    internal const int LastStep = 400;
     internal const double Dt = .6;
     private int Count => Size * Size;
 
@@ -22,11 +21,12 @@ public sealed class SchrodingerSimulation : IDisposable
     private double[] _potential = [];
     private Complex _offDiagonal;
     private SchrodingerGpuEngine? _gpu;
+    private bool _restoreGpuWave;
     internal string? AdapterName => _gpu?.AdapterName;
 
     internal ReadOnlySpan<Complex> Wave => _wave;
     internal ReadOnlySpan<double> Potential => _potential;
-    internal int Step { get; private set; }
+    internal long Step { get; private set; }
     internal double Probability { get; private set; }
     internal double RightProbability { get; private set; }
     internal double MeanX { get; private set; }
@@ -65,7 +65,7 @@ public sealed class SchrodingerSimulation : IDisposable
         if (!SchrodingerSettings.GridSizes.Contains(settings.GridSize) ||
             !Enum.IsDefined(experiment.Shape) || !Enum.IsDefined(settings.Display) ||
             settings.StepsPerFrame is < 1 or > SchrodingerSettings.MaxStepsPerFrame ||
-            settings.Step is < 0 or > LastStep || experiment.Sigma is < 3 or > 22 ||
+            settings.Step < 0 || experiment.Sigma is < 3 or > 22 ||
             experiment.Width is < 1 or > 21 || experiment.Angle is < -180 or > 180 ||
             !(experiment.K >= 0 && experiment.K <= 1.6 && experiment.Height >= 0 && experiment.Height <= 3 &&
               Math.Abs(experiment.X) <= 1 && Math.Abs(experiment.Y) <= 1))
@@ -83,18 +83,35 @@ public sealed class SchrodingerSimulation : IDisposable
             {
                 _gpu ??= new SchrodingerGpuEngine(Size, _offDiagonal);
                 _gpu.Upload(_wave, _halfPhase);
+                _restoreGpuWave = false;
             }
             _experiment = experiment;
             Step = 0;
         }
-        int start = Step;
-        void Report(int done) => progress?.Report(6 + 74 * done / (settings.Step - start));
+        long start = Step;
+        int previousProgress = 0;
+        void Report(long done)
+        {
+            if (progress == null) return;
+            int value = 6 + (int)(74.0 * done / (settings.Step - start));
+            if (value == previousProgress) return;
+            previousProgress = value;
+            progress.Report(value);
+        }
         if (_gpu != null && Step < settings.Step)
         {
             try
             {
+                if (_restoreGpuWave) _gpu.UploadWave(_wave);
                 _gpu.Advance(settings.Step - Step, _wave, token, Report);
+                _restoreGpuWave = false;
                 Step = settings.Step;
+            }
+            catch (OperationCanceledException)
+            {
+                // На ЦП сохранено поле последнего завершённого расчёта.
+                _restoreGpuWave = true;
+                throw;
             }
             catch
             {
