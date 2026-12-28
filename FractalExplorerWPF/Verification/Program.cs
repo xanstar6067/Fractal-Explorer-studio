@@ -303,6 +303,8 @@ internal static partial class Program
                 if (group is "all" or "snow-crystal") await VerifySnowCrystalAsync(args);
                 if (group is "all" or "lbm") await VerifyLbmAsync(ReadOption(args, "--out"));
                 if (group == "lbm") return;
+                if (group is "all" or "lbm-gpu") await VerifyLbmGpuAsync();
+                if (group == "lbm-gpu") return;
                 if (group is "all" or "lbm3d") await VerifyLbm3DAsync(ReadOption(args, "--out"));
                 if (group == "lbm3d") return;
                 if (group is "all" or "lbm3d-atlas") await VerifyLbm3DAtlasAsync();

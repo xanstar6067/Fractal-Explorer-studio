@@ -14,7 +14,14 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top">
                     <TextBlock Text="Гидродинамика LBM" FontWeight="SemiBold" FontSize="20"/>
-                    <TextBlock Text="D2Q9   ·   216 × 108   ·   ЦП" Margin="0,4,0,14" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+                    <TextBlock Text="D2Q9   ·   216 × 108" Margin="0,4,0,8" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+                    <ComboBox x:Name="BackendBox" SelectedIndex="0" SelectionChanged="BackendChanged"
+                              AutomationProperties.Name="Устройство расчёта LBM" ToolTip="Смена устройства сохраняет текущий поток">
+                        <ComboBoxItem Content="ГП — Direct3D 11"/>
+                        <ComboBoxItem Content="ЦП — процессор"/>
+                    </ComboBox>
+                    <TextBlock x:Name="BackendHint" FontSize="11" Margin="0,4,0,8" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
                     <ComboBox x:Name="SceneBox" SelectionChanged="SceneChanged" ToolTip="Смена сцены начинает опыт заново">
                         <ComboBoxItem Content="Цилиндр · дорожка Кармана"/>
                         <ComboBoxItem Content="Два цилиндра"/>
@@ -29,6 +36,8 @@
                     </UniformGrid>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom">
+                    <Button x:Name="AtlasButton" Content="Атлас параметров…" Click="OpenAtlas"/>
+                    <Button x:Name="AtlasUndoButton" Content="Вернуть предыдущий" Click="UndoAtlas" IsEnabled="False"/>
                     <Button Content="Менеджер сохранений" Click="Saves"/>
                     <Button Content="Экспорт изображения" Click="Export"/>
                 </StackPanel>

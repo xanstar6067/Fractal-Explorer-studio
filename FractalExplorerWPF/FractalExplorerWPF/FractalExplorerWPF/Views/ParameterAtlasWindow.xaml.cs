@@ -60,6 +60,23 @@ public partial class ParameterAtlasWindow : Window
         $"{completed} / {total} · ЦП, 1 поток · до {iterations} итераций";
     protected virtual void ReleaseRenderResources() { }
 
+    protected virtual BitmapSource CreatePreviewBitmap(byte[] pixels) =>
+        BitmapSource.Create(144, 108, 96, 96, PixelFormats.Bgra32, null, pixels, 144 * 4);
+
+    private TextBox _stepsBox = null!;
+    protected void AddTrialSteps(int steps)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        panel.Children.Add(new TextBlock { Text = "Шагов от общего начального поля (1–10 000)", VerticalAlignment = VerticalAlignment.Center });
+        _stepsBox = new TextBox { Text = steps.ToString(CultureInfo.InvariantCulture), Width = 90, Margin = new Thickness(10, 0, 0, 0) };
+        RegisterName("TrialStepsBox", _stepsBox); panel.Children.Add(_stepsBox);
+        AtlasSettingsPanel.Children.Insert(2, panel);
+        NumericSpinner.SetIsEnabled(_stepsBox, true);
+        NumericInput.Integer(this, _stepsBox, "Шагов сравнения", 1, 10000);
+        _stepsBox.TextChanged += (_, _) => InvalidateSelection("Число шагов изменено. Нажмите «Построить».");
+    }
+    protected int TrialSteps => int.Parse(_stepsBox.Text, CultureInfo.InvariantCulture);
+
     protected void InitializeAtlas(string title, string[] names, decimal[] point, string hint, int xAxis = 0, int yAxis = 1)
     {
         if (names.Length < 2 || names.Length != point.Length) throw new ArgumentException("Требуется не менее двух компонент.");
@@ -300,7 +317,7 @@ public partial class ParameterAtlasWindow : Window
                     continue;
                 }
                 if (cts.IsCancellationRequested || _closed || !ReferenceEquals(_renderCts, cts)) return;
-                var bitmap = BitmapSource.Create(144, 108, 96, 96, PixelFormats.Bgra32, null, pixels, 144 * 4);
+                var bitmap = CreatePreviewBitmap(pixels);
                 bitmap.Freeze(); tile.Image.Source = bitmap; tile.Button.IsEnabled = true; done++;
                 if (_selectedButton is null) SelectTile(tile.Button, tile.Image, tile.Point);
                 StatusText.Text = PreviewStatus(done + failed, tiles.Count, iterations) +

@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Windows;
-using System.Windows.Controls;
 using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Core.Rendering3D;
 using FractalExplorerWPF.Models;
@@ -28,23 +25,11 @@ public abstract class GpuSimulationParameterAtlasWindow<TSettings, TField, TVolu
     private readonly TSettings _initialSettings;
     private GpuVolumeSimulation<TSettings, TField, TVolume>? _simulation;
     private TVolume? _volume;
-    private TextBox _stepsBox = null!;
 
     protected GpuSimulationParameterAtlasWindow(Fractal3DState source, SimulationOptions options) : base(source)
     { _options = options; _initialSettings = options.With(options.Get(source), options.Field(options.Get(source)), null); _initial = options.Field(_initialSettings); }
 
-    protected void AddTrialSteps(int steps)
-    {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        panel.Children.Add(new TextBlock { Text = "Шагов от общего начального поля (1–10 000)", VerticalAlignment = VerticalAlignment.Center });
-        _stepsBox = new TextBox { Text = steps.ToString(CultureInfo.InvariantCulture), Width = 90, Margin = new Thickness(10, 0, 0, 0) };
-        RegisterName("TrialStepsBox", _stepsBox); panel.Children.Add(_stepsBox);
-        ((StackPanel)FindName("AtlasSettingsPanel")).Children.Insert(2, panel);
-        NumericSpinner.SetIsEnabled(_stepsBox, true);
-        NumericInput.Integer(this, _stepsBox, "Шагов сравнения", 1, 10000);
-        _stepsBox.TextChanged += (_, _) => InvalidateSelection("Число шагов изменено. Нажмите «Построить».");
-    }
-    private int TrialSteps => int.Parse(_stepsBox.Text, CultureInfo.InvariantCulture);
+
     protected override Func<Fractal3DState, CancellationToken, Task> CreatePreviewPreparation()
     {
         int steps = TrialSteps;

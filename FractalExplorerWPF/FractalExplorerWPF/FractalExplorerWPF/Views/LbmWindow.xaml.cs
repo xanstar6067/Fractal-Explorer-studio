@@ -21,7 +21,10 @@ public partial class LbmWindow : Window
     private readonly WriteableBitmap _image = new(LbmSimulation.Width, LbmSimulation.Height, 96, 96, PixelFormats.Bgr32, null);
     private readonly int[] _pixels = new int[Count];
     private readonly List<(int X, int Y, int Radius, LbmTool Tool)> _strokes = [];
+    private readonly List<LbmState> _atlasHistory = [];
     private LbmSimulation _flow = null!;
+    private LbmExecution _execution = new();
+    private LbmBackend Backend => BackendBox.SelectedIndex == 0 ? LbmBackend.Gpu : LbmBackend.Cpu;
     private Task _pending = Task.CompletedTask;
     private bool _ready, _running = true, _visible = true, _closed;
     private Point? _last;
@@ -35,6 +38,7 @@ public partial class LbmWindow : Window
         Field.Source = _image;
         SceneBox.SelectedIndex = 0;
         _ready = true;
+        UpdateBackendHint();
         Restart();
         _timer.Tick += (_, _) =>
         {
@@ -42,13 +46,27 @@ public partial class LbmWindow : Window
                 _pending = AdvanceAsync((int)Batch.Value);
         };
         Loaded += (_, _) => _timer.Start();
-        Closed += (_, _) =>
+        Closed += async (_, _) =>
         {
             _closed = true;
             _timer.Stop();
             _closing.Cancel();
+            await _pending;
+            _execution.Dispose();
             _closing.Dispose();
         };
+    }
+
+    private void BackendChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_ready) UpdateBackendHint();
+    }
+
+    private void UpdateBackendHint()
+    {
+        BackendHint.Text = Backend == LbmBackend.Cpu ? "Расчёт на процессоре" :
+            _execution.DeviceName ?? "ГП подключится при следующем шаге";
+        BackendHint.ToolTip = BackendHint.Text;
     }
 
     private void Restart()
@@ -83,9 +101,10 @@ public partial class LbmWindow : Window
         float speed = (float)Speed.Value, viscosity = (float)Viscosity.Value;
         var token = _closing.Token;
         StepButton.IsEnabled = false;
+        var backend = Backend;
         try
         {
-            await Task.Run(() => flow.Advance(steps, speed, viscosity, token), token);
+            await Task.Run(() => _execution.Advance(flow, backend, steps, speed, viscosity, token), token);
             if (flow == _flow) _error = null;
         }
         catch (OperationCanceledException) when (_closed) { return; }
@@ -98,6 +117,14 @@ public partial class LbmWindow : Window
             }
         }
         if (_closed) return;
+        if (_execution.Failure is { } reason)
+        {
+            _execution = new();
+            BackendBox.SelectedIndex = 1;
+            BackendHint.Text = "ГП недоступен. Расчёт продолжен на ЦП.";
+            BackendHint.ToolTip = reason;
+        }
+        else if (backend == LbmBackend.Gpu && Backend == backend) UpdateBackendHint();
         Present();
         StepButton.IsEnabled = !_running;
     }
@@ -163,12 +190,14 @@ public partial class LbmWindow : Window
     private void LostStroke(object sender, MouseEventArgs e) => _last = null;
 
     internal LbmState CaptureState(string name) =>
-        _flow.Capture((float)Speed.Value, (float)Viscosity.Value, View) with { SaveName = name, Timestamp = DateTime.Now };
+        _flow.Capture((float)Speed.Value, (float)Viscosity.Value, View) with { Backend = Backend, SaveName = name, Timestamp = DateTime.Now };
 
     internal void LoadState(LbmState state)
     {
         _flow = new LbmSimulation(state);
         _ready = false;
+        BackendBox.SelectedIndex = state.Backend == LbmBackend.Gpu ? 0 : 1;
+        UpdateBackendHint();
         SceneBox.SelectedIndex = (int)state.Scene;
         ViewBox.SelectedIndex = (int)state.View;
         Speed.Value = state.Speed;
@@ -186,6 +215,42 @@ public partial class LbmWindow : Window
         try { await _pending; }
         finally { IsEnabled = true; }
         return !_closed;
+    }
+
+    private async void OpenAtlas(object sender, RoutedEventArgs e)
+    {
+        if (await CreateAtlasAsync() is { } atlas) atlas.ShowDialog();
+    }
+
+    internal async Task<LbmAtlasWindow?> CreateAtlasAsync()
+    {
+        if (!await FreezeAsync()) return null;
+        var previous = CaptureState("atlas");
+        var atlas = new LbmAtlasWindow(previous) { Owner = this };
+        atlas.ParametersApplied += async (_, _) =>
+        {
+            try
+            {
+                var result = await atlas.PrepareSelectionAsync();
+                if (_closed) return;
+                LoadState(result);
+                _atlasHistory.Add(previous);
+                if (_atlasHistory.Count > 4) _atlasHistory.RemoveAt(0);
+                AtlasUndoButton.IsEnabled = true;
+                atlas.Close();
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { Status.Text = $"Не удалось применить вариант LBM · {ex.Message}"; }
+        };
+        return atlas;
+    }
+
+    private async void UndoAtlas(object sender, RoutedEventArgs e)
+    {
+        if (_atlasHistory.Count == 0 || !await FreezeAsync()) return;
+        LoadState(_atlasHistory[^1]);
+        _atlasHistory.RemoveAt(_atlasHistory.Count - 1);
+        AtlasUndoButton.IsEnabled = _atlasHistory.Count > 0;
     }
 
     private async void Saves(object sender, RoutedEventArgs e)

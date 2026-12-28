@@ -25,6 +25,7 @@ public sealed class Direct3DDeviceHost
     public SemaphoreSlim Gate { get; } = new(1, 1);
 
     public string AdapterName { get; private set; } = "";
+    internal bool IsSoftware { get; private set; }
 
     public ID3D11Device Device { get { EnsureCreated(); return _device!; } }
 
@@ -67,6 +68,7 @@ public sealed class Direct3DDeviceHost
                         [FeatureLevel.Level_11_0], out ID3D11Device? device, out ID3D11DeviceContext? context).Success)
                     continue;
                 _context = context;
+                IsSoftware = driver == DriverType.Warp;
                 AdapterName = driver == DriverType.Warp ? "Программный растеризатор WARP" : "Видеокарта по умолчанию";
                 Volatile.Write(ref _device, device);
                 break;

@@ -1,14 +1,76 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using FractalExplorerWPF.Controls;
 using System.IO;
 using System.Windows.Media.Imaging;
 using FractalExplorerWPF;
 using FractalExplorerWPF.Views;
 using FractalExplorerWPF.Core.Rendering;
+using FractalExplorerWPF.Core.Rendering3D;
 using FractalExplorerWPF.Models;
 using FractalExplorerWPF.Infrastructure;
 
 internal static partial class Program
 {
+    private static void InitializeLbmStyles()
+    {
+        var styles = new Uri("pack://application:,,,/FractalExplorerWPF;component/Theming/ThemeStyles.xaml");
+        if (!Application.Current.Resources.MergedDictionaries.Any(d => d.Source == styles))
+            Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = styles });
+        FractalExplorerWPF.Theming.ThemeManager.Initialize(Application.Current);
+    }
+
+    private static async Task VerifyLbmGpuAsync()
+    {
+        using var sandbox = DataSandbox.Create("lbm-gpu");
+        using var gpu = new LbmGpuEngine();
+        Console.WriteLine(gpu.DeviceName);
+        foreach (var scene in Enum.GetValues<LbmScene>())
+        {
+            var cpu = new LbmSimulation(scene, .09f);
+            cpu.Paint(90, 0, 4, LbmTool.Wall);
+            cpu.Paint(115, 107, 5, LbmTool.CoolDye);
+            var flow = new LbmSimulation(cpu.Capture(.09f, .012f, LbmView.Dye));
+            foreach (int steps in new[] { 1, 120 })
+            {
+                cpu.Advance(steps, .085f, .02f);
+                gpu.Advance(flow, steps, .085f, .02f, default);
+                var left = System.Runtime.InteropServices.MemoryMarshal.Cast<LbmSimulation.Site, float>(cpu.Sites.AsSpan());
+                var right = System.Runtime.InteropServices.MemoryMarshal.Cast<LbmSimulation.Site, float>(flow.Sites.AsSpan());
+                float max = 0;
+                for (int j = 0; j < left.Length; j++) max = Math.Max(max, Math.Abs(left[j] - right[j]));
+                Console.WriteLine($"{scene} {flow.Step}: {max:G4}");
+                Check(max < .0001 && cpu.Step == flow.Step && cpu.Walls.SequenceEqual(flow.Walls), "GPU field mismatch");
+            }
+        }
+        var state = new LbmSimulation(LbmScene.Pair, .09f).Capture(.09f, .012f, LbmView.Dye) with { Backend = LbmBackend.Gpu };
+        InitializeLbmStyles();
+        var window = new LbmWindow();
+        try
+        {
+            window.LoadState(state);
+            window.BackendBox.SelectedIndex = 1;
+            Check(window.CaptureState("").Field.SequenceEqual(state.Field), "Switch changed field");
+            window.BackendBox.SelectedIndex = 0;
+            window.StepButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            for (int k = 0; k < 500 && !window.StepButton.IsEnabled; k++) await Task.Delay(10);
+            var result = window.CaptureState("");
+            Check(result.Step == 1 && result.Backend == LbmBackend.Gpu, "GPU step or fallback");
+            await VerifyLbmAtlasAsync(window, result);
+            window.BackendBox.SelectedIndex = 1;
+            var expected = new LbmSimulation(result);
+            expected.Advance(1, result.Speed, result.Viscosity);
+            window.StepButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            for (int k = 0; k < 500 && !window.StepButton.IsEnabled; k++) await Task.Delay(10);
+            var resumed = window.CaptureState("");
+            Check(resumed.Step == 2 && resumed.Backend == LbmBackend.Cpu &&
+                expected.Sites.SequenceEqual(new LbmSimulation(resumed).Sites), "GPU to CPU continuation");
+        }
+        finally { window.Close(); }
+        Console.WriteLine("LBM GPU OK");
+    }
+
     private static async Task VerifyLbmAsync(string? output)
     {
         using var sandbox = DataSandbox.Create("lbm");
@@ -53,23 +115,26 @@ internal static partial class Program
         int center = 50 * LbmSimulation.Width + 70;
         Check(flow.Solid(center) && flow.Read(center).X == 0 && flow.Read(center + 20).Dye > 0, "Brush");
         var state = flow.Capture(.065f, .04f, LbmView.Dye) with { SaveName = "LBM test", Timestamp = DateTime.Now };
+        using var fallback = new LbmExecution(() => throw new InvalidOperationException("No device"));
+        var recovered = new LbmSimulation(state);
+        fallback.Advance(recovered, LbmBackend.Gpu, 50, state.Speed, state.Viscosity, default);
         var store = new LbmSaveStore();
         var slot = store.Save(state);
         var restored = new LbmSimulation(store.LoadSlots().Slots.Single(s => s.FilePath == slot.FilePath).State);
         flow.Advance(50, state.Speed, state.Viscosity);
         restored.Advance(50, state.Speed, state.Viscosity);
+        Check(fallback.Failure != null && recovered.Step == restored.Step &&
+            recovered.Sites.SequenceEqual(restored.Sites), "CPU fallback lost field");
         Check(flow.Step == restored.Step && flow.Capture(.065f, .04f, LbmView.Dye).Field.SequenceEqual(
             restored.Capture(.065f, .04f, LbmView.Dye).Field), "Checkpoint mismatch");
         flow.Paint(70, 50, 5, LbmTool.Erase);
         Check(!flow.Solid(center), "Eraser");
-        var styles = new Uri("pack://application:,,,/FractalExplorerWPF;component/Theming/ThemeStyles.xaml");
-        if (!Application.Current.Resources.MergedDictionaries.Any(d => d.Source == styles))
-            Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = styles });
-        FractalExplorerWPF.Theming.ThemeManager.Initialize(Application.Current);
+        InitializeLbmStyles();
         var window = (LbmWindow)MainWindow.GetWindowFactory("Lbm")!();
         try
         {
             window.LoadState(state);
+            await VerifyLbmAtlasAsync(window, state);
             var captured = window.CaptureState("restored");
             Check(captured.Field.SequenceEqual(state.Field) && captured.Walls.SequenceEqual(state.Walls) &&
                 captured.Speed == state.Speed && captured.Viscosity == state.Viscosity && captured.View == state.View,
@@ -84,5 +149,73 @@ internal static partial class Program
         }
         finally { window.Close(); }
         Console.WriteLine("LBM OK");
+    }
+
+    private static async Task VerifyLbmAtlasAsync(LbmWindow window, LbmState start)
+    {
+        new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+        var atlas = await window.CreateAtlasAsync() ?? throw new InvalidOperationException();
+        try
+        {
+            var steps = (TextBox)atlas.FindName("TrialStepsBox");
+            Check(NumericInput.IsRegistered(steps), "Missing trial duration validation.");
+            steps.Text = "3";
+            await Build();
+            var tiles = atlas.TilesPanel.Children.OfType<Button>().ToArray();
+            Check(tiles.Length == 9 && tiles.All(tile => tile.IsEnabled), "Incomplete D2Q9 atlas.");
+            Click(tiles[0]);
+            var trial = await atlas.PrepareSelectionAsync();
+            var direct = new LbmSimulation(start);
+            using var execution = new LbmExecution();
+            execution.Advance(direct, start.Backend, 3, trial.Speed, trial.Viscosity, default);
+            Check(execution.Failure == null && trial.Backend == start.Backend, "Unexpected backend");
+            Check(trial.Speed != start.Speed && trial.Viscosity != start.Viscosity && trial.View == start.View &&
+                Same(trial, direct.Capture(trial.Speed, trial.Viscosity, start.View)), "D2Q9 trial mismatch.");
+            int[] pixels = new int[LbmSimulation.Count], expected = new int[LbmSimulation.Count];
+            ((BitmapSource)atlas.SelectedPreview.Source).CopyPixels(pixels, LbmSimulation.Width * 4, 0);
+            LbmRenderer.Draw(direct, trial.View, expected);
+            Check(pixels.SequenceEqual(expected), "D2Q9 preview mismatch.");
+
+            atlas.XAxisBox.SelectedIndex = 2;
+            atlas.GridSizeBox.SelectedIndex = 1;
+            atlas.MaxImaginaryBox.Text = trial.Viscosity.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            await Build();
+            Check(atlas.TilesPanel.Columns == 4, "Expected four distinct LBM views.");
+            var views = new HashSet<LbmView>();
+            foreach (var tile in atlas.TilesPanel.Children.OfType<Button>().Take(4))
+            {
+                Click(tile);
+                var result = await atlas.PrepareSelectionAsync();
+                Check(views.Add(result.View) && result.Field.SequenceEqual(trial.Field), "View changed the flow.");
+            }
+            steps.Text = "10000";
+            Check(!atlas.ApplyButton.IsEnabled, "Duration edit kept stale selection.");
+            var pending = atlas.PrepareSelectionAsync();
+            Click(atlas.CancelAtlasButton);
+            try { await pending; throw new InvalidOperationException("Trial cancellation failed."); }
+            catch (OperationCanceledException) { }
+            Check(Same(start, window.CaptureState("cancel")), "Cancelled trial mutated source.");
+
+            steps.Text = "3";
+            await Build();
+            Click((Button)atlas.TilesPanel.Children[0]);
+            bool closed = false;
+            atlas.Closed += (_, _) => closed = true;
+            Click(atlas.ApplyButton);
+            for (int i = 0; !closed && i < 500; i++) await Task.Delay(10);
+            Check(closed && Same(window.CaptureState("apply"), trial with { View = LbmView.Curl }) &&
+                window.StepButton.IsEnabled, "D2Q9 atlas transfer failed.");
+            Click(window.AtlasUndoButton);
+            Check(Same(start, window.CaptureState("undo")) && !window.AtlasUndoButton.IsEnabled,
+                "Undo lost walls, dye, step or parameters.");
+        }
+        finally { atlas.Close(); }
+
+        Task Build() => (Task)typeof(ParameterAtlasWindow).GetMethod("BuildAtlasAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(atlas, null)!;
+        static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        static bool Same(LbmState a, LbmState b) =>
+            a.Step == b.Step && a.Scene == b.Scene && a.Speed == b.Speed && a.Viscosity == b.Viscosity &&
+            a.View == b.View && a.Walls.SequenceEqual(b.Walls) && a.Field.SequenceEqual(b.Field);
     }
 }

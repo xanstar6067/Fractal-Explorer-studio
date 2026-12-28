@@ -866,7 +866,12 @@ internal static class Program
                     break;
                 }
                 case "Lbm":
-                    await CaptureAsync(() => new LbmWindow(), "lbm", 15000);
+                    if (await CaptureAsync(() => new LbmWindow(), "lbm", 15000) is LbmWindow lbm)
+                    {
+                        if (await lbm.CreateAtlasAsync() is { } atlas)
+                            await CaptureChildAsync(lbm, atlas, "lbm-atlas", 3000);
+                        SafeClose(lbm);
+                    }
                     return;
                 case "Sandpile":
                     await CaptureAsync(() => new SandpileWindow(), "sandpile", 15000);

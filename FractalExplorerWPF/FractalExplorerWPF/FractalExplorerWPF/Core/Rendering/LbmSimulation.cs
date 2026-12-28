@@ -3,6 +3,9 @@ using FractalExplorerWPF.Models;
 
 namespace FractalExplorerWPF.Core.Rendering;
 
+internal sealed class LbmInstabilityException() : InvalidOperationException(
+    "Поток потерял устойчивость. Уменьшите скорость, повысьте вязкость или освободите проход.");
+
 /// <summary>D2Q9 with single relaxation time, pull streaming and half-way bounce-back.</summary>
 public sealed class LbmSimulation
 {
@@ -15,7 +18,7 @@ public sealed class LbmSimulation
     public bool Solid(int i) => _walls[i] != 0;
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Site
+    internal struct Site
     {
         public float Rest, E, W, S, N, SE, NW, NE, SW, Dye;
 
@@ -94,6 +97,23 @@ public sealed class LbmSimulation
         }
     }
 
+    internal Site[] Sites => _field;
+    internal byte[] Walls => _walls;
+
+
+    internal void CommitGpuBatch(ReadOnlySpan<byte> bytes, int steps)
+    {
+        bytes.CopyTo(MemoryMarshal.AsBytes(_next.AsSpan()));
+        foreach (ref readonly var site in _next.AsSpan())
+        {
+            var (rho, u, v, dye) = site.Read();
+            if (!Stable(rho, u, v) || !(Math.Abs(dye) <= 1.001f))
+                throw new LbmInstabilityException();
+        }
+        (_field, _next) = (_next, _field);
+        Step += steps;
+    }
+
     private static bool InBuffer(int x) => x < Buffer || x >= Width - Buffer;
     private static bool Stable(float rho, float u, float v) =>
         rho is > .5f and < 1.5f && u * u + v * v < .16f;
@@ -122,6 +142,7 @@ public sealed class LbmSimulation
 
     public void Advance(int steps, float speed, float viscosity, CancellationToken token = default)
     {
+        if (steps > long.MaxValue - Step) throw new InvalidOperationException("Превышен предел счётчика шагов.");
         float omega = 1 / (.5f + 3 * viscosity);
         for (int k = 0; k < steps; k++)
         {
@@ -156,7 +177,7 @@ public sealed class LbmSimulation
                     b.SW = Solid(n + 1) ? a.NE : _field[n + 1].SW;
                     var (rho, u, v, _) = b.Read();
                     if (!Stable(rho, u, v))
-                        throw new InvalidOperationException("Поток потерял устойчивость. Уменьшите скорость, повысьте вязкость или освободите проход.");
+                        throw new LbmInstabilityException();
 
                     // Absorb outgoing waves by relaxing the macroscopic field near both ends.
                     if (InBuffer(x))

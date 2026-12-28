@@ -19,7 +19,7 @@
 
 `net10.0-windows`, nullable reference types, implicit usings. Framework reference на `Microsoft.WindowsDesktop.App.WindowsForms` нужна для ограниченной совместимости с Windows API.
 
-Единственная внешняя зависимость — NuGet-пакеты `Vortice.Direct3D11`, `Vortice.DXGI`, `Vortice.D3DCompiler` (обёртки Direct3D 11). Трёхмерные режимы и вычислительные шейдеры считаются на ГП (`Core/Rendering3D/`, общее устройство окна — `Direct3DDeviceHost.cs`); двумерные — на ЦП, кроме Тьюринга и Gray–Scott (ЦП или ГП) и Жюлиа с картой выбора C (ГП на малом зуме).
+Единственная внешняя зависимость — NuGet-пакеты `Vortice.Direct3D11`, `Vortice.DXGI`, `Vortice.D3DCompiler` (обёртки Direct3D 11). Трёхмерные режимы и вычислительные шейдеры считаются на ГП (`Core/Rendering3D/`, общее устройство окна — `Direct3DDeviceHost.cs`); двумерные — на ЦП, кроме Тьюринга, LBM и Gray–Scott (ЦП или ГП) и Жюлиа с картой выбора C (ГП на малом зуме).
 
 ## Структура WPF-проекта
 
@@ -87,7 +87,7 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 | `GrayScottWindow` | Gray–Scott 2D на ЦП/ГП с поиском узоров (`GRAY_SCOTT.md`). |
 | `IfsWindow` | IFS Барнсли/Хейуэя. |
 | `InverseCollatzTreeWindow` | Обратное дерево целочисленного Коллатца. |
-| `LbmWindow` | Гидродинамика LBM 2D на ЦП, D2Q9, препятствия и краситель (`LBM.md`, проверка `lbm`). |
+| `LbmWindow`, `LbmAtlasWindow` | Гидродинамика LBM 2D на ЦП/ГП, D2Q9, препятствия, краситель и атлас параметров (`LBM.md`, проверки `lbm`, `lbm-gpu`). |
 | `LSystemWindow` | L-системы и черепашья графика, генератор форм. |
 | `MandelbrotWindow` | 61 режим семейства Мандельброта и 61 — Жюлиа, гибриды; глубокий зум до 1e1000 (`FOLDED_*.md`, `PERPENDICULAR_FRACTALS.md`, `JULIA_GPU.md`). |
 | `MathematicalLaboratoryWindow` | Математические лаборатории (модульная арифметика, Паскаль, Рекаман, филлотаксис, мозаики, фрактал Раузи (`RAUZY.md`), складная мозаика спидронов (`SPIDRONS.md`, проверка `spidron`), спирали Дойла (`DOYLE_SPIRALS.md`, проверка `doyle`), суперформула Гилиса 2D (`SUPERFORMULA.md`, проверка `superformula`), критическая перколяция (`PERCOLATION.md`, панель `PercolationEditor`, проверка `percolation`), Вороной, узлы, Фурье, Хладни, бабочка Хофштадтера (`HOFSTADTER.md`) и др.). |
