@@ -4,6 +4,12 @@
         xmlns:theme="clr-namespace:FractalExplorerWPF.Theming"
         Title="Гидродинамика LBM" Width="1280" Height="760" MinWidth="860" MinHeight="540"
         WindowStartupLocation="CenterOwner" PreviewKeyDown="OnKey">
+    <Window.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="Margin" Value="0,4"/>
+        </Style>
+    </Window.Resources>
     <Grid Background="{DynamicResource Theme.BaseBackgroundBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="ControlsColumn" Width="320"/>
@@ -11,9 +17,9 @@
         </Grid.ColumnDefinitions>
         <Border x:Name="ControlsHost" Margin="10" Padding="14" CornerRadius="7"
                 Background="{DynamicResource Theme.PanelBackgroundBrush}" BorderBrush="{DynamicResource Theme.BorderBrush}" BorderThickness="1">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Top">
-                    <TextBlock Text="Гидродинамика LBM" FontWeight="SemiBold" FontSize="20"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <TextBlock Text="Гидродинамика LBM" FontWeight="SemiBold" FontSize="18"/>
                     <TextBlock Text="D2Q9   ·   216 × 108" Margin="0,4,0,8" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
                     <ComboBox x:Name="BackendBox" SelectedIndex="0" SelectionChanged="BackendChanged"
                               AutomationProperties.Name="Устройство расчёта LBM" ToolTip="Смена устройства сохраняет текущий поток">
@@ -29,70 +35,64 @@
                         <ComboBoxItem Content="Наклонная пластина"/>
                         <ComboBoxItem Content="Свободный поток"/>
                     </ComboBox>
-                    <UniformGrid Columns="3" Margin="0,8,0,8">
+                    <UniformGrid Columns="3" Margin="0,4">
                         <Button x:Name="RunButton" Content="Пауза" Click="ToggleRun"/>
-                        <Button x:Name="StepButton" Content="Шаг" Click="SingleStep" IsEnabled="False"/>
+                        <Button x:Name="StepButton" Margin="4" Content="Шаг" Click="SingleStep" IsEnabled="False"/>
                         <Button Content="Сброс" Click="Reset" ToolTip="Вернуть исходные препятствия и начать с нулевого шага"/>
                     </UniformGrid>
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Bottom">
                     <Button x:Name="AtlasButton" Content="Атлас параметров…" Click="OpenAtlas"/>
                     <Button x:Name="AtlasUndoButton" Content="Вернуть предыдущий" Click="UndoAtlas" IsEnabled="False"/>
+                    <GroupBox Header="Поток" Margin="0,8,0,0">
+                        <StackPanel Margin="8">
+                            <DockPanel>
+                                <TextBlock Text="Скорость на входе"/>
+                                <TextBlock HorizontalAlignment="Right" Text="{Binding Value, ElementName=Speed, StringFormat={}{0:F3}}"/>
+                            </DockPanel>
+                            <Slider x:Name="Speed" Minimum="0.01" Maximum="0.1" Value="0.09" TickFrequency="0.001" IsSnapToTickEnabled="True"/>
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock Text="Вязкость ν"/>
+                                <TextBlock HorizontalAlignment="Right" Text="{Binding Value, ElementName=Viscosity, StringFormat={}{0:F3}}"/>
+                            </DockPanel>
+                            <Slider x:Name="Viscosity" Minimum="0.01" Maximum="0.1" Value="0.012" TickFrequency="0.001" IsSnapToTickEnabled="True"/>
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock Text="Шагов за кадр"/>
+                                <TextBlock HorizontalAlignment="Right" Text="{Binding Value, ElementName=Batch}"/>
+                            </DockPanel>
+                            <Slider x:Name="Batch" Minimum="1" Maximum="30" Value="12" TickFrequency="1" IsSnapToTickEnabled="True"/>
+                        </StackPanel>
+                    </GroupBox>
+                    <GroupBox Header="Отображение" Margin="0,8,0,0">
+                        <StackPanel Margin="8">
+                            <ComboBox x:Name="ViewBox" SelectedIndex="0" SelectionChanged="ViewChanged">
+                                <ComboBoxItem Content="Завихренность"/>
+                                <ComboBoxItem Content="Модуль скорости"/>
+                                <ComboBoxItem Content="Отклонение давления"/>
+                                <ComboBoxItem Content="Краситель"/>
+                            </ComboBox>
+                            <TextBlock x:Name="Legend" TextWrapping="Wrap" Margin="0,7,0,0"/>
+                        </StackPanel>
+                    </GroupBox>
+                    <GroupBox Header="Кисть" Margin="0,8,0,0">
+                        <StackPanel Margin="8">
+                            <ComboBox x:Name="ToolBox" SelectedIndex="0" SelectionChanged="ToolChanged">
+                                <ComboBoxItem Content="Препятствие"/>
+                                <ComboBoxItem Content="Ластик"/>
+                                <ComboBoxItem Content="Краситель · тёплый"/>
+                                <ComboBoxItem Content="Краситель · холодный"/>
+                            </ComboBox>
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock Text="Радиус в клетках"/>
+                                <TextBlock HorizontalAlignment="Right" Text="{Binding Value, ElementName=Radius}"/>
+                            </DockPanel>
+                            <Slider x:Name="Radius" Minimum="0" Maximum="14" Value="3" TickFrequency="1" IsSnapToTickEnabled="True"/>
+                        </StackPanel>
+                    </GroupBox>
                     <Button Content="Менеджер сохранений" Click="Saves"/>
-                    <Button Content="Экспорт изображения" Click="Export"/>
+                    <Button Content="Сохранить изображение" Click="Export"/>
+                    <TextBlock Text="Поток идёт слева направо. По вертикали поле замкнуто. По 8 клеток с краёв отведено для входа и выхода."
+                               TextWrapping="Wrap" Margin="0,10" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
                 </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel>
-                        <GroupBox Header="Поток">
-                            <StackPanel Margin="8">
-                                <DockPanel>
-                                    <TextBlock Text="Скорость на входе"/>
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding Value, ElementName=Speed, StringFormat={}{0:F3}}"/>
-                                </DockPanel>
-                                <Slider x:Name="Speed" Minimum="0.01" Maximum="0.1" Value="0.09" TickFrequency="0.001" IsSnapToTickEnabled="True"/>
-                                <DockPanel Margin="0,8,0,0">
-                                    <TextBlock Text="Вязкость ν"/>
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding Value, ElementName=Viscosity, StringFormat={}{0:F3}}"/>
-                                </DockPanel>
-                                <Slider x:Name="Viscosity" Minimum="0.01" Maximum="0.1" Value="0.012" TickFrequency="0.001" IsSnapToTickEnabled="True"/>
-                                <DockPanel Margin="0,8,0,0">
-                                    <TextBlock Text="Шагов за кадр"/>
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding Value, ElementName=Batch}"/>
-                                </DockPanel>
-                                <Slider x:Name="Batch" Minimum="1" Maximum="30" Value="12" TickFrequency="1" IsSnapToTickEnabled="True"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Отображение" Margin="0,8,0,0">
-                            <StackPanel Margin="8">
-                                <ComboBox x:Name="ViewBox" SelectedIndex="0" SelectionChanged="ViewChanged">
-                                    <ComboBoxItem Content="Завихренность"/>
-                                    <ComboBoxItem Content="Модуль скорости"/>
-                                    <ComboBoxItem Content="Отклонение давления"/>
-                                    <ComboBoxItem Content="Краситель"/>
-                                </ComboBox>
-                                <TextBlock x:Name="Legend" TextWrapping="Wrap" Margin="0,7,0,0"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <GroupBox Header="Кисть" Margin="0,8,0,0">
-                            <StackPanel Margin="8">
-                                <ComboBox x:Name="ToolBox" SelectedIndex="0" SelectionChanged="ToolChanged">
-                                    <ComboBoxItem Content="Препятствие"/>
-                                    <ComboBoxItem Content="Ластик"/>
-                                    <ComboBoxItem Content="Краситель · тёплый"/>
-                                    <ComboBoxItem Content="Краситель · холодный"/>
-                                </ComboBox>
-                                <DockPanel Margin="0,8,0,0">
-                                    <TextBlock Text="Радиус в клетках"/>
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding Value, ElementName=Radius}"/>
-                                </DockPanel>
-                                <Slider x:Name="Radius" Minimum="0" Maximum="14" Value="3" TickFrequency="1" IsSnapToTickEnabled="True"/>
-                            </StackPanel>
-                        </GroupBox>
-                        <TextBlock Text="Поток идёт слева направо. По вертикали поле замкнуто. По 8 клеток с краёв отведено для входа и выхода."
-                                   TextWrapping="Wrap" Margin="0,10" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
-                    </StackPanel>
-                </ScrollViewer>
-            </DockPanel>
+            </ScrollViewer>
         </Border>
         <Border Grid.Column="1" Background="#080F20" Margin="0,10,10,10" CornerRadius="7" theme:ThemeContract.IgnoreAudit="True">
             <Grid>
