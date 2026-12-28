@@ -15,7 +15,7 @@ internal static class SchrodingerLaboratory
         simulation.Calculate(state, token, progress);
         int n = simulation.Size;
         double radius = simulation.Radius;
-        var colors = Colorize(state, simulation);
+        var colors = Colorize(state, simulation, token);
 
         // Аффинное отображение холста. Интерполируем уже окрашенные узлы, чтобы
         // переход фазы через ±π не давал ложной полосы.
@@ -53,7 +53,7 @@ internal static class SchrodingerLaboratory
     private static byte Blend(byte a, byte b, byte c, byte d, double x, double y) =>
         (byte)Math.Round((a + (b - a) * x) * (1 - y) + (c + (d - c) * x) * y);
 
-    private static Color[] Colorize(MathematicalLaboratoryState state, SchrodingerSimulation simulation)
+    private static Color[] Colorize(MathematicalLaboratoryState state, SchrodingerSimulation simulation, CancellationToken token)
     {
         var wave = simulation.Wave;
         var potential = simulation.Potential;
@@ -63,6 +63,7 @@ internal static class SchrodingerLaboratory
         double scale = 1 / Math.Sqrt(simulation.Peak);
         for (int i = 0; i < wave.Length; i++)
         {
+            if ((i & 16383) == 0) token.ThrowIfCancellationRequested();
             double re = wave[i].Real * scale, im = wave[i].Imaginary * scale;
             double density = re * re + im * im;
             double brightness = state.Filled ? Math.Log(1 + 100 * density) / Math.Log(101) : density;

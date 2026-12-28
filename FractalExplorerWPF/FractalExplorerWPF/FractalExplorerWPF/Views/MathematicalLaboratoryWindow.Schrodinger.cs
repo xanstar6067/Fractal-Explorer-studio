@@ -18,13 +18,13 @@ public partial class MathematicalLaboratoryWindow
             WaveProbe.Visibility = Visibility.Collapsed;
             return;
         }
-        int radius = _wave.Radius;
-        int x = (int)Math.Round(radius * point.X), y = (int)Math.Round(radius * point.Y);
-        int i = (y + radius) * _wave.Size + x + radius;
+        double radius = _wave.Radius;
+        int x = (int)Math.Round(radius * (point.X + 1)), y = (int)Math.Round(radius * (point.Y + 1));
+        int i = y * _wave.Size + x;
         var z = _wave.Wave[i];
         double density = z.Real * z.Real + z.Imaginary * z.Imaginary;
         string phase = density > 0 ? $"{z.Phase:F3} рад" : "—";
-        WaveProbeText.Text = $"x = {x * _wave.Spacing:G5}    y = {y * _wave.Spacing:G5}    V = {_wave.Potential[i]:G4}\n|ψ|² = {density:G5}    arg ψ = {phase}";
+        WaveProbeText.Text = $"x = {(x - radius) * _wave.Spacing:G5}    y = {(y - radius) * _wave.Spacing:G5}    V = {_wave.Potential[i]:G4}\n|ψ|² = {density:G5}    arg ψ = {phase}";
         WaveProbe.VerticalAlignment = cursor.Y > CanvasHost.ActualHeight * .75
             ? VerticalAlignment.Top : VerticalAlignment.Bottom;
         WaveProbe.Visibility = Visibility.Visible;

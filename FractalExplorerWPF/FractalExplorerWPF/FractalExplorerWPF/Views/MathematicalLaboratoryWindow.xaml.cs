@@ -590,7 +590,7 @@ public partial class MathematicalLaboratoryWindow : Window
         {
             state = CaptureState("preview");
             if (advanceWave && state.Schrodinger is { } wave)
-                state.Schrodinger = wave with { Step = Math.Min(wave.Step + 3, SchrodingerSimulation.LastStep) };
+                state.Schrodinger = wave with { Step = Math.Min(wave.Step + wave.StepsPerFrame, SchrodingerSimulation.LastStep) };
         }
         catch (Exception exception)
         {

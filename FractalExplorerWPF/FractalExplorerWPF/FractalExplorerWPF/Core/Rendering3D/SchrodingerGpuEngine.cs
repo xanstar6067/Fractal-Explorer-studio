@@ -16,6 +16,7 @@ internal sealed class SchrodingerGpuEngine : IDisposable
     private readonly GpuStructuredBuffer _field, _scratch, _phase, _factors;
     private readonly ID3D11ComputeShader _solveX, _solveY;
     private readonly ID3D11Buffer _staging;
+    private readonly ID3D11Query _completion;
     private readonly float[] _transfer;
     internal string AdapterName => _host.AdapterName;
 
@@ -41,6 +42,7 @@ internal sealed class SchrodingerGpuEngine : IDisposable
             var factors = Factorize(size, off);
             _factors = new(device, factors.Length, 16);
             _host.Context.UpdateSubresource(factors, _factors.Buffer);
+            _completion = device.CreateQuery(new QueryDescription(QueryType.Event, QueryFlags.None));
             _staging = device.CreateBuffer(new BufferDescription { ByteWidth = (uint)(count * 8),
                 Usage = ResourceUsage.Staging, CPUAccessFlags = CpuAccessFlags.Read });
         }
@@ -102,7 +104,12 @@ internal sealed class SchrodingerGpuEngine : IDisposable
             token.ThrowIfCancellationRequested();
             Pass(_solveX, _field, _scratch);
             Pass(_solveY, _scratch, _field);
-            if ((i + 1) % 8 == 0) report(i + 1);
+            // Ограничиваем очередь, чтобы отмена не оставляла сотни шагов в драйвере.
+            if ((i + 1) % 8 == 0 || i + 1 == steps)
+            {
+                WaitForBatch(token);
+                report(i + 1);
+            }
         }
         context.CopyResource(_staging, _field.Buffer);
         var mapped = context.Map(_staging, MapMode.Read);
@@ -122,8 +129,27 @@ internal sealed class SchrodingerGpuEngine : IDisposable
         }
     }
 
+    private void WaitForBatch(CancellationToken token)
+    {
+        var context = _host.Context;
+        context.End(_completion);
+        context.Flush();
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            var result = context.GetData(_completion, IntPtr.Zero, 0, AsyncGetDataFlags.None);
+            result.CheckError();
+            if (result.Code == 0) return;
+            if (timer.Elapsed.TotalSeconds > 15)
+                throw new TimeoutException("Видеокарта не завершила расчёт. Уменьшите сетку или выберите ЦП.");
+            Thread.Sleep(1);
+        }
+    }
+
     public void Dispose()
     {
+        _completion?.Dispose();
         _staging?.Dispose();
         _factors?.Dispose();
         _phase?.Dispose();

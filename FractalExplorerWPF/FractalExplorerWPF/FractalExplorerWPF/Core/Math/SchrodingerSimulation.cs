@@ -8,7 +8,7 @@ namespace FractalExplorerWPF.Core.Quantum;
 public sealed class SchrodingerSimulation : IDisposable
 {
     internal int Size { get; private set; }
-    internal int Radius => Size / 2;
+    internal double Radius => (Size - 1) / 2.0;
     internal double Spacing => 72.0 / Radius;
     internal const int LastStep = 400;
     internal const double Dt = .6;
@@ -44,7 +44,6 @@ public sealed class SchrodingerSimulation : IDisposable
     {
         Size = size;
         _wave = new Complex[Count];
-        _scratch = new Complex[Count];
         _halfPhase = new Complex[Count];
         _potential = new double[Count];
         _inverse = new Complex[Size];
@@ -65,6 +64,7 @@ public sealed class SchrodingerSimulation : IDisposable
             state.TertiaryValue, state.Parameter, settings.Height, state.AnchorX, state.AnchorY, settings.GridSize, settings.UseGpu);
         if (!SchrodingerSettings.GridSizes.Contains(settings.GridSize) ||
             !Enum.IsDefined(experiment.Shape) || !Enum.IsDefined(settings.Display) ||
+            settings.StepsPerFrame is < 1 or > SchrodingerSettings.MaxStepsPerFrame ||
             settings.Step is < 0 or > LastStep || experiment.Sigma is < 3 or > 22 ||
             experiment.Width is < 1 or > 21 || experiment.Angle is < -180 or > 180 ||
             !(experiment.K >= 0 && experiment.K <= 1.6 && experiment.Height >= 0 && experiment.Height <= 3 &&
@@ -76,7 +76,9 @@ public sealed class SchrodingerSimulation : IDisposable
             _experiment = null;
             if (Size != experiment.Size || !experiment.UseGpu) Dispose();
             if (Size != experiment.Size) Resize(experiment.Size);
-            Initialize(experiment);
+            if (experiment.UseGpu) _scratch = [];
+            else if (_scratch.Length != Count) _scratch = new Complex[Count];
+            Initialize(experiment, token);
             if (experiment.UseGpu)
             {
                 _gpu ??= new SchrodingerGpuEngine(Size, _offDiagonal);
@@ -96,7 +98,7 @@ public sealed class SchrodingerSimulation : IDisposable
             }
             catch
             {
-                // ×àñòè÷íî âûïîëíåííàÿ î÷åðåäü ÃÏ óæå íå ñîîòâåòñòâóåò ñíèìêó íà ÖÏ.
+                // Ð§Ð°ÑÑ‚Ð¸Ñ‡Ð½Ð¾ Ð²Ñ‹Ð¿Ð¾Ð»Ð½ÐµÐ½Ð½Ð°Ñ Ð¾Ñ‡ÐµÑ€ÐµÐ´ÑŒ Ð“ÐŸ ÑƒÐ¶Ðµ Ð½Ðµ ÑÐ¾Ð¾Ñ‚Ð²ÐµÑ‚ÑÑ‚Ð²ÑƒÐµÑ‚ ÑÐ½Ð¸Ð¼ÐºÑƒ Ð½Ð° Ð¦ÐŸ.
                 Dispose();
                 throw;
             }
@@ -112,20 +114,21 @@ public sealed class SchrodingerSimulation : IDisposable
             if ((Step - start) % 8 == 0) Report(Step - start);
         }
         token.ThrowIfCancellationRequested();
-        Measure();
+        Measure(token);
     }
 
-    private void Initialize(Experiment p)
+    private void Initialize(Experiment p, CancellationToken token)
     {
         // ÐŸÑ€Ð¸ Ñ‡Ñ‘Ñ‚Ð½Ð¾Ð¹ ÑˆÐ¸Ñ€Ð¸Ð½Ðµ ÑÐµÑ€ÐµÐ´Ð¸Ð½Ð° Ð¿Ð¾Ð»Ð¾ÑÑ‹ Ð»ÐµÐ¶Ð¸Ñ‚ Ð¼ÐµÐ¶Ð´Ñƒ ÑÐ¾ÑÐµÐ´Ð½Ð¸Ð¼Ð¸ ÑƒÐ·Ð»Ð°Ð¼Ð¸.
         bool InStrip(double coordinate) => coordinate >= -p.Width / 2.0 && coordinate < p.Width / 2.0;
         var (sin, cos) = Math.SinCos(p.Angle * Math.PI / 180);
         double norm = 0;
         int i = 0;
-        for (int row = -Radius; row <= Radius; row++)
-        for (int col = -Radius; col <= Radius; col++, i++)
+        for (int row = 0; row < Size; row++)
+        for (int col = 0; col < Size; col++, i++)
         {
-            double x = col * Spacing, y = row * Spacing;
+            if (col == 0) token.ThrowIfCancellationRequested();
+            double x = (col - Radius) * Spacing, y = (row - Radius) * Spacing;
             double dx = x - 72 * p.X, dy = y - 72 * p.Y;
             double amplitude = Math.Exp(-(dx * dx + dy * dy) / (4 * p.Sigma * p.Sigma));
             _wave[i] = Complex.FromPolarCoordinates(amplitude, p.K * (dx * cos + dy * sin));
@@ -174,12 +177,13 @@ public sealed class SchrodingerSimulation : IDisposable
         }
     }
 
-    private void Measure()
+    private void Measure(CancellationToken token)
     {
         double norm = 0, right = 0, mx = 0, my = 0, peak = 0;
         for (int i = 0; i < Count; i++)
         {
-            int x = i % Size - Radius, y = i / Size - Radius;
+            if ((i & 16383) == 0) token.ThrowIfCancellationRequested();
+            double x = i % Size - Radius, y = i / Size - Radius;
             Complex z = _wave[i];
             double density = z.Real * z.Real + z.Imaginary * z.Imaginary;
             norm += density;

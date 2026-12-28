@@ -32,9 +32,10 @@ public enum MathematicalLaboratoryKind
 public enum QuantumPotential { Free, Barrier, SingleSlit, DoubleSlit, Disk, Oscillator }
 public enum WaveDisplay { Density, Phase, Real, Imaginary }
 public sealed record SchrodingerSettings(int Step, double Height, WaveDisplay Display,
-    int GridSize = 145, bool UseGpu = false)
+    int GridSize = 145, bool UseGpu = false, int StepsPerFrame = 3)
 {
-    internal static IReadOnlyList<int> GridSizes { get; } = [97, 145, 217, 289, 433];
+    internal const int MaxStepsPerFrame = 400;
+    internal static IReadOnlyList<int> GridSizes { get; } = [97, 145, 217, 289, 433, 512, 1024, 1536, 2048];
 }
 
 public readonly record struct LaboratoryPoint(double X, double Y);

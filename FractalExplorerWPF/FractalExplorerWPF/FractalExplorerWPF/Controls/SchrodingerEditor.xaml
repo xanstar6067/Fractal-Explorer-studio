@@ -33,6 +33,13 @@
         </ComboBox>
         <TextBlock x:Name="Legend" TextWrapping="Wrap" Margin="0,4,0,8"
                    Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+        <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="116"/></Grid.ColumnDefinitions>
+            <TextBlock Text="Шагов за кадр" VerticalAlignment="Center"/>
+            <TextBox x:Name="StepsPerFrameBox" Grid.Column="1" controls:NumericSpinner.IsEnabled="True"
+                     ToolTip="Число шагов между кадрами при воспроизведении"
+                     AutomationProperties.Name="Шагов за кадр" TextChanged="SettingsChanged"/>
+        </Grid>
         <DockPanel>
             <TextBlock x:Name="StepLabel" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
             <TextBlock x:Name="TimeLabel" FontWeight="SemiBold"/>

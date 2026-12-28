@@ -21,8 +21,11 @@ public partial class SchrodingerEditor : UserControl
         Timeline.Maximum = SchrodingerSimulation.LastStep;
     }
 
-    internal void RegisterInput(FrameworkElement scope) =>
+    internal void RegisterInput(FrameworkElement scope)
+    {
         NumericInput.Real(scope, HeightBox, "Потенциал V₀", 0, 3, active: () => HeightBox.IsEnabled);
+        NumericInput.Integer(scope, StepsPerFrameBox, "Шагов за кадр", 1, SchrodingerSettings.MaxStepsPerFrame);
+    }
 
     internal void Load(SchrodingerSettings settings)
     {
@@ -32,6 +35,7 @@ public partial class SchrodingerEditor : UserControl
         BackendBox.SelectedIndex = settings.UseGpu ? 1 : 0;
         HeightBox.Text = settings.Height.ToString("R", CultureInfo.InvariantCulture);
         DisplayBox.SelectedIndex = (int)settings.Display;
+        StepsPerFrameBox.Text = settings.StepsPerFrame.ToString(CultureInfo.InvariantCulture);
         SetStep(settings.Step);
         ClearStatistics();
     }
@@ -40,7 +44,8 @@ public partial class SchrodingerEditor : UserControl
     {
         double height = PanelFields.ReadDouble(HeightBox, "Потенциал V₀", 0, 3);
         return new(Step, height, (WaveDisplay)DisplayBox.SelectedIndex,
-            SchrodingerSettings.GridSizes[GridSizeBox.SelectedIndex], BackendBox.SelectedIndex == 1);
+            SchrodingerSettings.GridSizes[GridSizeBox.SelectedIndex], BackendBox.SelectedIndex == 1,
+            PanelFields.ReadInt(StepsPerFrameBox, "Шагов за кадр", 1, SchrodingerSettings.MaxStepsPerFrame));
     }
 
     internal void UpdateControls(QuantumPotential shape, bool playing)

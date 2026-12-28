@@ -99,9 +99,9 @@ internal static partial class Program
             var trial = state.Clone();
             trial.SecondaryValue = 17;
             trial.Mode = (int)QuantumPotential.Oscillator;
-            trial.Schrodinger = defaults with { GridSize = n, Step = n == 145 ? 400 : 21 };
+            trial.Schrodinger = defaults with { GridSize = n, Step = n == 145 ? 400 : n >= 512 ? 9 : 21 };
             simulation.Calculate(trial, default);
-            Check(simulation.Size == n && simulation.Spacing * simulation.Radius == 72 &&
+            Check(simulation.Size == n && Math.Abs(simulation.Spacing * simulation.Radius - 72) < 1e-12 &&
                 Math.Abs(simulation.Probability - 1) < 1e-10, "Grid geometry and normalization.");
             trial.Schrodinger = trial.Schrodinger with { UseGpu = true };
             gpu.Calculate(trial, default);
@@ -118,6 +118,12 @@ internal static partial class Program
             trial.Schrodinger = target;
             gpu.Calculate(trial, default);
             Check(gpu.Wave.SequenceEqual(field), "GPU rewind and replay.");
+            if (n == 2048)
+            {
+                var bitmap = await MathematicalLaboratoryRenderer.RenderBitmapAsync(trial, 256, 256,
+                    default, simulation: gpu);
+                Check(Pixels(bitmap).Distinct().Count() > 16, "Render the full 2048² field.");
+            }
         }
         Check(SchrodingerGpuEngine.Entries.All(e => File.Exists(AppPaths.GetShaderCacheFile(e.Key))),
             "Both passes use the disk cache.");
@@ -128,7 +134,7 @@ internal static partial class Program
         state.Rotation = 19;
         state.SecondaryValue = -23;
         state.Parameter = .8111111111111111;
-        state.Schrodinger = new(53, .525, WaveDisplay.Phase, 217, true);
+        state.Schrodinger = new(53, .525, WaveDisplay.Phase, 217, true, 11);
         var store = new MathematicalLaboratorySaveStore(kind);
         store.Save(state);
         EnsureWindowThemeStyles();
@@ -169,15 +175,19 @@ internal static partial class Program
                 image.Render(content);
                 WriteLSystemPng(Path.Combine(output, "window.png"), image);
             }
+            editor.StepsPerFrameBox.Text = "999";
+            NumericInput.CommitAll(window);
+            Check(editor.Read().StepsPerFrame == SchrodingerSettings.MaxStepsPerFrame, "Clamp steps per frame.");
+            editor.StepsPerFrameBox.Text = "7";
             editor.PlayButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await (Task)typeof(MathematicalLaboratoryWindow).GetMethod("RenderFrameAsync", flags)!.Invoke(window, [true])!;
-            Check(editor.Step == defaults.Step + 3, "Playback publishes the next frame and time together.");
+            Check(editor.Step == defaults.Step + 7, "Playback publishes the next frame and time together.");
             editor.PlayButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(!window.CaptureState("pause").Animate, "Pause at the published step.");
             editor.BackendBox.SelectedIndex = 1;
             editor.GridSizeBox.SelectedIndex = 3;
             await (Task)typeof(MathematicalLaboratoryWindow).GetMethod("RenderAsync", flags)!.Invoke(window, null)!;
-            Check(editor.Read() == defaults with { UseGpu = true, GridSize = 289, Step = defaults.Step + 3 } &&
+            Check(editor.Read() == defaults with { UseGpu = true, GridSize = 289, Step = defaults.Step + 7, StepsPerFrame = 7 } &&
                 editor.Statistics.Text.Contains("P(x > 0)"), "Switch device and grid at the current time.");
         }
         finally { window.Close(); }
