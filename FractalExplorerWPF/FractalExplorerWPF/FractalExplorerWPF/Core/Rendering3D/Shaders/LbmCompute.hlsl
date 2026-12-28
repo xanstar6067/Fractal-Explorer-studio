@@ -47,7 +47,7 @@ void Evolve(uint3 id : SV_DispatchThreadID)
     if (x == 0 || x == width-1)
     {
         collide(b, 1, speed, 0, 1);
-        int dy = int(y) - int(height/2);
+        int dy = int((2*y+1)*108 / width) - 54;
         b.dye = x == 0 ? (abs(dy) % 18 < 5 ? sign(dy) : 0) : field[i-1].dye;
         nextField[i] = b;
         return;
@@ -73,7 +73,8 @@ void Evolve(uint3 id : SV_DispatchThreadID)
         nextField[i] = a;
         return;
     }
-    float t = saturate(1 - min(x, width-1-x) / 8.0);
+    float dampingWidth = (width + 13u) / 27u;
+    float t = saturate(1 - min(x, width-1-x) / dampingWidth);
     float strength = .35*t*t;
     rho += strength*(1-rho);
     u += strength*(speed-u);

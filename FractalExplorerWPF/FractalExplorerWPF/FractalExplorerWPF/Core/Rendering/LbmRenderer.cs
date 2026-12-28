@@ -1,7 +1,7 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using FractalExplorerWPF.Models;
-using static FractalExplorerWPF.Core.Rendering.LbmSimulation;
+
 
 namespace FractalExplorerWPF.Core.Rendering;
 
@@ -26,11 +26,17 @@ public static class LbmRenderer
         return ramp;
     }
 
-    public static void Draw(LbmSimulation sim, LbmView view, int[] pixels)
+    public static void Draw(LbmSimulation sim, LbmView view, int[] pixels) => Draw(sim, view, pixels, sim.Width);
+
+    internal static void Draw(LbmSimulation sim, LbmView view, int[] pixels, int width)
     {
-        for (int i = 0; i < Count; i++)
+        double scale = (double)sim.Width / width;
+        for (int y = 0; y < width / 2; y++)
+        for (int x = 0; x < width; x++)
         {
-            if (sim.Solid(i)) { pixels[i] = 0xf3f6ff; continue; }
+            int i = (int)((y + .5) * scale) * sim.Width + (int)((x + .5) * scale);
+            int output = y * width + x;
+            if (sim.Solid(i)) { pixels[output] = 0xf3f6ff; continue; }
             var (rho, u, v, dye) = sim.Read(i);
             float value = view switch
             {
@@ -39,15 +45,15 @@ public static class LbmRenderer
                 LbmView.Dye => .5f + .5f * MathF.CopySign(MathF.Sqrt(Math.Abs(dye)), dye),
                 _ => .5f + Curl(sim, i) * 50
             };
-            pixels[i] = (view == LbmView.Speed ? Sequential : Diverging)[Math.Clamp((int)(value * 1024), 0, 1024)];
+            pixels[output] = (view == LbmView.Speed ? Sequential : Diverging)[Math.Clamp((int)(value * 1024), 0, 1024)];
         }
     }
 
     private static float Curl(LbmSimulation sim, int i)
     {
-        if (i % Width is 0 or Width - 1) return 0;
+        if (i % sim.Width == 0 || i % sim.Width == sim.Width - 1) return 0;
         return .5f * (sim.Read(i + 1).Y - sim.Read(i - 1).Y
-            - sim.Read((i + Width) % Count).X + sim.Read((i + Count - Width) % Count).X);
+            - sim.Read((i + sim.Width) % sim.Count).X + sim.Read((i + sim.Count - sim.Width) % sim.Count).X);
     }
 
     public static Task<BitmapSource> RenderAsync(LbmState state, int width, int height, CancellationToken token,
@@ -64,17 +70,17 @@ public static class LbmRenderer
     public static BitmapSource Render(LbmSimulation sim, LbmView view, int width, int height,
         CancellationToken token, IProgress<int>? progress = null, bool crop = false)
     {
-        int[] field = new int[Count], result = new int[checked(width * height)];
+        int[] field = new int[sim.Count], result = new int[checked(width * height)];
         Draw(sim, view, field);
-        double scale = crop ? (double)height / Height : Math.Min((double)width / Width, (double)height / Height);
+        double scale = crop ? (double)height / sim.Height : Math.Min((double)width / sim.Width, (double)height / sim.Height);
         for (int y = 0; y < height; y++)
         {
             token.ThrowIfCancellationRequested();
-            int row = (int)Math.Floor((y + .5 - height / 2.0) / scale + Height / 2);
+            int row = (int)Math.Floor((y + .5 - height / 2.0) / scale + sim.Height / 2.0);
             for (int x = 0; x < width; x++)
             {
-                int col = (int)Math.Floor((x + .5 - width / 2.0) / scale + (crop ? 74 : Width / 2));
-                result[y * width + x] = (uint)row < Height && (uint)col < Width ? field[row * Width + col] : 0x080f20;
+                int col = (int)Math.Floor((x + .5 - width / 2.0) / scale + (crop ? 74 : sim.Width / 2));
+                result[y * width + x] = (uint)row < sim.Height && (uint)col < sim.Width ? field[row * sim.Width + col] : 0x080f20;
             }
             if ((y & 31) == 0) progress?.Report(100 * y / height);
         }

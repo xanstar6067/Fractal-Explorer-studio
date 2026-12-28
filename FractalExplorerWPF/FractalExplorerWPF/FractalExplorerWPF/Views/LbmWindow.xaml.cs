@@ -9,7 +9,7 @@ using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Core.Rendering;
 using FractalExplorerWPF.Infrastructure;
 using FractalExplorerWPF.Models;
-using static FractalExplorerWPF.Core.Rendering.LbmSimulation;
+using System.Globalization;
 
 namespace FractalExplorerWPF.Views;
 
@@ -18,8 +18,8 @@ public partial class LbmWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly FullscreenToggle _fullscreen = new();
     private readonly CancellationTokenSource _closing = new();
-    private readonly WriteableBitmap _image = new(LbmSimulation.Width, LbmSimulation.Height, 96, 96, PixelFormats.Bgr32, null);
-    private readonly int[] _pixels = new int[Count];
+    private WriteableBitmap _image = null!;
+    private int[] _pixels = [];
     private readonly List<(int X, int Y, int Radius, LbmTool Tool)> _strokes = [];
     private readonly List<LbmState> _atlasHistory = [];
     private LbmSimulation _flow = null!;
@@ -35,7 +35,8 @@ public partial class LbmWindow : Window
     public LbmWindow()
     {
         InitializeComponent();
-        Field.Source = _image;
+        GridSizeBox.Text = LbmState.DefaultWidth.ToString(CultureInfo.InvariantCulture);
+        NumericInput.Integer(this, GridSizeBox, "Ширина сетки", LbmState.MinWidth, LbmState.MaxWidth, step: 2);
         SceneBox.SelectedIndex = 0;
         _ready = true;
         UpdateBackendHint();
@@ -71,10 +72,58 @@ public partial class LbmWindow : Window
 
     private void Restart()
     {
-        _flow = new LbmSimulation((LbmScene)SceneBox.SelectedIndex, (float)Speed.Value);
+        InstallFlow(new LbmSimulation((LbmScene)SceneBox.SelectedIndex, (float)Speed.Value, _flow?.Width ?? LbmState.DefaultWidth));
+        Present();
+    }
+
+    private void InstallFlow(LbmSimulation flow)
+    {
+        if (_image?.PixelWidth != flow.Width)
+        {
+            var image = new WriteableBitmap(flow.Width, flow.Height, 96, 96, PixelFormats.Bgr32, null);
+            _pixels = new int[flow.Count];
+            _image = image;
+            Field.Width = flow.Width;
+            Field.Height = flow.Height;
+            Field.Source = image;
+            GridInfo.Text = $"D2Q9   ·   {flow.Width} × {flow.Height}";
+            BoundaryHint.Text = $"Поток идёт слева направо. По вертикали поле замкнуто. Ширина зоны входа и выхода — {flow.Buffer} кл. с каждой стороны.";
+        }
+        GridSizeBox.Text = flow.Width.ToString(CultureInfo.InvariantCulture);
+        _flow = flow;
+        _last = null;
         _strokes.Clear();
         _error = null;
-        Present();
+    }
+
+    private async void ApplyGrid(object sender, RoutedEventArgs e)
+    {
+        NumericInput.CommitAll(this);
+        int width = int.Parse(GridSizeBox.Text, CultureInfo.InvariantCulture);
+        if (width == _flow.Width) return;
+        bool resume = _running;
+        IsEnabled = false;
+        SetRunning(false);
+        try
+        {
+            await _pending;
+            if (_closed) return;
+            var token = _closing.Token;
+            Status.Text = $"Перенос потока на сетку {width} × {width / 2}…";
+            resume &= _error == null;
+            var resized = await Task.Run(() => _flow.Resize(width, token), token);
+            if (_closed) return;
+            InstallFlow(resized);
+            SetRunning(resume);
+        }
+        catch (OperationCanceledException) when (_closed) { }
+        catch (Exception ex)
+        {
+            GridSizeBox.Text = _flow.Width.ToString(CultureInfo.InvariantCulture);
+            _error = $"Не удалось изменить сетку. {ex.Message}";
+            SetRunning(false);
+        }
+        finally { IsEnabled = true; }
     }
 
     private void Present()
@@ -194,7 +243,7 @@ public partial class LbmWindow : Window
 
     internal void LoadState(LbmState state)
     {
-        _flow = new LbmSimulation(state);
+        InstallFlow(new LbmSimulation(state));
         _ready = false;
         BackendBox.SelectedIndex = state.Backend == LbmBackend.Gpu ? 0 : 1;
         UpdateBackendHint();
@@ -202,14 +251,13 @@ public partial class LbmWindow : Window
         ViewBox.SelectedIndex = (int)state.View;
         Speed.Value = state.Speed;
         Viscosity.Value = state.Viscosity;
-        _strokes.Clear();
-        _error = null;
         _ready = true;
         SetRunning(false);
     }
 
     private async Task<bool> FreezeAsync()
     {
+        NumericInput.CommitAll(this);
         IsEnabled = false;
         SetRunning(false);
         try { await _pending; }
@@ -264,7 +312,7 @@ public partial class LbmWindow : Window
             CapturePreview = (w, h) => LbmRenderer.Render(_flow, View, w, h, default),
             RenderPreviewAsync = LbmRenderer.RenderAsync,
             GetName = s => s.SaveName, GetTimestamp = s => s.Timestamp,
-            GetDetails = s => $"{s.Timestamp:g} · шаг {s.Step:N0} · скорость {s.Speed:G3} · ν {s.Viscosity:G3}",
+            GetDetails = s => $"{s.Timestamp:g} · {s.GridWidth} × {s.GridWidth / 2} · шаг {s.Step:N0} · скорость {s.Speed:G3} · ν {s.Viscosity:G3}",
             PreviewHeight = 240
         });
     }

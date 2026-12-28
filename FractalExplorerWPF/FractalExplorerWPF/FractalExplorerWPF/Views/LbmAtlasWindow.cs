@@ -10,6 +10,7 @@ namespace FractalExplorerWPF.Views;
 public sealed class LbmAtlasWindow : ParameterAtlasWindow
 {
     private readonly LbmState _start;
+    private int PreviewWidth => Math.Min(_start.GridWidth, 432);
     private readonly LbmExecution _execution = new();
     private LbmBackend Backend => _execution.Failure is null ? _start.Backend : LbmBackend.Cpu;
 
@@ -22,7 +23,7 @@ public sealed class LbmAtlasWindow : ParameterAtlasWindow
         InitializeAtlas("Атлас параметров · Гидродинамика LBM 2D",
             ["Скорость на входе", "Вязкость ν", "Поле"],
             [(decimal)source.Speed, (decimal)source.Viscosity, (int)source.View],
-            $"D2Q9 · 216 × 108 · шаг {source.Step:N0}. Все варианты стартуют с одними и теми же стенками, потоком и красителем. " +
+            $"D2Q9 · {source.GridWidth} × {source.GridWidth / 2} · шаг {source.Step:N0}. Все варианты стартуют с одними и теми же стенками, потоком и красителем. " +
             "Поле меняет только отображение. 0 — завихренность, 1 — скорость, 2 — давление, 3 — краситель. " +
             "Выбранный поток откроется на паузе.");
         GridSizeBox.SelectedIndex = 0;
@@ -78,15 +79,15 @@ public sealed class LbmAtlasWindow : ParameterAtlasWindow
         return (point, token) =>
         {
             var trial = RunTrial(point, steps, token);
-            var pixels = new int[LbmSimulation.Count];
-            LbmRenderer.Draw(trial.Flow, trial.View, pixels);
+            var pixels = new int[PreviewWidth * PreviewWidth / 2];
+            LbmRenderer.Draw(trial.Flow, trial.View, pixels, PreviewWidth);
             return MemoryMarshal.AsBytes(pixels.AsSpan()).ToArray();
         };
     }
 
     protected override BitmapSource CreatePreviewBitmap(byte[] pixels) =>
-        BitmapSource.Create(LbmSimulation.Width, LbmSimulation.Height, 96, 96, PixelFormats.Bgr32,
-            null, pixels, LbmSimulation.Width * sizeof(int));
+        BitmapSource.Create(PreviewWidth, PreviewWidth / 2, 96, 96, PixelFormats.Bgr32,
+            null, pixels, PreviewWidth * sizeof(int));
 
     internal Task<LbmState> PrepareSelectionAsync()
     {

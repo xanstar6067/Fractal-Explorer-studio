@@ -7,6 +7,8 @@ public enum LbmTool { Wall, Erase, WarmDye, CoolDye }
 
 public sealed record LbmState
 {
+    public const int DefaultWidth = 216, MinWidth = 64, MaxWidth = 2048;
+    public int GridWidth { get; init; } = DefaultWidth;
     public string SaveName { get; init; } = "";
     public DateTime Timestamp { get; init; }
     public LbmScene Scene { get; init; }

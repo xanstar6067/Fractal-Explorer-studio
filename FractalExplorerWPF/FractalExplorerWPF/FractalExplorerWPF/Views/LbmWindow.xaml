@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:theme="clr-namespace:FractalExplorerWPF.Theming"
+        xmlns:numeric="clr-namespace:FractalExplorerWPF.Controls"
         Title="Гидродинамика LBM" Width="1280" Height="760" MinWidth="860" MinHeight="540"
         WindowStartupLocation="CenterOwner" PreviewKeyDown="OnKey">
     <Window.Resources>
@@ -20,7 +21,7 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                     <TextBlock Text="Гидродинамика LBM" FontWeight="SemiBold" FontSize="18"/>
-                    <TextBlock Text="D2Q9   ·   216 × 108" Margin="0,4,0,8" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+                    <TextBlock x:Name="GridInfo" Margin="0,4,0,8" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
                     <ComboBox x:Name="BackendBox" SelectedIndex="0" SelectionChanged="BackendChanged"
                               AutomationProperties.Name="Устройство расчёта LBM" ToolTip="Смена устройства сохраняет текущий поток">
                         <ComboBoxItem Content="ГП — Direct3D 11"/>
@@ -28,6 +29,13 @@
                     </ComboBox>
                     <TextBlock x:Name="BackendHint" FontSize="11" Margin="0,4,0,8" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+                    <TextBlock Text="Ширина сетки · 64–2048, шаг 2"/>
+                    <DockPanel Margin="0,2,0,6">
+                        <Button x:Name="ApplyGridButton" DockPanel.Dock="Right" Content="Применить" Click="ApplyGrid"
+                                ToolTip="Перенести поток на сетку 2:1. При уменьшении могут исчезнуть тонкие стенки."/>
+                        <TextBox x:Name="GridSizeBox" Margin="0,4,6,4" numeric:NumericSpinner.IsEnabled="True"
+                                 AutomationProperties.Name="Ширина расчётной сетки LBM"/>
+                    </DockPanel>
                     <ComboBox x:Name="SceneBox" SelectionChanged="SceneChanged" ToolTip="Смена сцены начинает опыт заново">
                         <ComboBoxItem Content="Цилиндр · дорожка Кармана"/>
                         <ComboBoxItem Content="Два цилиндра"/>
@@ -89,7 +97,7 @@
                     </GroupBox>
                     <Button Content="Менеджер сохранений" Click="Saves"/>
                     <Button Content="Сохранить изображение" Click="Export"/>
-                    <TextBlock Text="Поток идёт слева направо. По вертикали поле замкнуто. По 8 клеток с краёв отведено для входа и выхода."
+                    <TextBlock x:Name="BoundaryHint"
                                TextWrapping="Wrap" Margin="0,10" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
                 </StackPanel>
             </ScrollViewer>
@@ -103,7 +111,7 @@
                 </Grid.RowDefinitions>
                 <TextBlock x:Name="Status" Foreground="White" HorizontalAlignment="Center" Margin="44,15" TextWrapping="Wrap"/>
                 <Viewbox Grid.Row="1" Stretch="Uniform">
-                    <Image x:Name="Field" Width="216" Height="108" Cursor="Cross" MouseDown="StartStroke" MouseMove="MoveStroke"
+                    <Image x:Name="Field" Cursor="Cross" MouseDown="StartStroke" MouseMove="MoveStroke"
                            MouseUp="EndStroke" LostMouseCapture="LostStroke"/>
                 </Viewbox>
                 <TextBlock Grid.Row="2" Foreground="White" Text="ЛКМ — кисть    ·    ПКМ — ластик    ·    Пробел — пауза    ·    F11 — полный экран"
