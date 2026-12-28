@@ -3,6 +3,7 @@ using System.Windows.Media.Imaging;
 using FractalExplorerWPF.Core.Rendering.Laboratories;
 using FractalExplorerWPF.Models;
 using FractalExplorerWPF.Core.PercolationMath;
+using FractalExplorerWPF.Core.Quantum;
 
 namespace FractalExplorerWPF.Core.Rendering;
 
@@ -18,13 +19,14 @@ public static class MathematicalLaboratoryRenderer
         int height,
         CancellationToken token,
         IProgress<int>? progress = null,
-        IProgress<PercolationStatistics>? percolationStatistics = null)
+        IProgress<PercolationStatistics>? percolationStatistics = null,
+        SchrodingerSimulation? simulation = null)
     {
         width = Math.Clamp(width, 64, 8_192);
         height = Math.Clamp(height, 64, 8_192);
         MathematicalLaboratoryState snapshot = state.Clone();
         progress?.Report(2);
-        byte[] pixels = await Task.Run(() => RenderPixels(snapshot, width, height, token, progress, percolationStatistics), token);
+        byte[] pixels = await Task.Run(() => RenderPixels(snapshot, width, height, token, progress, percolationStatistics, simulation), token);
         token.ThrowIfCancellationRequested();
         BitmapSource bitmap = BitmapSource.Create(
             width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
@@ -39,7 +41,8 @@ public static class MathematicalLaboratoryRenderer
         int height,
         CancellationToken token,
         IProgress<int>? progress,
-        IProgress<PercolationStatistics>? percolationStatistics)
+        IProgress<PercolationStatistics>? percolationStatistics,
+        SchrodingerSimulation? simulation)
     {
         LineSampling lines = state.Kind is MathematicalLaboratoryKind.VoronoiLloyd or
             MathematicalLaboratoryKind.RecamanSequence or MathematicalLaboratoryKind.KnotStudio or
@@ -112,6 +115,9 @@ public static class MathematicalLaboratoryRenderer
                 break;
             case MathematicalLaboratoryKind.Spidron:
                 SpidronLaboratory.Render(canvas, state, token);
+                break;
+            case MathematicalLaboratoryKind.Schrodinger2D:
+                SchrodingerLaboratory.Render(canvas, state, token, progress, simulation);
                 break;
             case MathematicalLaboratoryKind.Hofstadter:
                 HofstadterLaboratory.Render(canvas, state, token, progress);

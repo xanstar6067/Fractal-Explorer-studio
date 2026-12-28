@@ -1,0 +1,51 @@
+<UserControl x:Class="FractalExplorerWPF.Controls.SchrodingerEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:FractalExplorerWPF.Controls">
+    <StackPanel>
+        <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="116"/></Grid.ColumnDefinitions>
+            <TextBlock Text="Расчёт" VerticalAlignment="Center"/>
+            <ComboBox x:Name="BackendBox" Grid.Column="1" SelectionChanged="SettingsChanged"
+                      AutomationProperties.Name="Устройство расчёта">
+                <ComboBoxItem Content="ЦП"/>
+                <ComboBoxItem Content="ГП" ToolTip="Direct3D 11"/>
+            </ComboBox>
+        </Grid>
+        <Grid Margin="0,0,0,6" ToolTip="Область от −72 до 72 по каждой оси. Чем больше узлов, тем меньше шаг.">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="116"/></Grid.ColumnDefinitions>
+            <TextBlock Text="Размер сетки" VerticalAlignment="Center"/>
+            <ComboBox x:Name="GridSizeBox" Grid.Column="1" SelectionChanged="SettingsChanged"
+                      AutomationProperties.Name="Размер сетки"/>
+        </Grid>
+        <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="116"/></Grid.ColumnDefinitions>
+            <TextBlock Text="Потенциал V₀" VerticalAlignment="Center"/>
+            <TextBox x:Name="HeightBox" Grid.Column="1" controls:NumericSpinner.IsEnabled="True"
+                     AutomationProperties.Name="Потенциал V₀" TextChanged="SettingsChanged"/>
+        </Grid>
+        <ComboBox x:Name="DisplayBox" AutomationProperties.Name="Отображение волны"
+                  SelectionChanged="SettingsChanged">
+            <ComboBoxItem Content="Плотность вероятности |ψ|²"/>
+            <ComboBoxItem Content="Фаза arg ψ"/>
+            <ComboBoxItem Content="Действительная часть Re ψ"/>
+            <ComboBoxItem Content="Мнимая часть Im ψ"/>
+        </ComboBox>
+        <TextBlock x:Name="Legend" TextWrapping="Wrap" Margin="0,4,0,8"
+                   Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
+        <DockPanel>
+            <TextBlock x:Name="StepLabel" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
+            <TextBlock x:Name="TimeLabel" FontWeight="SemiBold"/>
+        </DockPanel>
+        <Slider x:Name="Timeline" Minimum="0" TickFrequency="1" IsSnapToTickEnabled="True"
+                LargeChange="20" SmallChange="1" IsMoveToPointEnabled="True" Margin="0,5,0,2"
+                AutomationProperties.Name="Шаг по времени" ValueChanged="TimelineChanged"/>
+        <UniformGrid Columns="3">
+            <Button Content="В начало" Padding="3" Click="RewindClick"/>
+            <Button x:Name="PlayButton" Margin="3,4" Padding="3" Click="PlayClick"/>
+            <Button x:Name="StepButton" Content="Шаг" Padding="3" Click="StepClick"/>
+        </UniformGrid>
+        <TextBlock x:Name="Statistics" Margin="0,4,0,8" TextWrapping="Wrap" MinHeight="38"
+                   ToolTip="Вероятность справа суммируется по узлам x &gt; 0. Средние координаты указаны в координатах области."/>
+    </StackPanel>
+</UserControl>

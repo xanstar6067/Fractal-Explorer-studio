@@ -42,6 +42,7 @@
                     </StackPanel>
                     <TextBlock x:Name="ModeLabel" Text="Режим"/>
                     <ComboBox x:Name="ModeBox" Margin="0,3,0,8" SelectionChanged="Parameter_OnChanged"/>
+                    <controls:SchrodingerEditor x:Name="WavePanel" Visibility="Collapsed"/>
 
                     <Grid Margin="0,3">
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="116"/></Grid.ColumnDefinitions>
@@ -131,6 +132,11 @@
             <Grid>
                 <Grid x:Name="SavePreviewLayer" ClipToBounds="True"><Image x:Name="CanvasImage" Stretch="Fill" SnapsToDevicePixels="True"
                        RenderOptions.BitmapScalingMode="HighQuality"/></Grid>
+                <Border x:Name="WaveProbe" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                        Margin="12" Padding="12,7" CornerRadius="5" Background="#DB080F1E"
+                        IsHitTestVisible="False" Visibility="Collapsed">
+                    <TextBlock x:Name="WaveProbeText" Foreground="White" TextAlignment="Center"/>
+                </Border>
                 <Border x:Name="RenderBadge" HorizontalAlignment="Right" VerticalAlignment="Top"
                         Margin="12" Padding="10,6" CornerRadius="5" Background="#B0000000"
                         Visibility="Collapsed">

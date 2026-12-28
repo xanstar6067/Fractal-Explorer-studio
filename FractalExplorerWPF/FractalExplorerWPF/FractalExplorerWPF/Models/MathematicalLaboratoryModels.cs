@@ -25,7 +25,16 @@ public enum MathematicalLaboratoryKind
     Spidron,
     Hofstadter,
     DoyleSpirals,
-    Superformula
+    Superformula,
+    Schrodinger2D
+}
+
+public enum QuantumPotential { Free, Barrier, SingleSlit, DoubleSlit, Disk, Oscillator }
+public enum WaveDisplay { Density, Phase, Real, Imaginary }
+public sealed record SchrodingerSettings(int Step, double Height, WaveDisplay Display,
+    int GridSize = 145, bool UseGpu = false)
+{
+    internal static IReadOnlyList<int> GridSizes { get; } = [97, 145, 217, 289, 433];
 }
 
 public readonly record struct LaboratoryPoint(double X, double Y);
@@ -60,6 +69,8 @@ public sealed class MathematicalLaboratoryState
     public DoyleCircleIndex? SelectedDoyleCircle { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SuperformulaProfile? Superformula { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SchrodingerSettings? Schrodinger { get; set; }
 
     public MathematicalLaboratoryState Clone(string? name = null) => new()
     {
@@ -87,7 +98,8 @@ public sealed class MathematicalLaboratoryState
         AccentColor = AccentColor,
         InputPoints = [.. InputPoints],
         SelectedDoyleCircle = SelectedDoyleCircle,
-        Superformula = Superformula
+        Superformula = Superformula,
+        Schrodinger = Schrodinger
     };
 }
 
@@ -253,6 +265,13 @@ public static class MathematicalLaboratoryCatalog
             "Поясов в гнезде", "Кольца мозаики", "Наклон вида, °", "Складка, %",
             "0 % — плоскость, 100 % — рельеф. Наклон 0° даёт вид сверху. Колесо меняет масштаб, ЛКМ перемещает вид.",
             1, 8, 1, 3, 0, 75, 0, 100),
+        MathematicalLaboratoryKind.Schrodinger2D => new(
+            "Уравнение Шрёдингера 2D",
+            "Гауссов пакет в квадрате с отражающими стенками. Наведите курсор для замера. ПКМ задаёт новое начало движения.",
+            ["Свободное движение", "Барьер", "Одна щель", "Две щели", "Круглое препятствие", "Гармоническая ловушка"],
+            "Ширина σ", "Направление, °", "Размер преграды", "Волновое число k",
+            "ПКМ задаёт центр пакета при t = 0. ЛКМ перемещает вид, колесо меняет масштаб. Угол 0° направляет пакет вправо.",
+            3, 22, -180, 180, 1, 21, 0, 1.6),
         MathematicalLaboratoryKind.Hofstadter => new(
             "Бабочка Хофштадтера",
             "Квантовый фрактал: энергетический спектр электрона в квадратной решётке в магнитном поле. Для рационального потока p/q спектр распадается на q зон; самоподобные крылья содержат меньшие бабочки. Подсветка выделяет спектр выбранного потока.",
@@ -351,6 +370,19 @@ public static class MathematicalLaboratoryCatalog
                 state.PrimaryColor = Color.FromRgb(89, 160, 212);
                 state.SecondaryColor = Color.FromRgb(87, 206, 178);
                 state.AccentColor = Color.FromRgb(248, 178, 101);
+                break;
+            case MathematicalLaboratoryKind.Schrodinger2D:
+                state.Mode = (int)QuantumPotential.DoubleSlit;
+                state.PrimaryValue = 12;
+                state.TertiaryValue = 9;
+                state.Parameter = .9;
+                state.Schrodinger = new(156, 1.6, WaveDisplay.Density);
+                state.AnchorX = -.5;
+                state.Zoom = .96;
+                state.BackgroundColor = Color.FromRgb(6, 11, 26);
+                state.PrimaryColor = Color.FromRgb(31, 175, 226);
+                state.SecondaryColor = Color.FromRgb(249, 102, 91);
+                state.AccentColor = Color.FromRgb(255, 227, 151);
                 break;
             case MathematicalLaboratoryKind.Hofstadter:
                 state.PrimaryValue = 60;

@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Core.DoyleMath;
 using FractalExplorerWPF.Core.Rendering;
+using FractalExplorerWPF.Core.Quantum;
 using FractalExplorerWPF.Core.PercolationMath;
 using FractalExplorerWPF.Infrastructure;
 using FractalExplorerWPF.Models;
@@ -17,6 +18,7 @@ namespace FractalExplorerWPF.Views;
 
 public partial class MathematicalLaboratoryWindow : Window
 {
+    private readonly SchrodingerSimulation? _wave;
     private readonly MathematicalLaboratoryDefinition _definition;
     private readonly MathematicalLaboratorySaveStore _saveStore;
     private readonly DispatcherTimer _renderTimer = new() { Interval = TimeSpan.FromMilliseconds(190) };
@@ -56,6 +58,11 @@ public partial class MathematicalLaboratoryWindow : Window
         _definition = MathematicalLaboratoryCatalog.GetDefinition(kind);
         _saveStore = new MathematicalLaboratorySaveStore(kind);
         InitializeComponent();
+        if (kind == MathematicalLaboratoryKind.Schrodinger2D)
+        {
+            _wave = new();
+            ConfigureWave();
+        }
         PercolationPanel.ProbabilityChanged += value => ParameterBox.Text = Format(value);
         PercolationPanel.ColoringChanged += value => SecondaryBox.Text = value.ToString(CultureInfo.InvariantCulture);
         _previewTransform.Children.Add(_previewScale);
@@ -86,6 +93,7 @@ public partial class MathematicalLaboratoryWindow : Window
             }
         };
         InitializeNumericInput();
+        if (_wave != null) WavePanel.RegisterInput(this);
     }
 
     public MathematicalLaboratoryKind LaboratoryKind { get; }
@@ -97,6 +105,8 @@ public partial class MathematicalLaboratoryWindow : Window
 
     public string GetStateDetails(MathematicalLaboratoryState state)
     {
+        if (state.Schrodinger is { } wave)
+            return $"{(wave.UseGpu ? "ГП" : "ЦП")} · {wave.GridSize}×{wave.GridSize} · t = {wave.Step * SchrodingerSimulation.Dt:F1} · σ = {state.PrimaryValue} · k = {state.Parameter:G5} · V₀ = {wave.Height:G5}";
         if (state.Kind == MathematicalLaboratoryKind.ChladniWaveInterference && state.Mode >= 3)
         {
             string sourceDetails = state.Mode switch
@@ -183,6 +193,7 @@ public partial class MathematicalLaboratoryWindow : Window
             SecondaryColor = SecondaryColorSelector.SelectedColor,
             AccentColor = AccentColorSelector.SelectedColor,
             InputPoints = [.. _inputPoints],
+            Schrodinger = _wave != null ? WavePanel.Read() : null,
             Superformula = IsSuperformula ? ParametricFields.ReadProfile(_profileFields) : null,
             SelectedDoyleCircle = IsDoyle ? DoyleSelection(primary, secondary) : null
         };
@@ -199,10 +210,11 @@ public partial class MathematicalLaboratoryWindow : Window
             ModeBox.SelectedIndex = Math.Clamp(state.Mode, 0, _definition.Modes.Length - 1);
             _lastModeIndex = ModeBox.SelectedIndex;
             PrimaryBox.Text = state.PrimaryValue.ToString(CultureInfo.InvariantCulture);
+            if (_wave != null) WavePanel.Load(state.Schrodinger ?? throw new InvalidOperationException("Нет параметров волнового пакета."));
             if (IsSuperformula) LoadSuperformula(state.Superformula ?? SuperformulaPreset.Default.Profile, state.PrimaryValue);
             SecondaryBox.Text = state.SecondaryValue.ToString(CultureInfo.InvariantCulture);
             TertiaryBox.Text = state.TertiaryValue.ToString(CultureInfo.InvariantCulture);
-            ParameterBox.Text = Format(state.Parameter);
+            ParameterBox.Text = _wave != null ? state.Parameter.ToString("R", CultureInfo.InvariantCulture) : Format(state.Parameter);
             RotationBox.Text = Format(state.Rotation);
             ShowGuidesCheck.IsChecked = state.ShowGuides;
             FilledCheck.IsChecked = state.Filled;
@@ -291,6 +303,11 @@ public partial class MathematicalLaboratoryWindow : Window
     private void Parameter_OnChanged(object sender, EventArgs e)
     {
         if (_syncing) return;
+        if (_wave != null)
+        {
+            PauseWave();
+            InvalidateWave();
+        }
         if (IsSpidron && ReferenceEquals(sender, ParameterBox)) PauseSpidron();
         if (ReferenceEquals(sender, ModeBox)) ApplyModeDefaults();
         if (IsSuperformula && ReferenceEquals(sender, PrimaryBox)) ClearSuperformulaPreset();
@@ -365,7 +382,9 @@ public partial class MathematicalLaboratoryWindow : Window
             PercolationPanel.SetParameters(ModeBox.SelectedIndex, probability, coloring);
         if (LaboratoryKind == MathematicalLaboratoryKind.Rauzy)
             TertiaryBox.IsEnabled = ModeBox.SelectedIndex == 4;
-        if (IsSuperformula)
+        if (_wave != null)
+            UpdateWaveControls();
+        else if (IsSuperformula)
         {
             ShowGuidesCheck.Content = "Полярная сетка";
             FilledCheck.IsEnabled = int.TryParse(PrimaryBox.Text, out int turns) && turns == 1;
@@ -456,6 +475,7 @@ public partial class MathematicalLaboratoryWindow : Window
 
     private void UpdateAnimation()
     {
+        if (_wave != null) UpdateWaveControls();
         if (AnimateCheck.IsChecked == true && IsVisible) _animationTimer.Start();
         else _animationTimer.Stop();
     }
@@ -463,6 +483,11 @@ public partial class MathematicalLaboratoryWindow : Window
     private void AnimationTimer_OnTick(object? sender, EventArgs e)
     {
         if (_rendering) return;
+        if (_wave != null)
+        {
+            if (!_panning) _ = RenderFrameAsync(advanceWave: true);
+            return;
+        }
         _syncing = true;
         try
         {
@@ -543,9 +568,15 @@ public partial class MathematicalLaboratoryWindow : Window
         _ = RenderAsync();
     }
 
-    private void Cancel_OnClick(object sender, RoutedEventArgs e) => _renderCts?.Cancel();
+    private void Cancel_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_wave != null) PauseWave();
+        _renderCts?.Cancel();
+    }
 
-    private async Task RenderAsync()
+    private Task RenderAsync() => RenderFrameAsync(advanceWave: false);
+
+    private async Task RenderFrameAsync(bool advanceWave)
     {
         if (_rendering)
         {
@@ -558,6 +589,8 @@ public partial class MathematicalLaboratoryWindow : Window
         try
         {
             state = CaptureState("preview");
+            if (advanceWave && state.Schrodinger is { } wave)
+                state.Schrodinger = wave with { Step = Math.Min(wave.Step + 3, SchrodingerSimulation.LastStep) };
         }
         catch (Exception exception)
         {
@@ -569,8 +602,13 @@ public partial class MathematicalLaboratoryWindow : Window
         _renderCts = new CancellationTokenSource();
         CancellationToken token = _renderCts.Token;
         _rendering = true;
+        if (_wave != null)
+        {
+            _canProbe = false;
+            if (!state.Animate) WaveProbe.Visibility = Visibility.Collapsed;
+        }
         CancelButton.IsEnabled = true;
-        bool showProgress = !IsSpidron || !state.Animate;
+        bool showProgress = (!IsSpidron && _wave == null) || !state.Animate;
         if (showProgress)
         {
             RenderBadge.Visibility = Visibility.Visible;
@@ -592,7 +630,7 @@ public partial class MathematicalLaboratoryWindow : Window
                 if (!token.IsCancellationRequested) PercolationPanel.SetStatistics(value, state.PrimaryValue);
             });
             BitmapSource bitmap = await MathematicalLaboratoryRenderer.RenderBitmapAsync(
-                state, surface.PixelWidth, surface.PixelHeight, token, progress, statistics);
+                state, surface.PixelWidth, surface.PixelHeight, token, progress, statistics, _wave);
             if (token.IsCancellationRequested) return;
             if (IsDoyle)
             {
@@ -601,6 +639,13 @@ public partial class MathematicalLaboratoryWindow : Window
                 _displayedDoyleCounts = (state.PrimaryValue, state.SecondaryValue);
             }
             CanvasImage.Source = bitmap;
+            if (_wave != null)
+            {
+                WavePanel.Publish(_wave);
+                _canProbe = true;
+                UpdateWaveProbe(Mouse.GetPosition(CanvasHost));
+                if (_wave.Step == SchrodingerSimulation.LastStep) PauseWave();
+            }
             _renderedCenterX = state.ViewCenterX;
             _renderedCenterY = state.ViewCenterY;
             _renderedZoom = state.Zoom;
@@ -619,12 +664,14 @@ public partial class MathematicalLaboratoryWindow : Window
         }
         catch (Exception exception)
         {
+            if (_wave != null) PauseWave();
             MessageBox.Show(this, exception.Message, _definition.Title,
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
             _rendering = false;
+            if (_waveClosed) _wave?.Dispose();
             CancelButton.IsEnabled = false;
             RenderBadge.Visibility = Visibility.Collapsed;
             if (_renderPending && IsLoaded && AnimateCheck.IsChecked != true)
@@ -639,7 +686,7 @@ public partial class MathematicalLaboratoryWindow : Window
     {
         _viewCenterX = _viewCenterY = 0;
         _zoom = 1;
-        _anchorX = _anchorY = 0;
+        if (_wave == null) _anchorX = _anchorY = 0;
         _phase = 0;
         UpdatePreviewTransform();
         ScheduleRender();
@@ -677,12 +724,14 @@ public partial class MathematicalLaboratoryWindow : Window
     {
         if (IsSpidron) PauseSpidron();
         NumericInput.CommitAll(this);
+        if (_wave != null) PauseWave();
         SaveManagerWindow.Open(this, SaveManagerConfigurations.ForMathematicalLaboratory(this, _saveStore));
     }
 
     private void Export_OnClick(object sender, RoutedEventArgs e)
     {
         if (IsSpidron) PauseSpidron();
+        if (_wave != null) PauseWave();
         NumericInput.CommitAll(this);
         MathematicalLaboratoryState state;
         try
@@ -753,6 +802,7 @@ public partial class MathematicalLaboratoryWindow : Window
         }
 
         _panning = true;
+        WaveProbe.Visibility = Visibility.Collapsed;
         _doyleClickPending = IsDoyle;
         _pointerStart = point;
         _worldStart = ScreenToWorld(point);
@@ -761,6 +811,18 @@ public partial class MathematicalLaboratoryWindow : Window
 
     private void CanvasHost_OnMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (_wave != null)
+        {
+            LaboratoryPoint source = ScreenToWorld(e.GetPosition(CanvasHost));
+            if (Math.Abs(source.X) <= 1 && Math.Abs(source.Y) <= 1)
+            {
+                _anchorX = source.X;
+                _anchorY = source.Y;
+                SeekWave(0);
+            }
+            e.Handled = true;
+            return;
+        }
         if (LaboratoryKind is not (MathematicalLaboratoryKind.CircleInversion
             or MathematicalLaboratoryKind.StochasticMotion
             or MathematicalLaboratoryKind.KleinianSchottky)) return;
@@ -774,6 +836,7 @@ public partial class MathematicalLaboratoryWindow : Window
     private void CanvasHost_OnMouseMove(object sender, MouseEventArgs e)
     {
         Point point = e.GetPosition(CanvasHost);
+        if (_wave != null && !_rendering) UpdateWaveProbe(point);
         if (_drawing)
         {
             LaboratoryPoint world = ScreenToWorld(point);
@@ -866,10 +929,14 @@ public partial class MathematicalLaboratoryWindow : Window
         _fullscreen.HandleKey(this, e.Key);
     }
 
+    private bool _waveClosed;
+
     private void Window_OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         _renderTimer.Stop();
         _animationTimer.Stop();
+        _waveClosed = true;
+        if (!_rendering) _wave?.Dispose();
         _renderCts?.Cancel();
         _renderCts?.Dispose();
     }
