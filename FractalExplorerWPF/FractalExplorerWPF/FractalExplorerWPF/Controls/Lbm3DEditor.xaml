@@ -6,6 +6,8 @@
         <ResourceDictionary Source="Fractal3DPanelStyles.xaml"/>
     </UserControl.Resources>
     <StackPanel>
+        <Button x:Name="AtlasButton" Content="Атлас параметров…" Click="Atlas_OnClick" IsEnabled="False"/>
+        <Button x:Name="AtlasUndoButton" Content="Вернуть предыдущий" Click="AtlasUndo_OnClick" IsEnabled="False"/>
         <TextBlock x:Name="DeviceText" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Theme.SecondaryTextBrush}"/>
         <TextBlock Style="{StaticResource FieldCaption}" Text="Сцена"/>
         <ComboBox x:Name="SceneBox"/>

@@ -7,6 +7,27 @@ namespace FractalExplorerWPF.Views;
 
 public partial class Fractal3DWindow
 {
+    private Lbm3DAtlasWindow CreateLbmAtlas()
+    {
+        var editor = (Lbm3DEditor)_simulation!.Editor;
+        editor.Simulation.Cancel();
+        var source = CaptureState("atlas");
+        var atlas = new Lbm3DAtlasWindow(source) { Owner = this };
+        atlas.ParametersApplied += async (_, _) =>
+        {
+            try
+            {
+                var result = await atlas.PrepareSelectionAsync(CaptureViewState("atlas"));
+                if (_isClosing) return;
+                editor.ApplyAtlasResult(result.Lbm, source.Lbm);
+                atlas.Close();
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { StatusText.Text = $"Не удалось применить вариант LBM 3D · {ex.Message}"; }
+        };
+        return atlas;
+    }
+
     private void PhaseFieldCrystalAtlas_OnClick(object? sender, EventArgs e)
     {
         if (Kind == Fractal3DKind.PhaseFieldCrystal3D) OpenShapeAtlas(CreatePhaseFieldCrystalAtlas);

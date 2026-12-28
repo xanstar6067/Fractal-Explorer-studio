@@ -305,6 +305,8 @@ internal static partial class Program
                 if (group == "lbm") return;
                 if (group is "all" or "lbm3d") await VerifyLbm3DAsync(ReadOption(args, "--out"));
                 if (group == "lbm3d") return;
+                if (group is "all" or "lbm3d-atlas") await VerifyLbm3DAtlasAsync();
+                if (group == "lbm3d-atlas") return;
                 if (group is "all" or "sandpile") await VerifySandpileAsync(args);
                 if (group is "all" or "turing-reactions") await VerifyTuringReactionsAsync(args);
                 if (group is "all" or "turing") await VerifyTuringAsync(args);

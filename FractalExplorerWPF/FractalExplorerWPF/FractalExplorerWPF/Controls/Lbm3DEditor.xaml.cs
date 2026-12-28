@@ -12,6 +12,31 @@ public partial class Lbm3DEditor : UserControl, IFractal3DSimulationEditor<Lbm3D
 {
     private readonly IFractal3DSimulationHost _host;
     private bool _loading = true;
+    private readonly List<Lbm3DSettings> _atlasHistory = [];
+    public event EventHandler? AtlasRequested;
+
+    private void Atlas_OnClick(object sender, RoutedEventArgs e) => AtlasRequested?.Invoke(this, EventArgs.Empty);
+
+    internal void ApplyAtlasResult(Lbm3DSettings result, Lbm3DSettings previous)
+    {
+        if (result.Field is null || result.Live is not null)
+            throw new ArgumentException("Для переноса нужен точный снимок D3Q19.");
+        result.Validate();
+        Simulation.Restart(result);
+        _atlasHistory.Add(previous with { Live = null });
+        if (_atlasHistory.Count > 4) _atlasHistory.RemoveAt(0);
+        Refresh();
+        _host.ShowStatus($"Вариант LBM 3D · шаг {result.Field.Step:N0}. Поток на паузе.");
+    }
+
+    private void AtlasUndo_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (!AtlasUndoButton.IsEnabled || _atlasHistory.Count == 0) return;
+        Simulation.Restart(_atlasHistory[^1]);
+        _atlasHistory.RemoveAt(_atlasHistory.Count - 1);
+        Refresh();
+        _host.ShowStatus("Восстановлен предыдущий поток LBM 3D.");
+    }
 
     internal Lbm3DEditor(IFractal3DSimulationHost host)
     {
@@ -86,6 +111,9 @@ public partial class Lbm3DEditor : UserControl, IFractal3DSimulationEditor<Lbm3D
     public void Refresh()
     {
         DeviceText.Text = Simulation.Device;
+        AtlasButton.IsEnabled = Simulation.Shown is not null && !Simulation.ResetPending &&
+            !Simulation.Preparing && !_host.IsSuspended && !_host.IsClosing;
+        AtlasUndoButton.IsEnabled = AtlasButton.IsEnabled && !Simulation.Busy && _atlasHistory.Count > 0;
         CutSlider.IsEnabled = PlaneBox.IsEnabled = CutBox.SelectedIndex > 0;
         LevelSlider.IsEnabled = !PlaneBox.IsEnabled || PlaneBox.IsChecked != true;
     }

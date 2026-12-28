@@ -17,7 +17,7 @@ public partial class Fractal3DWindow : IFractal3DSimulationHost
 {
     private IFractal3DSimulationMode? CreateSimulation() => Kind switch
     {
-        Fractal3DKind.Lbm3D => new Lbm3DEditor(this).Simulation,
+        Fractal3DKind.Lbm3D => CreateLbmSimulation(),
         Fractal3DKind.GrayScott3D => CreateGrayScottSimulation(),
         Fractal3DKind.Turing3D => CreateTuringSimulation(),
         Fractal3DKind.CahnHilliard3D => CreateCahnHilliardSimulation(),
@@ -30,6 +30,13 @@ public partial class Fractal3DWindow : IFractal3DSimulationHost
         Fractal3DKind.PhaseFieldCrystal3D => CreatePhaseFieldCrystalSimulation(),
         _ => null
     };
+
+    private IFractal3DSimulationMode CreateLbmSimulation()
+    {
+        var editor = new Lbm3DEditor(this);
+        editor.AtlasRequested += (_, _) => OpenShapeAtlas(CreateLbmAtlas);
+        return editor.Simulation;
+    }
 
     private IFractal3DSimulationMode CreateGrayScottSimulation()
     {

@@ -187,6 +187,8 @@ FractalExplorerWPF/FractalExplorerWPF/FractalExplorerWPF/
 
 `PhaseFieldCrystal3DAtlasWindow` — атлас ε/q₀/M, Δx/Δt и трёх видов PFC от общего проецированного ψ с сохранением среднего и точным возвратом (`PHASE_FIELD_CRYSTAL3D.md`, проверка `phase-field-crystal3d-atlas`).
 
+`Lbm3DAtlasWindow` — атлас вязкости, скорости потока у препятствий и вида с точным возвратом D3Q19 (`LBM3D.md`, проверка `lbm3d-atlas`).
+
 `BuddhabrotPaletteWindow`, `DomainColoringPaletteWindow`, `DynamicPaletteWindow` (общий для режимов `DynamicSystemWindow` и `TuringWindow`), `Fractal3DPaletteWindow` и `Ifs3DPaletteWindow`, `Ifs3DTransformEditorWindow`, `Flame3DTransformEditorWindow`, `FlameTransformEditorWindow`, `GrayScottPaletteWindow`, `IfsTransformEditorWindow`, `InverseCollatzPaletteWindow`, `JuliaConstantPickerWindow`, `LSystemRandomizerWindow` и `LSystem3DRandomizerWindow`, `LyapunovPaletteWindow`, `MandelbrotPaletteWindow` (также Nova и Коллатц), `NewtonPaletteWindow` (также `BasinExplorerWindow`, `TranscendentalJuliaWindow` и `McMullenWindow`), `NovaParameterSelectorWindow`, `PhoenixParameterExplorerWindow`, `SerpinskyPaletteWindow`.
 
 ### Служебные окна

@@ -55,6 +55,7 @@
 | Гинзбург–Ландау 3D | `GinzburgLandau3DAtlasWindow` — c₁/c₃, шаги, границы и вид от общих Re/Im |
 | Свифт–Хоэнберг 3D | `SwiftHohenberg3DAtlasWindow` — r/b/q₀, шаги и вид от общего проецированного φ |
 | Фазовое поле кристалла 3D | `PhaseFieldCrystal3DAtlasWindow` — ε/q₀/M, шаги и вид от общего ψ с сохранением среднего |
+| Гидродинамика LBM 3D | `Lbm3DAtlasWindow` — вязкость, скорость у препятствий, поле, порог и срез от общего снимка D3Q19 |
 
 Основные источники для сверки: `Models/Fractal3DKind.cs`, реестр
 `Models/Fractal3DCatalog.cs`, адаптеры `Views/*AtlasWindow.cs` и
