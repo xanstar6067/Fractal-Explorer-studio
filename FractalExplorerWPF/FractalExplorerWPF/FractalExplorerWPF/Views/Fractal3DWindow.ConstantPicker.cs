@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
+using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Core.Rendering3D;
 using FractalExplorerWPF.Models;
 
@@ -31,8 +32,9 @@ public partial class Fractal3DWindow
     private async void JuliabulbMapTimer_OnTick(object? sender, EventArgs e)
     {
         _juliabulbMapTimer?.Stop();
-        if (_isClosing || Kind is not (Fractal3DKind.Juliabulb or Fractal3DKind.BurningShipJulia) ||
-            !TryReadDouble(PowerBox.Text, out double power) || !double.IsFinite(power) || power < -32 || power > 32 ||
+        if (_isClosing || Kind is not (Fractal3DKind.Juliabulb or Fractal3DKind.BurningShipJulia)) return;
+        NumericInput.Prepare(this);
+        if (!TryReadDouble(PowerBox.Text, out double power) || !double.IsFinite(power) || power < -32 || power > 32 ||
             (Kind == Fractal3DKind.BurningShipJulia && (power < 2 || power > 16 || power != Math.Truncate(power))) ||
             !int.TryParse(IterationsBox.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int iterations) ||
             iterations < 1 || iterations > 64 ||
@@ -100,6 +102,7 @@ public partial class Fractal3DWindow
     private void JuliabulbPicker_OnClick(object sender, RoutedEventArgs e)
     {
         if (Kind is not (Fractal3DKind.Juliabulb or Fractal3DKind.BurningShipJulia)) return;
+        NumericInput.CommitAll(this);
         Fractal3DState state;
         try { state = CaptureState("Выбор C"); }
         catch (Exception ex)

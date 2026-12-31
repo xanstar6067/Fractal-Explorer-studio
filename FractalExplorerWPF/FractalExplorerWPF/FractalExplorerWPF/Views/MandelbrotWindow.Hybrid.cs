@@ -22,9 +22,9 @@ public partial class MandelbrotWindow
     }
     private void LoadHybridSettings(HybridFormulaSettings settings)
     {
+        if (FoldedFormulaCatalog.IsHybrid(_definition.Variant)) settings.Validate();
         _hybridSettings = settings.Clone();
         if (!FoldedFormulaCatalog.IsHybrid(_definition.Variant)) return;
-        _hybridSettings.Validate();
         foreach (var old in _hybridRows) { NumericInput.Forget(this, old.Power); NumericInput.Forget(this, old.Repeats); }
         _loadingHybrid = true; _hybridRows.Clear(); HybridRowsPanel.Children.Clear();
         for (int i = 0; i < settings.Steps.Count; i++)
@@ -60,11 +60,18 @@ public partial class MandelbrotWindow
             power.TextChanged += (_, _) => HybridControlsChanged(); repeats.TextChanged += (_, _) => HybridControlsChanged();
             SetHybridPowerMode(formula, power);
             NumericInput.Integer(this, power, "Степень шага", 2, 5);
-            NumericInput.Integer(this, repeats, "Повторы шага", 1, 32);
+            NumericInput.Integer(this, repeats, "Повторы шага", () => 1, () => MaxHybridRepeats(repeats));
         }
         _loadingHybrid = false; HybridAddButton.IsEnabled = settings.Steps.Count < 16;
         HybridValidationText.Text = $"В цикле {_hybridSettings.Steps.Sum(s => s.Repeats)} шагов";
     }
+
+    private int MaxHybridRepeats(TextBox current)
+    {
+        int otherRepeats = _hybridRows.Sum(row => row.Repeats == current ? 0 : NumericInput.ReadLastGoodInteger(row.Repeats, 1));
+        return Math.Clamp(HybridFormulaSettings.MaxCycleLength - otherRepeats, 1, 32);
+    }
+
     private void SetHybridPowerMode(ComboBox formula, TextBox power)
     {
         var choice = (FormulaChoice)formula.SelectedItem;
@@ -102,6 +109,7 @@ public partial class MandelbrotWindow
     }
     private void ChangeHybridRow(int index, int action)
     {
+        NumericInput.CommitAll(this);
         try
         {
             var settings = ReadHybridControls();
@@ -117,6 +125,7 @@ public partial class MandelbrotWindow
     }
     private void HybridAdd_OnClick(object sender, RoutedEventArgs e)
     {
+        NumericInput.CommitAll(this);
         try
         {
             var settings = ReadHybridControls(); if (settings.Steps.Count >= 16) return;

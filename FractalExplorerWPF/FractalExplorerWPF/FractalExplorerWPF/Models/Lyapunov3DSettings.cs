@@ -46,10 +46,12 @@ public sealed record Lyapunov3DSettings
             throw new ArgumentException("Некорректные параметры поверхности, цвета или среза Ляпунова.");
     }
 
+    internal const double MinRangeWidth = .00001;
+
     private static void Range(double min, double max, string axis)
     {
         // A narrower interval cannot be represented reliably by the single precision GPU field.
-        if (!double.IsFinite(min) || !double.IsFinite(max) || min < 0 || max > 4 || max - min < .00001)
+        if (!double.IsFinite(min) || !double.IsFinite(max) || min < 0 || max > 4 || max - min < MinRangeWidth)
             throw new ArgumentException($"Диапазон {axis}: 0 ≤ минимум < максимум ≤ 4; ширина ≥ 0,00001.");
     }
 

@@ -31,6 +31,8 @@ public sealed record HyperbolicHoneycombSettings
         _ => (3, 5, 3)
     };
 
+    internal const double MaxObserverRadius = .85;
+
     public void Validate()
     {
         if (!Enum.IsDefined(Tessellation) || Depth is < 1 or > 6 || CutAxis is < 0 or > 3)
@@ -40,7 +42,7 @@ public sealed record HyperbolicHoneycombSettings
         Range(FaceOpacity, 0, 1, "Непрозрачность граней");
         Range(CutPosition, -1, 1, "Положение среза");
         if (!double.IsFinite(ObserverX) || !double.IsFinite(ObserverY) || !double.IsFinite(ObserverZ) ||
-            ObserverX * ObserverX + ObserverY * ObserverY + ObserverZ * ObserverZ > .85 * .85 + 1e-12)
+            ObserverX * ObserverX + ObserverY * ObserverY + ObserverZ * ObserverZ > MaxObserverRadius * MaxObserverRadius + 1e-12)
             throw new ArgumentException("Точка гиперболического наблюдателя должна лежать в шаре радиуса 0,85.");
     }
 

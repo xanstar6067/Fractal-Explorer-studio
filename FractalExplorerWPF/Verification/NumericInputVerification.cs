@@ -7,6 +7,7 @@ using System.Windows.Data;
 using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Core.Graphs;
 using FractalExplorerWPF.Core.NewtonMath;
+using FractalExplorerWPF.Core.Rendering3D;
 using FractalExplorerWPF.Models;
 using FractalExplorerWPF.Infrastructure;
 using FractalExplorerWPF.Theming;
@@ -21,6 +22,7 @@ internal static partial class Program
         ThemeManager.Initialize(Application.Current);
         VerifyRecentModeNumericInput();
         await VerifyDecemberNumericInputAsync();
+        VerifyDependentNumericInput();
         void Require(bool condition, string message) { if (!condition) throw new Exception(message); }
         var scope = new StackPanel();
         var count = new TextBox { Text = "500" };
@@ -44,6 +46,15 @@ internal static partial class Program
             "Deep zoom fallback used the rounded display instead of the applied mantissa.");
         NumericInput.Real(scope, lower, "Нижняя", -100, 100);
         NumericInput.Real(scope, upper, "Верхняя", -100, 100);
+        lower.Text = "-1e500"; NumericInput.Commit(lower);
+        Require(lower.Text == "-100" && NumericInput.GetHasNotice(lower), "A numeric double overflow must clamp to the lower bound.");
+        lower.Text = "-2";
+        exact.Text = "1e500"; NumericInput.Commit(exact);
+        Require(exact.Text == "10", "A numeric decimal overflow must clamp to the upper bound.");
+        exact.Text = "0.1234567890123456789012345678";
+        count.Text = "1e50"; NumericInput.Commit(count);
+        Require(count.Text == "2000000", "A numeric overflow in an integer field must clamp even with scientific notation.");
+        count.Text = "500";
         NumericInput.OrderedPair(scope, lower, upper);
         var slider = new Slider { Minimum = .1, Maximum = 5, Value = 1 };
         var sliderBox = new TextBox();
@@ -159,6 +170,7 @@ internal static partial class Program
             if (variant != MandelbrotVariant.Mandelbrot) factories.Add(() => new MandelbrotWindow(variant));
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         int fields = 0;
+        var unregisteredSpinners = new SortedSet<string>();
         foreach (var factory in factories)
         {
             using var cleanup = new NumericWindowCleanup(factory());
@@ -169,20 +181,33 @@ internal static partial class Program
                 PrepareWindowForCapture(window);
                 capture.Invoke(window, ["numeric-input"]);
                 var boxes = new HashSet<TextBox>();
+                var visibleBoxes = new HashSet<TextBox>();
                 foreach (var field in window.GetType().GetFields(flags))
                     if (field.GetValue(window) is TextBox box) boxes.Add(box);
-                void Collect(DependencyObject parent)
+                void Collect(DependencyObject parent, bool panelVisible)
                 {
-                    if (parent is TextBox text) boxes.Add(text);
+                    if (parent is UIElement { Visibility: not Visibility.Visible } && parent != window)
+                        panelVisible = false;
+                    if (parent is TextBox text)
+                    {
+                        boxes.Add(text);
+                        if (panelVisible) visibleBoxes.Add(text);
+                    }
                     foreach (object child in LogicalTreeHelper.GetChildren(parent))
-                        if (child is DependencyObject node) Collect(node);
+                        if (child is DependencyObject node) Collect(node, panelVisible);
                 }
-                Collect(window);
+                Collect(window, panelVisible: true);
                 foreach (TextBox box in boxes)
                 {
+                    if (visibleBoxes.Contains(box) && !box.IsReadOnly && NumericSpinner.GetIsEnabled(box) && !NumericInput.IsRegistered(box))
+                    {
+                        if (NumericInput.GetUseSliderBounds(box))
+                            box.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                        if (!NumericInput.IsRegistered(box)) unregisteredSpinners.Add($"{window.GetType().Name}.{box.Name}");
+                    }
                     if (!NumericInput.IsRegistered(box) || box.IsReadOnly) continue;
                     string original = box.Text;
-                    foreach (string bad in new[] { "abc", "NaN", "1e309" })
+                    foreach (string bad in new[] { "abc", "NaN", "Infinity" })
                     {
                         box.Text = bad;
                         NumericInput.CommitAll(window);
@@ -195,6 +220,7 @@ internal static partial class Program
             }
             catch (TargetInvocationException e) { throw new Exception(window.GetType().Name, e.InnerException); }
         }
+        Require(unregisteredSpinners.Count == 0, $"Spinners without numeric input rules: {string.Join(", ", unregisteredSpinners)}.");
         foreach (var (factory, field, bad, expected) in new (Func<Window>, string, string, string)[]
         {
             (() => new NewtonPoolsWindow(), "IterationsBox", "0", "1"),
@@ -490,6 +516,202 @@ internal static partial class Program
             var saved = store.Save(state);
             return store.LoadSlots().Slots.Single(slot => slot.FilePath == saved.FilePath).State;
         }
+    }
+
+    private static void VerifyDependentNumericInput()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        using (var cleanup = new NumericWindowCleanup(new BasinExplorerWindow(BasinExplorerKind.Muller)))
+        {
+            var window = cleanup.Window;
+            Set(window, ("MullerOffsetRealBox", "0"), ("MullerOffsetImaginaryBox", "0"));
+            NumericInput.CommitAll(window);
+            var state = (BasinExplorerState)window.GetType().GetMethod("ReadState", flags)!.Invoke(window, ["Muller input", true])!;
+            Check(state.MullerOffset != System.Numerics.Complex.Zero &&
+                NumericInput.GetHasNotice((TextBox)window.FindName("MullerOffsetRealBox")),
+                "The basin restores the last usable complex offset before building.");
+        }
+
+        using (var cleanup = new NumericWindowCleanup(new DynamicSystemWindow(DynamicSystemKind.Attractors2D, Attractor2DKind.SprottQuadratic)))
+        {
+            var window = cleanup.Window;
+            var fields = (Dictionary<int, TextBox>)window.GetType().GetField("_quadraticBoxes", flags)!.GetValue(window)!;
+            fields[0].Text = "900";
+            var captured = (DynamicSystemState)window.GetType().GetMethod("CaptureState", flags)!.Invoke(window, ["Sprott input"])!;
+            Check(captured.QuadraticCoefficients![0] == 10 && NumericInput.GetHasNotice(fields[0]), "Sprott clamps the coefficient before capturing.");
+        }
+
+        using (var cleanup = new NumericWindowCleanup(new DynamicSystemWindow(DynamicSystemKind.Popcorn)))
+        {
+            var window = cleanup.Window;
+            var fields = (Dictionary<string, TextBox>)window.GetType().GetField("_popcornBoxes", flags)!.GetValue(window)!;
+            fields["GridSize"].Text = "512";
+            fields["OrbitIterations"].Text = "1000";
+            var captured = (DynamicSystemState)window.GetType().GetMethod("CaptureState", flags)!.Invoke(window, ["Popcorn input"])!;
+            Check(captured.Popcorn.GridSize == 512 && captured.Popcorn.OrbitIterations == 381 &&
+                NumericInput.GetHasNotice(fields["OrbitIterations"]), "Popcorn uses the largest orbit that fits the chosen seed grid.");
+        }
+
+        using (var cleanup = new NumericWindowCleanup(new MathematicalLaboratoryWindow(MathematicalLaboratoryKind.HyperbolicGeometry)))
+        {
+            var window = (MathematicalLaboratoryWindow)cleanup.Window;
+            ((ComboBox)window.FindName("ModeBox")).SelectedIndex = 3;
+            Set(window, ("SecondaryBox", "3"), ("TertiaryBox", "1"));
+            var state = window.CaptureState("Hyperbolic input");
+            Check(state.SecondaryValue == 3 && state.TertiaryValue == 7, "The hyperbolic tiling clamps q to the minimum for p.");
+        }
+
+        using (var cleanup = new NumericWindowCleanup(new MandelbrotWindow(MandelbrotVariant.Hybrid)))
+        {
+            var window = cleanup.Window;
+            var settings = new HybridFormulaSettings
+            {
+                Steps = [.. Enumerable.Repeat(31, 8).Select(repeats => new HybridFormulaStep { Repeats = repeats }), new()]
+            };
+            window.GetType().GetMethod("LoadHybridSettings", flags)!.Invoke(window, [settings]);
+            var rows = (List<(ComboBox Formula, TextBox Power, TextBox Repeats)>)window.GetType().GetField("_hybridRows", flags)!.GetValue(window)!;
+            rows[^1].Repeats.Text = "32";
+            NumericInput.CommitAll(window);
+            Check(rows[^1].Repeats.Text == "8" && NumericInput.GetHasNotice(rows[^1].Repeats),
+                "The hybrid cycle clamps the edited repeat count to the remaining steps.");
+        }
+
+        var newton = new Newton3DEditor();
+        Set(newton, ("IterationsBox", "16"), ("BoundaryBox", "120"));
+        var newtonSettings = newton.Capture();
+        Check(newtonSettings.MaxIterations == 16 && newtonSettings.BoundaryIterations == 15,
+            "The 3D Newton threshold clamps below the selected iteration count.");
+
+        var honeycomb = new HyperbolicHoneycombEditor();
+        honeycomb.Load(new());
+        Set(honeycomb, ("ObserverXBox", ".8"), ("ObserverYBox", ".8"));
+        Click(honeycomb, "ApplyPosition");
+        var observer = honeycomb.Capture();
+        Check(Math.Abs(observer.ObserverX - .85 / Math.Sqrt(2)) < 1e-14 && observer.ObserverX == observer.ObserverY &&
+            NumericInput.GetHasNotice((TextBox)honeycomb.FindName("ObserverXBox")), "An observer outside the ball is moved to its boundary.");
+
+        var reaction = new TuringReactionEditor();
+        reaction.Load(TuringReactionSettings.Default(TuringReactionModel.Brusselator));
+        Set(reaction, ("ABox", ".001"), ("BBox", "8"));
+        Click(reaction, "Apply_OnClick");
+        Check(reaction.Settings.A == .008 && reaction.Settings.B == 8, "Turing applies the nearest admissible activation.");
+        reaction.Load(TuringReactionSettings.Default(TuringReactionModel.GiererMeinhardt));
+        Set(reaction, ("ABox", "7"), ("BBox", ".01"));
+        Click(reaction, "Apply_OnClick");
+        Check(Math.Abs(reaction.Settings.A - (Math.Sqrt(10) - .01)) < 1e-14 &&
+            reaction.Settings.Equilibrium.V <= 1000, "Turing applies the Gierer–Meinhardt equilibrium bound.");
+
+        using (var cleanup = new NumericWindowCleanup(new Fractal3DWindow(Fractal3DKind.Lyapunov3D)))
+        {
+            var window = (Fractal3DWindow)cleanup.Window;
+            var previous = window.CaptureState("Lyapunov range").Lyapunov;
+            Set(window, ("LyapunovMinABox", "50"), ("LyapunovMaxABox", "-1"));
+            var current = window.CaptureState("Lyapunov restored range").Lyapunov;
+            Check(current.MinA == previous.MinA && current.MaxA == previous.MaxA,
+                "Lyapunov restores a usable interval when clamping crosses its bounds.");
+        }
+
+        foreach (var window in new Window[] { new GrayScottWindow(), new TuringWindow() })
+        {
+            using var cleanup = new NumericWindowCleanup(window);
+            Set(window, ("FrameWidthBox", "9999"), ("FrameHeightBox", "9999"));
+            NumericInput.CommitAll(window);
+            Check(((TextBox)window.FindName("FrameWidthBox")).Text == "8192" &&
+                ((TextBox)window.FindName("FrameHeightBox")).Text == "2048", "The simulation frame clamps to the pixel budget.");
+        }
+
+        var exportType = typeof(ImageExportManagerWindow);
+        var configuration = new ImageExportConfiguration { FileNamePrefix = "input", RenderAsync = (_, _, _) => throw new InvalidOperationException() };
+        using (var cleanup = new NumericWindowCleanup((Window)exportType.GetConstructor(flags, null, [typeof(ImageExportConfiguration)], null)!.Invoke([configuration])))
+        {
+            var window = cleanup.Window;
+            Click(window, "Window_OnLoaded");
+            Set(window, ("WidthBox", "-2"), ("HeightBox", "99999"));
+            Check((bool)exportType.GetMethod("TryCreatePlan", flags)!.Invoke(window, [null])! &&
+                ((TextBox)window.FindName("WidthBox")).Text == "1" &&
+                ((TextBox)window.FindName("HeightBox")).Text == "16384", "Export plans use clamped dimensions.");
+        }
+
+        var host = new SuspendedSimulationHost();
+        var lenia = new Lenia3DEditor(host);
+        lenia.Show(new());
+        ((ComboBox)lenia.FindName("LeniaSizeBox")).SelectedIndex = 0;
+        Set(lenia, ("LeniaRadiusBox", "100"));
+        Click(lenia, "LeniaRestart_OnClick");
+        Check(lenia.Simulation.Settings is { Size: 32, Radius: 15 }, "Lenia restarts with a radius that fits the new grid.");
+
+        var cahn = new CahnHilliard3DEditor(host);
+        cahn.Show(new());
+        Set(cahn, ("CahnMobilityBox", "2"), ("CahnDtBox", "20"));
+        Click(cahn, "CahnRestart_OnClick");
+        Check(cahn.Simulation.Settings is { Mobility: 2, TimeStep: 1 }, "Cahn–Hilliard restarts with a bounded time step.");
+
+        var ginzburg = new GinzburgLandau3DEditor(host);
+        ginzburg.Show(new());
+        Set(ginzburg, ("GlC1Box", "3"), ("GlSpacingBox", ".5"), ("GlDtBox", "1"));
+        Click(ginzburg, "GlRestart_OnClick");
+        Check(Math.Abs(ginzburg.Simulation.Settings.TimeStep - .00375) < 1e-15, "Ginzburg–Landau clamps the time step using the diffusion limit.");
+
+        var excitable = new Excitable3DEditor(host);
+        excitable.Show(new());
+        Set(excitable, ("ExABox", "10"), ("ExBBox", "10"), ("ExEpsilonBox", ".005"), ("ExDtBox", ".1"));
+        Click(excitable, "ExRestart_OnClick");
+        Check(excitable.Simulation.Settings is { A: 1.2, B: .2, TimeStep: .00125 },
+            "Excitable media apply the selected reaction and time-step bounds.");
+
+        var swift = new SwiftHohenberg3DEditor(host);
+        swift.Show(new());
+        Set(swift, ("ShQBox", "1.5"), ("ShSpacingBox", "2"));
+        Click(swift, "ShRestart_OnClick");
+        Check(Math.Abs(swift.Simulation.Settings.Spacing - .8) < 1e-15, "Swift–Hohenberg clamps the spacing for the chosen wave number.");
+
+        var crystal = new PhaseFieldCrystal3DEditor(host);
+        crystal.Show(new());
+        Set(crystal, ("PfcQBox", "1.4"), ("PfcSpacingBox", "2"), ("PfcMobilityBox", "2"), ("PfcDtBox", ".03"));
+        Click(crystal, "PfcRestart_OnClick");
+        Check(crystal.Simulation.Settings is { TimeStep: .015, WaveNumber: 1.4 } &&
+            Math.Abs(crystal.Simulation.Settings.Spacing - 1.2 / 1.4) < 1e-15, "PFC restarts within both stability bounds.");
+
+        var store = new Fractal3DSaveStore(Fractal3DKind.Lenia3D);
+        var stateToSave = Fractal3DCatalog.CreateDefaultState(Fractal3DKind.Lenia3D);
+        stateToSave.SaveName = "Lenia numeric input";
+        stateToSave.Lenia = lenia.Simulation.Settings;
+        string path = store.Save(stateToSave).FilePath;
+        Check(store.LoadSlots().Slots.Single(slot => slot.FilePath == path).State.Lenia == stateToSave.Lenia,
+            "The applied, clamped Lenia settings round-trip through the save store.");
+
+        static void Set(FrameworkElement scope, params (string Name, string Value)[] edits)
+        {
+            foreach (var (name, value) in edits) ((TextBox)scope.FindName(name)).Text = value;
+        }
+        static void Click(FrameworkElement scope, string handler) =>
+            scope.GetType().GetMethod(handler, flags)!.Invoke(scope, [scope, new RoutedEventArgs()]);
+    }
+
+    private sealed class SuspendedSimulationHost : IFractal3DSimulationHost
+    {
+        public Direct3DDeviceHost DeviceHost => throw new InvalidOperationException("The input test must not start a GPU simulation.");
+        public PreparationOverlay SimulationPreparation { get; } = new();
+        public bool IsClosing => false;
+        public bool IsSuspended => true;
+        public Fractal3DPose Pose => default;
+        public void BeginSimulationPreparation(string message) { }
+        public void ShowTransport(string time, string playText, bool playEnabled, bool stepEnabled) { }
+        public void RequestDraftFrame() { }
+        public void ScheduleRender() { }
+        public void RestartRender() { }
+        public void ShowStatus(string text) => throw new InvalidOperationException(text);
+        public void ShowPreparationError(string message) => throw new InvalidOperationException(message);
+        public void UpdateCancelAvailability() { }
+        public void SetControlsEnabled(bool enabled) { }
+        public void SetColoringModeName(Fractal3DColoringMode mode, string name) { }
+        public bool TryPickCutPlane(MouseButtonEventArgs e, int axis, double position, out System.Numerics.Vector3 point)
+        {
+            point = default;
+            return false;
+        }
+        public void MoveCameraTo(Fractal3DPose pose) { }
+        public void FitCameraTo(System.Numerics.Vector3 center, double radius) { }
     }
 
     private sealed class NumericWindowCleanup(Window window) : IDisposable

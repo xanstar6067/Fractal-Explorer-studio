@@ -56,12 +56,14 @@ public sealed record CahnHilliard3DSettings : IGpuSimulationSettings
 
     public static bool IsSupportedSize(int size) => size is 32 or 64 or 128;
 
+    internal const double MaxMobilityTimeStep = 2;
+
     public void Validate()
     {
         if (!IsSupportedSize(Size) || !double.IsFinite(Mean) || Mean is < -.55 or > .55 ||
             !double.IsFinite(Noise) || Noise is < .001 or > .2 || !double.IsFinite(Kappa) || Kappa is < .5 or > 8 ||
             !double.IsFinite(Mobility) || Mobility is < .01 or > 2 || !double.IsFinite(TimeStep) || TimeStep is < .01 or > 2 ||
-            TimeStep * Mobility > 2 || WarmupSteps is < 0 or > 5000 || StepsPerFrame is < 1 or > 64 ||
+            TimeStep * Mobility > MaxMobilityTimeStep || WarmupSteps is < 0 or > 5000 || StepsPerFrame is < 1 or > 64 ||
             !double.IsFinite(Level) || Level is < -.9 or > .9 || CutAxis is < 0 or > 3 ||
             !double.IsFinite(CutPosition) || CutPosition is < -1 or > 1 || !Enum.IsDefined(SeedShape) ||
             Field is not null && Field.Size != Size || Live is not null && Live.Size != Size)

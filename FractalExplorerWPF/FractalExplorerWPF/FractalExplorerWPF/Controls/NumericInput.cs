@@ -79,12 +79,13 @@ public static class NumericInput
                 if (step > 1) bounded = RoundInteger(bounded, minimum, maximum, step);
                 return value == bounded ? text.Trim() : bounded.ToString(Invariant);
             }
-            if (!roundFractional) return null;
             if (!decimal.TryParse(Canonical(text), NumberStyles.Float, Invariant, out decimal number))
             {
                 if (!TryReadReal(text, out double approximate, clampOverflow: true)) return null;
+                if (!roundFractional && approximate >= minimum && approximate <= maximum) return null;
                 number = (decimal)Math.Clamp(approximate, minimum, maximum);
             }
+            else if (!roundFractional && number >= minimum && number <= maximum) return null;
             return RoundInteger(number, minimum, maximum, step).ToString(Invariant);
         }, () => $"целое число {getMinimum()}–{getMaximum()}" + (step == 1 ? "" : $", шаг {step}"), active);
     }
@@ -99,12 +100,12 @@ public static class NumericInput
     }
 
     public static void Real(FrameworkElement scope, TextBox box, string name, double minimum, double maximum,
-        Func<bool>? active = null, bool absolute = false, Func<double>? appliedValue = null, bool clampOverflow = false) =>
+        Func<bool>? active = null, bool absolute = false, Func<double>? appliedValue = null, bool clampOverflow = true) =>
         Real(scope, box, name, () => minimum, () => maximum, active, absolute,
             appliedValue is null ? null : () => appliedValue().ToString("R", Invariant), clampOverflow);
 
     internal static void Real(FrameworkElement scope, TextBox box, string name, Func<double> minimum, Func<double> maximum,
-        Func<bool>? active = null, bool absolute = false, Func<string>? appliedText = null, bool clampOverflow = false) => Register(scope, box, name, text =>
+        Func<bool>? active = null, bool absolute = false, Func<string>? appliedText = null, bool clampOverflow = true) => Register(scope, box, name, text =>
         {
             if (!TryReadReal(text, out double value, clampOverflow)) return null;
             double bounded = Math.Clamp(absolute ? Math.Abs(value) : value, minimum(), maximum());
@@ -123,6 +124,13 @@ public static class NumericInput
 
     internal static double ReadRealOrPrevious(TextBox box, double previous) =>
         IsValid(box) && TryReadReal(box.Text, out double value) ? value : previous;
+
+    internal static double ReadRealOrLastGood(TextBox box, double fallback)
+    {
+        double previous = box.GetValue(RuleProperty) is Rule rule && TryReadReal(rule.LastGood, out double value)
+            ? value : fallback;
+        return ReadRealOrPrevious(box, previous);
+    }
 
     internal static int ReadIntegerOrPrevious(TextBox box, int previous) =>
         IsValid(box) && int.TryParse(box.Text, NumberStyles.Integer, Invariant, out int value) ? value : previous;
@@ -169,12 +177,19 @@ public static class NumericInput
         Func<bool>? active = null, decimal minimumMagnitude = 0, Func<decimal>? appliedValue = null,
         Func<bool>? integer = null) => Register(scope, box, name, text =>
         {
-            if (!decimal.TryParse(Canonical(text), NumberStyles.Float, Invariant, out decimal value)) return null;
+            string canonical = Canonical(text);
+            bool parsed = decimal.TryParse(canonical, NumberStyles.Float, Invariant, out decimal value);
+            if (!parsed)
+            {
+                if (!TryReadReal(text, out double overflow, clampOverflow: true) || Math.Abs(overflow) < (double)decimal.MaxValue)
+                    return null;
+                value = overflow < 0 ? decimal.MinValue : decimal.MaxValue;
+            }
             if (integer?.Invoke() == true && value != decimal.Truncate(value)) return null;
             decimal bounded = Math.Clamp(value, minimum(), maximum());
             if (minimumMagnitude > 0 && bounded > -minimumMagnitude && bounded < minimumMagnitude)
                 bounded = bounded < 0 ? -minimumMagnitude : minimumMagnitude;
-            return bounded == value ? Canonical(text) : bounded.ToString(Invariant);
+            return parsed && bounded == value ? canonical : bounded.ToString(Invariant);
         }, () => $"{(integer?.Invoke() == true ? "целое число" : "число")} {minimum():G8}–{maximum():G8}" + (minimumMagnitude > 0 ? $", модуль не меньше {minimumMagnitude}" : ""), active,
             appliedValue is null ? null : () => appliedValue().ToString(Invariant));
 

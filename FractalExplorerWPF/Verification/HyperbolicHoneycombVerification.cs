@@ -167,7 +167,10 @@ internal static partial class Program
             var apply=typeof(HyperbolicHoneycombEditor).GetMethod("ApplyPosition",BindingFlags.Instance|BindingFlags.NonPublic)!;
             ((TextBox)editor.FindName("ObserverXBox")).Text=".95";
             apply.Invoke(editor,[editor,new RoutedEventArgs()]);
-            Check(editor.Capture().ObserverX==visible.HyperbolicHoneycomb.ObserverX,"Invalid observer edits must preserve the previous position.");
+            var corrected = editor.Capture();
+            Check(Math.Abs(corrected.ObserverX * corrected.ObserverX + corrected.ObserverY * corrected.ObserverY +
+                corrected.ObserverZ * corrected.ObserverZ - .85 * .85) < 1e-12,
+                "Applying out-of-range observer coordinates clamps to the permitted ball.");
             ((TextBox)editor.FindName("ObserverXBox")).Text=".3";
             apply.Invoke(editor,[editor,new RoutedEventArgs()]);
             Check(editor.Capture().ObserverX==.3,"Apply observer position.");

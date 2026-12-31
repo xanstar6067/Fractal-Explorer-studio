@@ -36,13 +36,15 @@ public sealed record TuringReactionSettings
         _ => (A, B / A)
     };
 
+    internal const double MaxEquilibriumConcentration = 1_000;
+
     public void Validate()
     {
         static bool Range(double x, double lo, double hi) => double.IsFinite(x) && x >= lo && x <= hi;
         if (!Enum.IsDefined(Model) || !Range(A, .001, 5) || !Range(B, .01, 8) ||
             !Range(DiffusionU, .01, 4) || !Range(DiffusionV, .01, 40))
             throw new ArgumentException("Реакция: A = 0,001–5, B = 0,01–8; диффузия U = 0,01–4, V = 0,01–40.");
-        if (IsClassical && (Equilibrium.U > 1000 || Equilibrium.V > 1000))
+        if (IsClassical && (Equilibrium.U > MaxEquilibriumConcentration || Equilibrium.V > MaxEquilibriumConcentration))
             throw new ArgumentException("Равновесная концентрация слишком велика: увеличьте A или уменьшите B.");
     }
 

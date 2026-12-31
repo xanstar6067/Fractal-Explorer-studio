@@ -52,13 +52,15 @@ public sealed record SwiftHohenberg3DSettings : IGpuSimulationSettings
 
     public static bool IsSupportedSize(int size) => size is 32 or 64 or 128;
 
+    internal const double MaxScaledWaveNumber = 1.2;
+
     public void Validate()
     {
         static bool Range(double v, double lo, double hi) => double.IsFinite(v) && v >= lo && v <= hi;
         // Strict |integer frequency| < N/4 permits alias-free projection of cubic products.
         // Keep the preferred wave number comfortably inside this Galerkin band, also at N=32.
         if (!IsSupportedSize(Size) || !Range(R, -.5, 1) || !Range(Quadratic, -1.5, 1.5) ||
-            !Range(WaveNumber, .4, 1.5) || !Range(Spacing, .5, 2) || WaveNumber * Spacing > 1.2 + 1e-12 ||
+            !Range(WaveNumber, .4, 1.5) || !Range(Spacing, .5, 2) || WaveNumber * Spacing > MaxScaledWaveNumber + 1e-12 ||
             !Range(TimeStep, .002, .05) || !Range(Noise, 0, .3) || !Enum.IsDefined(SeedShape) || !Enum.IsDefined(View) ||
             WarmupSteps is < 0 or > 5000 || StepsPerFrame is < 1 or > 64 || !Range(DisplayRange, .5, 3) ||
             !Range(Threshold, .02, .95) || CutAxis is < 0 or > 3 || !Range(CutPosition, -1, 1) ||

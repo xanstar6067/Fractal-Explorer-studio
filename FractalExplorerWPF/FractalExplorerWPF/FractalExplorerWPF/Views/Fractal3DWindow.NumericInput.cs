@@ -1,3 +1,4 @@
+using System.Windows.Controls;
 using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Core.Rendering3D;
 using FractalExplorerWPF.Models;
@@ -54,6 +55,12 @@ public partial class Fractal3DWindow
         NumericInput.Real(this, LyapunovMaxBBox, "Максимум B", 0, 4);
         NumericInput.Real(this, LyapunovMinCBox, "Минимум C", 0, 4);
         NumericInput.Real(this, LyapunovMaxCBox, "Максимум C", 0, 4);
+        if (Kind == Fractal3DKind.Lyapunov3D)
+        {
+            RegisterLyapunovRange(LyapunovMinABox, LyapunovMaxABox);
+            RegisterLyapunovRange(LyapunovMinBBox, LyapunovMaxBBox);
+            RegisterLyapunovRange(LyapunovMinCBox, LyapunovMaxCBox);
+        }
         NumericInput.Real(this, LyapunovLevelBox, "Уровень λ", -2, 1);
         NumericInput.Real(this, LyapunovBandBox, "Полуширина полосы", .005, .5);
         NumericInput.Real(this, LyapunovRangeBox, "Диапазон окраски", .05, 4);
@@ -128,7 +135,12 @@ public partial class Fractal3DWindow
                 _mode.PowerField.Maximum, active: () => !HybridEditor.IsCustom);
     }
 
-    private void RegisterModeField(System.Windows.Controls.TextBox box, Fractal3DField field)
+    private void RegisterLyapunovRange(TextBox minimum, TextBox maximum) =>
+        NumericInput.Pair(this, minimum, maximum, (a, b) =>
+            NumericInput.TryReadReal(a, out double lower) && NumericInput.TryReadReal(b, out double upper) &&
+            upper - lower >= Lyapunov3DSettings.MinRangeWidth, "Ширина диапазона должна быть не меньше 0,00001.");
+
+    private void RegisterModeField(TextBox box, Fractal3DField field)
     {
         if (field.IsInteger) NumericInput.Integer(this, box, field.Name, (int)field.Minimum, (int)field.Maximum);
         else NumericInput.Real(this, box, field.Name, field.Minimum, field.Maximum);

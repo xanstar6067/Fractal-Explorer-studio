@@ -91,7 +91,7 @@ public partial class Excitable3DEditor : UserControl, IFractal3DSimulationEditor
         ExABox.Text = s.A.ToString("R", CultureInfo.InvariantCulture); ExBBox.Text = s.B.ToString("R", CultureInfo.InvariantCulture); ExEpsilonBox.Text = s.Epsilon.ToString("R", CultureInfo.InvariantCulture);
         ExMu1Box.Text = s.Mu1.ToString("R", CultureInfo.InvariantCulture); ExMu2Box.Text = s.Mu2.ToString("R", CultureInfo.InvariantCulture);
         ExDuBox.Text = s.DiffusionU.ToString("R", CultureInfo.InvariantCulture); ExDvBox.Text = s.DiffusionV.ToString("R", CultureInfo.InvariantCulture);
-        ExDtBox.Text = s.TimeStep.ToString("R", CultureInfo.InvariantCulture); ExSpacingBox.Text = s.Spacing.ToString("R", CultureInfo.InvariantCulture);
+        ExSpacingBox.Text = s.Spacing.ToString("R", CultureInfo.InvariantCulture); ExDtBox.Text = s.TimeStep.ToString("R", CultureInfo.InvariantCulture);
         ExMuPanel.Visibility = s.Model == Excitable3DModel.AlievPanfilov ? Visibility.Visible : Visibility.Collapsed;
         (ExALabel.Text, ExBLabel.Text, ExEquationText.Text) = s.Model switch
         {
@@ -122,7 +122,7 @@ public partial class Excitable3DEditor : UserControl, IFractal3DSimulationEditor
     private void ExModel_OnChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
-        var s = Excitable3DSettings.Default((Excitable3DModel)Math.Max(0, ExModelBox.SelectedIndex));
+        var s = Excitable3DSettings.Default(SelectedModel);
         FillEquation(s); ExWarmupBox.Text = s.WarmupSteps.ToString();
     }
 
@@ -133,9 +133,11 @@ public partial class Excitable3DEditor : UserControl, IFractal3DSimulationEditor
         {
             var settings = new Excitable3DSettings
             {
-                Model = (Excitable3DModel)Math.Max(0, ExModelBox.SelectedIndex),
-                Size = ReadInt(ExSizeBox, "Сетка", 32, 128), A = ReadDouble(ExABox, "Параметр A", .0001, 3),
-                B = ReadDouble(ExBBox, "Параметр B", .0001, 12), Epsilon = ReadDouble(ExEpsilonBox, "ε", .005, .5),
+                Model = SelectedModel,
+                Size = ReadInt(ExSizeBox, "Сетка", 32, 128),
+                A = ReadDouble(ExABox, "Параметр A", ReactionBounds.MinA, ReactionBounds.MaxA),
+                B = ReadDouble(ExBBox, "Параметр B", ReactionBounds.MinB, ReactionBounds.MaxB),
+                Epsilon = ReadDouble(ExEpsilonBox, "ε", .005, .5),
                 Mu1 = ExModelBox.SelectedIndex == 3 ? ReadDouble(ExMu1Box, "μ₁", .01, .5) : Simulation.Settings.Mu1,
                 Mu2 = ExModelBox.SelectedIndex == 3 ? ReadDouble(ExMu2Box, "μ₂", .1, 1) : Simulation.Settings.Mu2,
                 DiffusionU = ReadDouble(ExDuBox, "Диффузия U", .01, 2), DiffusionV = ReadDouble(ExDvBox, "Диффузия V", 0, 1),

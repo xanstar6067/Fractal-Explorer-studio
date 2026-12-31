@@ -282,6 +282,7 @@ public partial class McMullenWindow : Window
         using var cts = new CancellationTokenSource(); _orbitCts = cts;
         try
         {
+            NumericInput.CommitAll(this);
             var state = CaptureState("orbit"); state.Coloring = McMullenColoring.Period;
             var (x, y) = ActiveView.ScreenToWorld(e.GetPosition(CanvasHost), CanvasHost.ActualWidth, CanvasHost.ActualHeight);
             var dynamics = new McMullenDynamics(state, _plane == McMullenPlane.Parameter ? new Complex(x, y) : null);

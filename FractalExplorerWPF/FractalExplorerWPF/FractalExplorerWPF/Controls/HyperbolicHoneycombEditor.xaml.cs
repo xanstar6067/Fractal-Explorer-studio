@@ -19,9 +19,10 @@ public partial class HyperbolicHoneycombEditor : UserControl
     public HyperbolicHoneycombEditor()
     {
         InitializeComponent(); _loading=false; UpdateControls();
-        NumericInput.Real(this, ObserverXBox, "Положение наблюдателя X", -.85, .85, appliedValue: () => _observer.X);
-        NumericInput.Real(this, ObserverYBox, "Положение наблюдателя Y", -.85, .85, appliedValue: () => _observer.Y);
-        NumericInput.Real(this, ObserverZBox, "Положение наблюдателя Z", -.85, .85, appliedValue: () => _observer.Z);
+        const double radius = HyperbolicHoneycombSettings.MaxObserverRadius;
+        NumericInput.Real(this, ObserverXBox, "Положение наблюдателя X", -radius, radius, appliedValue: () => _observer.X);
+        NumericInput.Real(this, ObserverYBox, "Положение наблюдателя Y", -radius, radius, appliedValue: () => _observer.Y);
+        NumericInput.Real(this, ObserverZBox, "Положение наблюдателя Z", -radius, radius, appliedValue: () => _observer.Z);
     }
 
     public HyperbolicHoneycombSettings Capture()
@@ -105,9 +106,23 @@ public partial class HyperbolicHoneycombEditor : UserControl
         NumericInput.CommitAll(this);
         try
         {
-            var current=Capture() with { ObserverX=Read(ObserverXBox),ObserverY=Read(ObserverYBox),ObserverZ=Read(ObserverZBox) };
-            current.Validate(); _observer=(current.ObserverX,current.ObserverY,current.ObserverZ);
-            WriteObserver(); SettingsChanged?.Invoke(this,EventArgs.Empty);
+            double x = Read(ObserverXBox), y = Read(ObserverYBox), z = Read(ObserverZBox);
+            double length = Math.Sqrt(x * x + y * y + z * z);
+            double limit = HyperbolicHoneycombSettings.MaxObserverRadius;
+            double scale = length > limit ? limit / length : 1;
+            var current = Capture() with { ObserverX = x * scale, ObserverY = y * scale, ObserverZ = z * scale };
+            current.Validate();
+            _observer = (current.ObserverX, current.ObserverY, current.ObserverZ);
+            WriteObserver();
+            if (scale < 1)
+            {
+                const string message = "Положение наблюдателя ограничено радиусом 0,85.";
+                PositionStatus.Text = message;
+                NumericInput.ShowIssue(ObserverXBox, message);
+                NumericInput.ShowIssue(ObserverYBox, message);
+                NumericInput.ShowIssue(ObserverZBox, message);
+            }
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
         }
         catch(ArgumentException error)
         {

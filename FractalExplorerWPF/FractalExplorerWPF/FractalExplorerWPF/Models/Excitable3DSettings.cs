@@ -69,25 +69,32 @@ public sealed record Excitable3DSettings : IGpuSimulationSettings
         _ => new()
     };
 
+    internal const double DiffusionLimit = .15;
+
+    internal static (double MinA, double MaxA, double MinB, double MaxB) ReactionBounds(Excitable3DModel model) => model switch
+    {
+        Excitable3DModel.Barkley => (.4, 1.2, .001, .2),
+        Excitable3DModel.Oregonator => (.5, 3, .0001, .02),
+        Excitable3DModel.FitzHughNagumo => (.4, 1.2, .5, 1.5),
+        Excitable3DModel.AlievPanfilov => (.01, .3, 1, 12),
+        _ => throw new ArgumentOutOfRangeException(nameof(model))
+    };
+
+    internal static double ReactionTimeStepLimit(Excitable3DModel model, double epsilon) =>
+        model == Excitable3DModel.AlievPanfilov ? .02 : .25 * epsilon;
+
     public void Validate()
     {
         static bool R(double v, double lo, double hi) => double.IsFinite(v) && v >= lo && v <= hi;
-        bool reaction = Model switch
-        {
-            Excitable3DModel.Barkley => R(A, .4, 1.2) && R(B, .001, .2),
-            Excitable3DModel.Oregonator => R(A, .5, 3) && R(B, .0001, .02),
-            Excitable3DModel.FitzHughNagumo => R(A, .4, 1.2) && R(B, .5, 1.5),
-            Excitable3DModel.AlievPanfilov => R(A, .01, .3) && R(B, 1, 12),
-            _ => false
-        };
+        var (minA, maxA, minB, maxB) = Enum.IsDefined(Model) ? ReactionBounds(Model) : (1, 0, 1, 0);
         // Conservative explicit-Euler bounds for reaction stiffness and the 3D diffusion CFL.
-        double reactionDt = Model == Excitable3DModel.AlievPanfilov ? .02 : .25 * Epsilon;
-        if (!reaction || !Enum.IsDefined(SeedShape) || !Enum.IsDefined(Boundary) || !Enum.IsDefined(View) ||
+        double reactionDt = ReactionTimeStepLimit(Model, Epsilon);
+        if (!R(A, minA, maxA) || !R(B, minB, maxB) || !Enum.IsDefined(SeedShape) || !Enum.IsDefined(Boundary) || !Enum.IsDefined(View) ||
             Size is < 32 or > 128 || WarmupSteps is < 0 or > 20000 || StepsPerFrame is < 1 or > 256 ||
             !R(Epsilon, .005, .5) || !R(Mu1, .01, .5) || !R(Mu2, .1, 1) ||
             !R(DiffusionU, .01, 2) || !R(DiffusionV, 0, 1) || !R(Spacing, .25, 2) ||
             !R(TimeStep, .0001, .02) || TimeStep > reactionDt + 1e-12 ||
-            TimeStep * Math.Max(DiffusionU, DiffusionV) / (Spacing * Spacing) > .15 ||
+            TimeStep * Math.Max(DiffusionU, DiffusionV) / (Spacing * Spacing) > DiffusionLimit ||
             !R(Threshold, .05, .95) || CutAxis is < 0 or > 3 || !R(CutPosition, -1, 1) ||
             Field is not null && Field.Size != Size || Live is not null && Live.Size != Size)
             throw new InvalidOperationException("Проверьте параметры среды: сетка 32–128, шаг времени 0,0001–0,02; уменьшите шаг при малом ε или мелкой пространственной сетке.");

@@ -1,3 +1,4 @@
+using System.Windows.Controls;
 using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Core.NewtonMath;
 using FractalExplorerWPF.Core.Rendering3D;
@@ -42,6 +43,35 @@ public partial class BasinExplorerWindow
         NumericInput.Real(this, AttractorSearchRadiusBox, "Радиус затравок", 0.01, 1e6);
         NumericInput.Real(this, EscapeRadiusBox, "Радиус ухода", 2, 1e150);
         NumericInput.Real(this, LaguerreDegreeBox, "Параметр n", 1, 1024);
+        RegisterComplex(LogisticSeedRealBox, LogisticSeedImaginaryBox, "Начальное z₀", () => IsLogisticParameter);
+        RegisterComplex(ParameterCRealBox, ParameterCImaginaryBox, "Параметр c", () => !UsesRoots && !UsesPlanar && !UsesPhysics);
+
+        bool MullerOffsetActive() => Kind == BasinExplorerKind.Muller && SelectedMullerSeedMode != MullerSeedMode.FixedAnchors;
+        bool MullerAnchorsActive() => Kind == BasinExplorerKind.Muller && SelectedMullerSeedMode == MullerSeedMode.FixedAnchors;
+        RegisterOffset(MullerOffsetRealBox, MullerOffsetImaginaryBox, MullerOffsetActive);
+        RegisterComplex(MullerAnchorARealBox, MullerAnchorAImaginaryBox, "Якорь a", MullerAnchorsActive);
+        RegisterComplex(MullerAnchorBRealBox, MullerAnchorBImaginaryBox, "Якорь b", MullerAnchorsActive);
+
+        bool SecantModeActive(SecantPlaneMode mode) => Kind == BasinExplorerKind.Secant && SelectedSecantPlaneMode == mode;
+        RegisterComplex(SecantFirstRealBox, SecantFirstImaginaryBox, "Точка x₀", () => SecantModeActive(SecantPlaneMode.FixedFirstPoint));
+        RegisterOffset(SecantOffsetRealBox, SecantOffsetImaginaryBox, () => SecantModeActive(SecantPlaneMode.OffsetPair));
+        RegisterComplex(SecantBaseX0RealBox, SecantBaseX0ImaginaryBox, "База x₀", () => SecantModeActive(SecantPlaneMode.StateSlice));
+        RegisterComplex(SecantBaseX1RealBox, SecantBaseX1ImaginaryBox, "База x₁", () => SecantModeActive(SecantPlaneMode.StateSlice));
+
         NumericInput.Zoom(this, ZoomBox, FloatExp.FromDouble(MinZoom), FloatExp.FromDouble(MaxZoom), () => _viewport.Zoom);
+    }
+
+    private void RegisterComplex(TextBox real, TextBox imaginary, string name, Func<bool> active)
+    {
+        NumericInput.Real(this, real, $"Re ({name})", -double.MaxValue, double.MaxValue, active);
+        NumericInput.Real(this, imaginary, $"Im ({name})", -double.MaxValue, double.MaxValue, active);
+    }
+
+    private void RegisterOffset(TextBox real, TextBox imaginary, Func<bool> active)
+    {
+        RegisterComplex(real, imaginary, "Шаг h", active);
+        NumericInput.Pair(this, real, imaginary,
+            (a, b) => NumericInput.TryReadReal(a, out double re) && NumericInput.TryReadReal(b, out double im) && (re != 0 || im != 0),
+            "Комплексный шаг h должен быть ненулевым.", active);
     }
 }

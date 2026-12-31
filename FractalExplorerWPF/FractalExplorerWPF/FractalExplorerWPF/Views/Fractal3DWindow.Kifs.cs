@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Infrastructure;
 using FractalExplorerWPF.Models;
 using Point = System.Windows.Point;
@@ -103,6 +104,7 @@ public partial class Fractal3DWindow
     private void KifsMap_OnSizeChanged(object sender, SizeChangedEventArgs e) => UpdateKifsMap();
     private void KifsMap_OnMouseDown(object sender, MouseButtonEventArgs e)
     {
+        NumericInput.CommitAll(this);
         _kifsHistory.Push(CaptureKifs());
         KifsOffsetMap.CaptureMouse();
         SetKifsMapPoint(e.GetPosition(KifsOffsetMap));
@@ -135,6 +137,7 @@ public partial class Fractal3DWindow
     }
     private void KifsRandom_OnClick(object sender, RoutedEventArgs e)
     {
+        NumericInput.CommitAll(this);
         KifsSettings current = CaptureKifs();
         _kifsHistory.Push(current);
         ApplyKifsEdit(KifsRandomizer.Create(Random.Shared, KifsNearbyBox.IsChecked == true ? current : null));
@@ -145,6 +148,7 @@ public partial class Fractal3DWindow
     }
     private void KifsResetRotation_OnClick(object sender, RoutedEventArgs e)
     {
+        NumericInput.CommitAll(this);
         KifsSettings current = CaptureKifs();
         _kifsHistory.Push(current.Clone());
         current.RotationX = current.RotationY = current.RotationZ = 0;

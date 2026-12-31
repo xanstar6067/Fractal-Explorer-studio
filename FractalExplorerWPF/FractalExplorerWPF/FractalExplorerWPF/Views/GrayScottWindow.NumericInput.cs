@@ -21,8 +21,8 @@ public partial class GrayScottWindow
         NumericInput.Integer(this, SeedRadiusBox, "Радиус затравки", 1, 128);
         NumericInput.Integer(this, BrushRadiusBox, "Радиус кисти", 1, 128);
         NumericInput.Integer(this, FrameWidthBox, "Ширина кадра", 32, 8192);
-        NumericInput.Integer(this, FrameHeightBox, "Высота кадра", 32, 8192);
-        NumericInput.Pair(this, FrameWidthBox, FrameHeightBox, (w, h) => (long)int.Parse(w) * int.Parse(h) <= 16777216, "Не более 16 млн пикселей в кадре.");
+        NumericInput.Integer(this, FrameHeightBox, "Высота кадра", () => 32, () =>
+            Math.Min(8192, 16_777_216 / NumericInput.ReadIntegerOrLastGood(FrameWidthBox, 1024)));
         NumericInput.Pair(this, RangeMinimumBox, RangeMaximumBox, (a, b) =>
         {
             PanelFields.TryReadDouble(a.Replace(',', '.'), out double minimum);

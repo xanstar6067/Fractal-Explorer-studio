@@ -54,12 +54,15 @@ public sealed record PhaseFieldCrystal3DSettings : IGpuSimulationSettings
     public PhaseFieldCrystal3DField? Field { get; init; }
     [JsonIgnore] public PhaseFieldCrystal3DVolume? Live { get; init; }
     public static bool IsSupportedSize(int size) => size is 32 or 64 or 128;
+    internal const double MaxScaledWaveNumber = 1.2;
+    internal const double MaxMobilityTimeStep = .03;
+
     public void Validate()
     {
         static bool Range(double v, double lo, double hi) => double.IsFinite(v) && v >= lo && v <= hi;
         if (!IsSupportedSize(Size) || !Range(Undercooling, -.2, .6) || !Range(Mean, -.6, .6) ||
-            !Range(WaveNumber, .6, 1.4) || !Range(Spacing, .5, 1.5) || WaveNumber * Spacing > 1.2 + 1e-12 ||
-            !Range(Mobility, .1, 2) || !Range(TimeStep, .002, .03) || Mobility * TimeStep > .03 + 1e-12 ||
+            !Range(WaveNumber, .6, 1.4) || !Range(Spacing, .5, 1.5) || WaveNumber * Spacing > MaxScaledWaveNumber + 1e-12 ||
+            !Range(Mobility, .1, 2) || !Range(TimeStep, .002, .03) || Mobility * TimeStep > MaxMobilityTimeStep + 1e-12 ||
             !Range(Noise, 0, .2) || !Enum.IsDefined(SeedShape) || !Enum.IsDefined(View) || WarmupSteps is < 0 or > 6000 ||
             StepsPerFrame is < 1 or > 64 || !Range(DisplayRange, .5, 3) || !Range(Threshold, .02, .95) ||
             CutAxis is < 0 or > 3 || !Range(CutPosition, -1, 1) ||

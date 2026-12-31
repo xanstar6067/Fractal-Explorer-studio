@@ -97,6 +97,7 @@ public partial class DynamicSystemWindow
         {
             try
             {
+                NumericInput.CommitAll(this);
                 DynamicSystemState snapshot = CaptureState("fit");
                 SymmetricIconMap.Analysis view = SymmetricIconMap.Analyze(snapshot.SymmetricIcon,
                     CancellationToken.None, snapshot.X0, snapshot.Y0)

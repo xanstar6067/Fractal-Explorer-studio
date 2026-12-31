@@ -50,6 +50,8 @@ public sealed record GinzburgLandau3DSettings : IGpuSimulationSettings
     public GinzburgLandau3DField? Field { get; init; }
     [JsonIgnore] public GinzburgLandau3DVolume? Live { get; init; }
 
+    internal const double DiffusionLimit = .15;
+
     public void Validate()
     {
         static bool Range(double v, double lo, double hi) => double.IsFinite(v) && v >= lo && v <= hi;
@@ -58,7 +60,7 @@ public sealed record GinzburgLandau3DSettings : IGpuSimulationSettings
         // Local growth and cubic damping are integrated exactly, without clipping the field.
         if (Size is < 32 or > 128 || !Range(C1, -3, 3) || !Range(C3, -3, 3) ||
             !Range(Spacing, .5, 2) || !Range(TimeStep, .0005, .05) ||
-            TimeStep * (1 + C1 * C1) / (Spacing * Spacing) > .15 + 1e-12 ||
+            TimeStep * (1 + C1 * C1) / (Spacing * Spacing) > DiffusionLimit + 1e-12 ||
             !Enum.IsDefined(Boundary) || !Enum.IsDefined(SeedShape) || !Enum.IsDefined(View) ||
             WarmupSteps is < 0 or > 10000 || StepsPerFrame is < 1 or > 128 ||
             !Range(Threshold, .02, .95) || CutAxis is < 0 or > 3 || !Range(CutPosition, -1, 1) ||

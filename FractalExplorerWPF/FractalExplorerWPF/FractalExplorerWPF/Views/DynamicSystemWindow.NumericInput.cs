@@ -40,7 +40,7 @@ public partial class DynamicSystemWindow
                 NumericInput.OrderedPair(this, a, b);
 
         foreach (TextBox box in _quadraticBoxes.Values)
-            NumericInput.Real(this, box, "Коэффициент карты", -double.MaxValue, double.MaxValue);
+            NumericInput.Real(this, box, "Коэффициент карты", -10, 10);
         foreach (var (key, box) in _iconBoxes)
         {
             if (key == "Seed") NumericInput.Integer(this, box, "Seed орнамента", 0, int.MaxValue);
@@ -60,7 +60,7 @@ public partial class DynamicSystemWindow
         {
             switch (key)
             {
-                case "OrbitIterations": NumericInput.Integer(this, box, "Итерации орбиты", 1, 1000); break;
+                case "OrbitIterations": break; // Register after the seed counts that define the limit.
                 case "GridSize": NumericInput.Integer(this, box, "Сетка затравок", 8, 512); break;
                 case "HilbertOrder": NumericInput.Integer(this, box, "Порядок Гильберта", 2, 9); break;
                 default:
@@ -73,13 +73,9 @@ public partial class DynamicSystemWindow
             }
         }
         if (_popcornBoxes.TryGetValue("OrbitIterations", out var iterations))
-        {
-            NumericInput.Pair(this, _popcornBoxes["GridSize"], iterations, (size, count) =>
-                (long)int.Parse(size) * int.Parse(size) * int.Parse(count) <= 100_000_000,
-                "Предел — 100 млн шагов затравок.", () => _state.Popcorn.PlotMode == PopcornPlotMode.GridOrbits);
-            NumericInput.Pair(this, _popcornBoxes["HilbertOrder"], iterations, (order, count) =>
-                (1L << (2 * int.Parse(order))) * int.Parse(count) <= 100_000_000,
-                "Предел — 100 млн шагов кривой.", () => _state.Popcorn.PlotMode == PopcornPlotMode.HilbertCurve);
-        }
+            NumericInput.Integer(this, iterations, "Итерации орбиты", () => 1,
+                () => PopcornSettings.MaxOrbitIterations(_state.Popcorn.PlotMode,
+                    NumericInput.ReadIntegerOrLastGood(_popcornBoxes["GridSize"], _state.Popcorn.GridSize),
+                    NumericInput.ReadIntegerOrLastGood(_popcornBoxes["HilbertOrder"], _state.Popcorn.HilbertOrder)));
     }
 }

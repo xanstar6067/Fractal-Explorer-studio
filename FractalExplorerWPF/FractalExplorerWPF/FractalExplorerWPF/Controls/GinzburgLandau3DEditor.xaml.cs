@@ -64,7 +64,7 @@ public partial class GinzburgLandau3DEditor : UserControl, IFractal3DSimulationE
         try
         {
             GlSizeBox.Text = s.Size.ToString(); GlC1Box.Text = s.C1.ToString("R", CultureInfo.InvariantCulture); GlC3Box.Text = s.C3.ToString("R", CultureInfo.InvariantCulture);
-            GlDtBox.Text = s.TimeStep.ToString("R", CultureInfo.InvariantCulture); GlSpacingBox.Text = s.Spacing.ToString("R", CultureInfo.InvariantCulture);
+            GlSpacingBox.Text = s.Spacing.ToString("R", CultureInfo.InvariantCulture); GlDtBox.Text = s.TimeStep.ToString("R", CultureInfo.InvariantCulture);
             GlBoundaryBox.SelectedIndex = (int)s.Boundary; GlSeedBox.SelectedIndex = (int)s.SeedShape;
             GlSeedNumberBox.Text = s.Seed.ToString(); GlWarmupBox.Text = s.WarmupSteps.ToString();
             GlSpeedSlider.Value = s.StepsPerFrame; GlViewBox.SelectedIndex = (int)s.View;

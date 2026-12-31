@@ -14,17 +14,36 @@ public partial class TuringReactionEditor : UserControl
     public TuringReactionEditor()
     {
         InitializeComponent(); Load(Settings);
-        NumericInput.Real(this, ABox, "A", .001, 5);
         NumericInput.Real(this, BBox, "B", .01, 8);
+        NumericInput.Real(this, ABox, "A", MinA, MaxA);
         NumericInput.Real(this, DuBox, "Диффузия U", .01, 4);
         NumericInput.Real(this, DvBox, "Диффузия V", .01, 40);
+    }
+
+    private double MinA()
+    {
+        if (Settings.Model != TuringReactionModel.Brusselator) return .001;
+        double b = NumericInput.ReadRealOrLastGood(BBox, Settings.B);
+        double min = Math.Max(.001, b / TuringReactionSettings.MaxEquilibriumConcentration);
+        return b / min > TuringReactionSettings.MaxEquilibriumConcentration ? Math.BitIncrement(min) : min;
+    }
+
+    private double MaxA()
+    {
+        if (Settings.Model != TuringReactionModel.GiererMeinhardt) return 5;
+        double b = NumericInput.ReadRealOrLastGood(BBox, Settings.B);
+        double max = Math.Min(5, Math.Sqrt(TuringReactionSettings.MaxEquilibriumConcentration * b) - b);
+        // The inverse formula can round above the limit when evaluated in the model.
+        for (double u = max + b; u * u / b > TuringReactionSettings.MaxEquilibriumConcentration; u = max + b)
+            max = Math.BitDecrement(max);
+        return max;
     }
 
     public void Load(TuringReactionSettings settings)
     {
         _loading = true; Settings = settings;
         ModelBox.SelectedIndex = (int)settings.Model;
-        ABox.Text = settings.A.ToString("R", CultureInfo.InvariantCulture); BBox.Text = settings.B.ToString("R", CultureInfo.InvariantCulture);
+        BBox.Text = settings.B.ToString("R", CultureInfo.InvariantCulture); ABox.Text = settings.A.ToString("R", CultureInfo.InvariantCulture);
         DuBox.Text = settings.DiffusionU.ToString("R", CultureInfo.InvariantCulture); DvBox.Text = settings.DiffusionV.ToString("R", CultureInfo.InvariantCulture);
         ReactionPanel.Visibility = settings.IsClassical ? Visibility.Visible : Visibility.Collapsed;
         FormulaText.Text = settings.Model switch

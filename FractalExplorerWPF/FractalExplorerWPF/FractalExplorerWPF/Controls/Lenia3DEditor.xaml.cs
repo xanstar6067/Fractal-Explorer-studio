@@ -101,6 +101,8 @@ public partial class Lenia3DEditor : UserControl, IFractal3DSimulationEditor<Len
         UpdateSearchButtons();
     }
 
+    private int SelectedGridSize => LeniaSizeBox.SelectedIndex == 0 ? 32 : LeniaSizeBox.SelectedIndex == 1 ? 64 : 128;
+
     private void LeniaRestart_OnClick(object sender, RoutedEventArgs e)
     {
         NumericInput.CommitAll(this);
@@ -108,8 +110,8 @@ public partial class Lenia3DEditor : UserControl, IFractal3DSimulationEditor<Len
         {
             Simulation.Restart(new Lenia3DSettings
             {
-                Size = LeniaSizeBox.SelectedIndex == 0 ? 32 : LeniaSizeBox.SelectedIndex == 1 ? 64 : 128,
-                Radius = ReadDouble(LeniaRadiusBox, "Радиус ядра", 2, 63),
+                Size = SelectedGridSize,
+                Radius = ReadDouble(LeniaRadiusBox, "Радиус ядра", 2, SelectedGridSize / 2.0 - 1),
                 GrowthMean = ReadDouble(LeniaMeanBox, "μ", .01, .5), GrowthWidth = ReadDouble(LeniaWidthBox, "σ", .002, .15),
                 ShellCount = Math.Clamp(LeniaShellCountBox.SelectedIndex + 1, 1, 4),
                 Beta1 = ReadDouble(LeniaBeta1Box, "β₁", 0, 1), Beta2 = ReadDouble(LeniaBeta2Box, "β₂", 0, 1),

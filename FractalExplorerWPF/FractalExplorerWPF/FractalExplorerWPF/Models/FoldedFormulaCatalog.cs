@@ -92,6 +92,8 @@ public sealed class HybridFormulaStep
 
 public sealed class HybridFormulaSettings
 {
+    internal const int MaxCycleLength = 256;
+
     public List<HybridFormulaStep> Steps { get; set; } =
     [new() { Repeats = 2 }, new() { Formula = MandelbrotVariant.BurningShip }];
     public HybridFormulaSettings Clone() => new() { Steps = Steps.Select(s => s.Clone()).ToList() };
@@ -106,7 +108,7 @@ public sealed class HybridFormulaSettings
                 throw new ArgumentException("Выберите формулу, степень 2–5 и от 1 до 32 повторов.");
             length += step.Repeats;
         }
-        if (length > 256) throw new ArgumentException("Цикл не должен превышать 256 шагов.");
+        if (length > MaxCycleLength) throw new ArgumentException("Цикл не должен превышать 256 шагов.");
     }
     public static IReadOnlyList<MandelbrotVariant> HybridFormulaChoices { get; } =
         new[] { MandelbrotVariant.Mandelbrot, MandelbrotVariant.BurningShip, MandelbrotVariant.Tricorn,

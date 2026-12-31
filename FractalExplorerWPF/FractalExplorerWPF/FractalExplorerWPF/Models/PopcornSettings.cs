@@ -15,6 +15,12 @@ public sealed class PopcornSettings
 
     public PopcornSettings Clone() => (PopcornSettings)MemberwiseClone();
 
+    internal static int MaxOrbitIterations(PopcornPlotMode mode, int gridSize, int hilbertOrder)
+    {
+        int seeds = mode == PopcornPlotMode.GridOrbits ? gridSize * gridSize : 1 << (2 * hilbertOrder);
+        return Math.Min(1_000, 100_000_000 / seeds);
+    }
+
     public void Validate()
     {
         if (!double.IsFinite(H) || H is < .0001 or > .5 ||
@@ -25,8 +31,7 @@ public sealed class PopcornSettings
         if (!double.IsFinite(SeedSpan) || SeedSpan is < .1 or > 40 ||
             !double.IsFinite(Span) || Span is < .1 or > 100 || !Enum.IsDefined(PlotMode))
             throw new InvalidOperationException("Размер затравки: 0,1–40, размер кадра: 0,1–100. Выберите способ построения.");
-        long seeds = PlotMode == PopcornPlotMode.GridOrbits ? GridSize * GridSize : 1 << (2 * HilbertOrder);
-        if (seeds * OrbitIterations > 100_000_000)
+        if (OrbitIterations > MaxOrbitIterations(PlotMode, GridSize, HilbertOrder))
             throw new InvalidOperationException("Уменьшите число затравок или итераций: предел — 100 млн шагов.");
     }
 }

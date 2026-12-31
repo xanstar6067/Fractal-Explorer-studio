@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using FractalExplorerWPF.Controls;
 using FractalExplorerWPF.Core.Rendering;
 using FractalExplorerWPF.Infrastructure;
 using Microsoft.Win32;
@@ -14,6 +15,7 @@ namespace FractalExplorerWPF.Views;
 
 public partial class ImageExportManagerWindow : Window
 {
+    private const int MaxOutputSide = 16_384;
     private static readonly (string Label, double Value)[] AllSsaaFactors =
     [
         ("Выкл. (1×)", 1), ("Низкое (2×)", 2), ("Высокое (4×)", 4),
@@ -72,8 +74,10 @@ public partial class ImageExportManagerWindow : Window
         ImageExportSettings settings = ImageExportSettingsStore.Load(
             _configuration.InitialWidth, _configuration.InitialHeight);
         _loading = true;
-        WidthBox.Text = Math.Clamp(settings.Width, 1, 16_384).ToString(CultureInfo.InvariantCulture);
-        HeightBox.Text = Math.Clamp(settings.Height, 1, 16_384).ToString(CultureInfo.InvariantCulture);
+        WidthBox.Text = Math.Clamp(settings.Width, 1, MaxOutputSide).ToString(CultureInfo.InvariantCulture);
+        HeightBox.Text = Math.Clamp(settings.Height, 1, MaxOutputSide).ToString(CultureInfo.InvariantCulture);
+        NumericInput.Integer(this, WidthBox, "Ширина изображения", 1, MaxOutputSide, roundFractional: true);
+        NumericInput.Integer(this, HeightBox, "Высота изображения", 1, MaxOutputSide, roundFractional: true);
         FormatBox.SelectedIndex = Math.Clamp((int)settings.Format, 0, 2);
         ProcessingModeBox.SelectedIndex = Math.Clamp((int)settings.ProcessingMode, 0, 2);
         JpegQualitySlider.Value = Math.Clamp(settings.JpegQuality, 1, 100);
@@ -353,13 +357,9 @@ public partial class ImageExportManagerWindow : Window
     private bool TryCreatePlan(out ExportPlan plan)
     {
         plan = default;
-        if (!int.TryParse(WidthBox.Text, out int width) || !int.TryParse(HeightBox.Text, out int height) ||
-            width is < 1 or > 16_384 || height is < 1 or > 16_384)
-        {
-            MessageBox.Show(this, "Размер должен быть от 1 до 16384 пикселей.", "Размер изображения",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return false;
-        }
+        NumericInput.CommitAll(this);
+        int width = int.Parse(WidthBox.Text, CultureInfo.InvariantCulture);
+        int height = int.Parse(HeightBox.Text, CultureInfo.InvariantCulture);
 
         ImageExportProcessingMode mode = CurrentProcessingMode;
         double factor = CurrentFactor;
@@ -418,7 +418,8 @@ public partial class ImageExportManagerWindow : Window
     private void UpdateMemoryHint()
     {
         if (MemoryHint is null) return;
-        if (!int.TryParse(WidthBox?.Text, out int width) || !int.TryParse(HeightBox?.Text, out int height))
+        if (!int.TryParse(WidthBox?.Text, out int width) || !int.TryParse(HeightBox?.Text, out int height) ||
+            width is < 1 or > MaxOutputSide || height is < 1 or > MaxOutputSide)
         {
             MemoryHint.Text = "Введите корректное разрешение.";
             return;

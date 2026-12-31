@@ -5,7 +5,7 @@ public partial class Lenia3DEditor
     private void InitializeNumericInput()
     {
         if (NumericInput.IsRegistered(LeniaRadiusBox)) return;
-        NumericInput.Real(this, LeniaRadiusBox, "Радиус ядра", 2, 63);
+        NumericInput.Real(this, LeniaRadiusBox, "Радиус ядра", () => 2, () => SelectedGridSize / 2.0 - 1);
         NumericInput.Real(this, LeniaMeanBox, "μ", .01, .5);
         NumericInput.Real(this, LeniaWidthBox, "σ", .002, .15);
         NumericInput.Real(this, LeniaBeta1Box, "β₁", 0, 1);
