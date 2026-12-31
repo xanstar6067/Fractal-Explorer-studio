@@ -29,8 +29,8 @@ public partial class ForceGraphEditor
         {
             double elapsed = _procedureClock.Elapsed.TotalSeconds; _procedureClock.Restart();
             if (Window.GetWindow(this)?.IsVisible != true) return;
-            int.TryParse(ProcSpeedBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int speed);
-            _procedureCarry += Math.Min(elapsed, .25) * Math.Max(1, speed);
+            int speed = NumericInput.ReadIntegerOrLastGood(ProcSpeedBox, 5);
+            _procedureCarry += Math.Min(elapsed, .25) * speed;
             int whole = (int)_procedureCarry; if (whole < 1) return;
             _procedureCarry -= whole;
             if (!SetProcedureStep(_state.ProcedureStep + whole)) StopProcedure();

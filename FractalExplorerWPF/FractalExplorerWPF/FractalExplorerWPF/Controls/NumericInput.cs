@@ -103,8 +103,8 @@ public static class NumericInput
         Real(scope, box, name, () => minimum, () => maximum, active, absolute,
             appliedValue is null ? null : () => appliedValue().ToString("R", Invariant), clampOverflow);
 
-    private static void Real(FrameworkElement scope, TextBox box, string name, Func<double> minimum, Func<double> maximum,
-        Func<bool>? active, bool absolute, Func<string>? appliedText, bool clampOverflow = false) => Register(scope, box, name, text =>
+    internal static void Real(FrameworkElement scope, TextBox box, string name, Func<double> minimum, Func<double> maximum,
+        Func<bool>? active = null, bool absolute = false, Func<string>? appliedText = null, bool clampOverflow = false) => Register(scope, box, name, text =>
         {
             if (!TryReadReal(text, out double value, clampOverflow)) return null;
             double bounded = Math.Clamp(absolute ? Math.Abs(value) : value, minimum(), maximum());
@@ -130,6 +130,9 @@ public static class NumericInput
     internal static int ReadLastGoodInteger(TextBox box, int fallback) =>
         box.GetValue(RuleProperty) is Rule rule && int.TryParse(rule.LastGood, NumberStyles.Integer, Invariant, out int value)
             ? value : fallback;
+
+    internal static int ReadIntegerOrLastGood(TextBox box, int fallback) =>
+        ReadIntegerOrPrevious(box, ReadLastGoodInteger(box, fallback));
 
     /// <summary>Update a slider only from valid text, leaving drafts and their feedback in the field.</summary>
     internal static void LinkSlider(TextBox box, Slider slider)

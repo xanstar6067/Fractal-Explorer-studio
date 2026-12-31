@@ -17,6 +17,26 @@ public partial class ForceGraphEditor
     private TextBlock[] GenRealLabels => [GenRealLabel0, GenRealLabel1];
 
     private GeneratorParameter? IntegerParameter(int slot) => CurrentGenerator.Integers.ElementAtOrDefault(slot);
+    private GeneratorParameter? RealParameter(int slot) => CurrentGenerator.Reals.ElementAtOrDefault(slot);
+
+    private int IntegerMaximum(int slot)
+    {
+        int maximum = (int)(IntegerParameter(slot)?.Maximum ?? 0);
+        if (slot != 1) return maximum;
+
+        var firstParameter = IntegerParameter(0)!;
+        int first = Math.Clamp(NumericInput.ReadIntegerOrLastGood(GenInt0, (int)firstParameter.Default),
+            (int)firstParameter.Minimum, (int)firstParameter.Maximum);
+        int limit = CurrentGenerator.Kind switch
+        {
+            GraphGeneratorKind.GeneralizedPetersen or GraphGeneratorKind.WattsStrogatz => (first - 1) / 2,
+            GraphGeneratorKind.Kneser => first / 2,
+            GraphGeneratorKind.RandomRegular or GraphGeneratorKind.BarabasiAlbert => first - 1,
+            GraphGeneratorKind.BlockModel => first,
+            _ => maximum
+        };
+        return Math.Min(maximum, limit);
+    }
 
     private void InitializeGenerators()
     {
@@ -29,14 +49,15 @@ public partial class ForceGraphEditor
         {
             int slot = i;
             NumericInput.Integer(this, integers[i], $"Параметр {slot + 1} генератора",
-                () => (int)(IntegerParameter(slot)?.Minimum ?? 0), () => (int)(IntegerParameter(slot)?.Maximum ?? 0),
+                () => (int)(IntegerParameter(slot)?.Minimum ?? 0), () => IntegerMaximum(slot),
                 active: () => IntegerParameter(slot) is not null, roundFractional: true);
         }
         for (int i = 0; i < reals.Length; i++)
         {
             int slot = i;
-            NumericInput.Real(this, reals[i], $"Вещественный параметр {slot + 1} генератора", 0, slot == 0 ? 2 : 1,
-                active: () => CurrentGenerator.Reals.ElementAtOrDefault(slot) is not null);
+            NumericInput.Real(this, reals[i], $"Вещественный параметр {slot + 1} генератора",
+                () => RealParameter(slot)?.Minimum ?? 0, () => RealParameter(slot)?.Maximum ?? 0,
+                active: () => RealParameter(slot) is not null, clampOverflow: true);
         }
         NumericInput.Integer(this, GenSeedBox, "Seed генератора", int.MinValue, int.MaxValue, active: () => UsesGeneratorSeed);
     }
@@ -90,7 +111,12 @@ public partial class ForceGraphEditor
             values = [.. list];
             seed = UsesGeneratorSeed ? int.Parse(GenSeedBox.Text, CultureInfo.InvariantCulture) : 0;
         }
-        catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException) { ErrorText.Text = ex.Message; return; }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+        {
+            GenInfo.Text = ex.Message;
+            GenInfo.Visibility = Visibility.Visible;
+            return;
+        }
 
         Stop(); ErrorText.Text = ""; _generating = true; GenerateButton.IsEnabled = false;
         GenInfo.Text = "Создаю граф…"; GenInfo.Visibility = Visibility.Visible;
@@ -103,7 +129,7 @@ public partial class ForceGraphEditor
             var import = new GraphImport(generated.Document, generated.Positions, generated.HasDepth, generated.Summary);
             if (EditGraph(s => GraphFileFormats.Apply(s, import), fit: true)) report = generated.Summary;
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { ErrorText.Text = "Граф не создан: " + ex.Message; }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { report = "Граф не создан. " + ex.Message; }
         finally
         {
             _generating = false; GenerateButton.IsEnabled = true;

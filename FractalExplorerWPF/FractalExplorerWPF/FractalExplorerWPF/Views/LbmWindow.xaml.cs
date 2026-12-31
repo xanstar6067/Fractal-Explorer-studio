@@ -36,7 +36,8 @@ public partial class LbmWindow : Window
     {
         InitializeComponent();
         GridSizeBox.Text = LbmState.DefaultWidth.ToString(CultureInfo.InvariantCulture);
-        NumericInput.Integer(this, GridSizeBox, "Ширина сетки", LbmState.MinWidth, LbmState.MaxWidth, step: 2);
+        NumericInput.Integer(this, GridSizeBox, "Ширина сетки", LbmState.MinWidth, LbmState.MaxWidth,
+            step: 2, roundFractional: true);
         SceneBox.SelectedIndex = 0;
         _ready = true;
         UpdateBackendHint();

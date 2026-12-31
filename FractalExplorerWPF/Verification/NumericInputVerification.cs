@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Data;
 using FractalExplorerWPF.Controls;
+using FractalExplorerWPF.Core.Graphs;
 using FractalExplorerWPF.Core.NewtonMath;
 using FractalExplorerWPF.Models;
 using FractalExplorerWPF.Infrastructure;
@@ -19,6 +20,7 @@ internal static partial class Program
         { Source = new Uri("/FractalExplorerWPF;component/Theming/ThemeStyles.xaml", UriKind.Relative) });
         ThemeManager.Initialize(Application.Current);
         VerifyRecentModeNumericInput();
+        await VerifyDecemberNumericInputAsync();
         void Require(bool condition, string message) { if (!condition) throw new Exception(message); }
         var scope = new StackPanel();
         var count = new TextBox { Text = "500" };
@@ -390,6 +392,104 @@ internal static partial class Program
 
         static TextBox Box(FrameworkElement editor, string name) => (TextBox)editor.FindName(name);
         static double SliderValue(FrameworkElement editor, string name) => ((Slider)editor.FindName(name)).Value;
+    }
+
+    private static async Task VerifyDecemberNumericInputAsync()
+    {
+        using (var cleanup = new NumericWindowCleanup(new MathematicalLaboratoryWindow(MathematicalLaboratoryKind.Hofstadter)))
+        {
+            var lab = (MathematicalLaboratoryWindow)cleanup.Window;
+            var denominator = Box(lab, "SecondaryBox");
+            var numerator = Box(lab, "TertiaryBox");
+            denominator.Text = "7";
+            numerator.Text = "1000";
+            var state = lab.CaptureState("Hofstadter numeric input");
+            Check(state.SecondaryValue == 7 && state.TertiaryValue == 7 && NumericInput.GetHasNotice(numerator),
+                "The highlight numerator clamps to the denominator before capture.");
+            denominator.Text = "3";
+            NumericInput.CommitAll(lab);
+            state = RoundTrip(lab.CaptureState("Hofstadter numeric input"));
+            Check(state.SecondaryValue == 3 && state.TertiaryValue == 3, "A reduced denominator clamps and saves the dependent numerator.");
+        }
+
+        using (var cleanup = new NumericWindowCleanup(new MathematicalLaboratoryWindow(MathematicalLaboratoryKind.DoyleSpirals)))
+        {
+            var lab = (MathematicalLaboratoryWindow)cleanup.Window;
+            Box(lab, "PrimaryBox").Text = "5";
+            var arms = Box(lab, "SecondaryBox");
+            arms.Text = "1000";
+            NumericInput.CommitAll(lab);
+            var state = RoundTrip(lab.CaptureState("Doyle numeric input"));
+            Check(state.PrimaryValue == 5 && state.SecondaryValue == 2 && NumericInput.GetHasNotice(arms),
+                "The edited Doyle count is kept and the dependent arm count clamps before saving.");
+        }
+
+        using (var cleanup = new NumericWindowCleanup(new MathematicalLaboratoryWindow(MathematicalLaboratoryKind.Schrodinger2D)))
+        {
+            var lab = (MathematicalLaboratoryWindow)cleanup.Window;
+            var panel = (SchrodingerEditor)lab.FindName("WavePanel");
+            Box(lab, "PrimaryBox").Text = "-5";
+            Box(lab, "ParameterBox").Text = "9";
+            Box(panel, "HeightBox").Text = "-1";
+            Box(panel, "StepsPerFrameBox").Text = "9999";
+            ((Button)panel.FindName("PlayButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var state = RoundTrip(lab.CaptureState("Schrodinger numeric input"));
+            Check(state.Animate && state.PrimaryValue == 3 && state.Parameter == 1.6 &&
+                  state.Schrodinger is { Height: 0, StepsPerFrame: SchrodingerSettings.MaxStepsPerFrame },
+                "Schrodinger play clamps both panels before capturing and saving the settings.");
+        }
+
+        using (var cleanup = new NumericWindowCleanup(new LbmWindow()))
+        {
+            var lab = (LbmWindow)cleanup.Window;
+            var width = Box(lab, "GridSizeBox");
+            var resized = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            lab.IsEnabledChanged += (_, e) => { if ((bool)e.NewValue) resized.TrySetResult(); };
+            width.Text = "64,9";
+            ((Button)lab.FindName("ApplyGridButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await resized.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var state = lab.CaptureState("LBM numeric input");
+            var store = new LbmSaveStore();
+            var saved = store.Save(state);
+            Check(width.Text == "64" && NumericInput.GetHasNotice(width) &&
+                  store.LoadSlots().Slots.Single(slot => slot.FilePath == saved.FilePath).State.GridWidth == 64,
+                "LBM applies the nearest even grid width and saves the resized flow.");
+        }
+
+        var graph = new ForceGraphEditor();
+        var families = (ComboBox)graph.FindName("GenFamilyBox");
+        var generate = typeof(ForceGraphEditor).GetMethod("GenerateAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        families.SelectedIndex = (int)GraphGeneratorKind.ErdosRenyi;
+        Box(graph, "GenInt0").Text = "3";
+        var real = Box(graph, "GenReal0");
+        real.Text = "2";
+        await (Task)generate.Invoke(graph, null)!;
+        Check(real.Text == "1" && NumericInput.GetHasNotice(real) &&
+              graph.Capture().CustomGraph is { Edges.Length: 3 },
+            "The generator clamps probability before creating the graph.");
+
+        families.SelectedIndex = (int)GraphGeneratorKind.Geometric;
+        Box(graph, "GenInt0").Text = "2";
+        real.Text = "0";
+        NumericInput.CommitAll(graph);
+        Check(real.Text == "0.001" && NumericInput.GetHasNotice(real), "The geometric generator uses its own positive radius minimum.");
+
+        families.SelectedIndex = (int)GraphGeneratorKind.GeneralizedPetersen;
+        Box(graph, "GenInt0").Text = "5";
+        var step = Box(graph, "GenInt1");
+        step.Text = "400";
+        await (Task)generate.Invoke(graph, null)!;
+        Check(step.Text == "2" && NumericInput.GetHasNotice(step) &&
+              graph.Capture().CustomGraph is { Vertices.Length: 10, Edges.Length: 15 },
+            "The generator clamps the star step against the number of vertices before building.");
+
+        static TextBox Box(FrameworkElement scope, string name) => (TextBox)scope.FindName(name);
+        static MathematicalLaboratoryState RoundTrip(MathematicalLaboratoryState state)
+        {
+            var store = new MathematicalLaboratorySaveStore(state.Kind);
+            var saved = store.Save(state);
+            return store.LoadSlots().Slots.Single(slot => slot.FilePath == saved.FilePath).State;
+        }
     }
 
     private sealed class NumericWindowCleanup(Window window) : IDisposable
